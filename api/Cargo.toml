@@ -5,7 +5,8 @@ edition = "2024"
 
 [dependencies]
 axum = "0.8.9"
-dyson_http = "0.1.1"
 serde = { version = "1.0.229", features = ["derive"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net"] }
 utoipa = "6.0.0"
 utoipa-axum = "0.3.0"
+utoipa-scalar = { version = "0.4.0", features = ["axum"] }
