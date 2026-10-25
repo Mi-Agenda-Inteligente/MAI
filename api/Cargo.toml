@@ -1,0 +1,11 @@
+[package]
+name = "api"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8.9"
+dyson_http = "0.1.1"
+serde = { version = "1.0.229", features = ["derive"] }
+utoipa = "6.0.0"
+utoipa-axum = "0.3.0"
