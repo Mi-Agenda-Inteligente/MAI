@@ -4,9 +4,16 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+anyhow = "1.0.104"
+argon2 = "0.6.0"
 axum = "0.8.9"
+axum-login = "0.18"
 serde = { version = "1.0.229", features = ["derive"] }
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite"], default-features = false }
+thiserror = "2.0.21"
+time = "0.3"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net"] }
+tower-sessions-sqlx-store = { version = "0.15", features = ["sqlite"] }
 utoipa = "6.0.0"
 utoipa-axum = "0.3.0"
 utoipa-scalar = { version = "0.4.0", features = ["axum"] }

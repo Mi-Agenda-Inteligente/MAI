@@ -29,7 +29,8 @@ CREATE TABLE Alumno (
 CREATE TABLE Tutor (
     idTutor INTEGER PRIMARY KEY AUTOINCREMENT,
     foto BLOB,
-    Usuario TEXT UNIQUE NOT NULL
+    Usuario TEXT UNIQUE NOT NULL,
+    Contrasena TEXT NOT NULL
 );
 
 
