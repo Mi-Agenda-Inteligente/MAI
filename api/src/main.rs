@@ -1,4 +1,5 @@
 mod auth;
+mod cors;
 mod db;
 mod state;
 
@@ -34,7 +35,10 @@ async fn main() -> Result<()> {
     let app: Router = router
         .with_state(state)
         .merge(Scalar::with_url("/scalar", openapi))
-        .route("/actuator/health", get(|| async { "OK" }));
+        .route("/actuator/health", get(|| async { "OK" }))
+        // CORS va lo más fuera posible: también debe responder a los
+        // preflight `OPTIONS` de rutas que no existen como handler.
+        .layer(cors::layer()?);
 
     let listener = TcpListener::bind("0.0.0.0:3000")
         .await
