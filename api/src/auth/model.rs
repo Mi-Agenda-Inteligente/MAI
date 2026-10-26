@@ -1,29 +1,21 @@
-//! Modelos de autenticación: usuario, credenciales y respuesta pública.
+//! Modelos de autenticación: usuario, credenciales y DTOs.
 
-use axum_login::AuthUser;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-/// Usuario autenticable por `axum-login`.
+/// Usuario de la tabla `Tutor`, con lo necesario para validar el login.
 #[derive(Debug, Clone)]
 pub struct User {
     pub id: i64,
-    pub username: String,
     /// Hash argon2 de la contraseña (nunca la contraseña en claro).
     pub password_hash: String,
 }
 
-impl AuthUser for User {
-    type Id = i64;
-
-    fn id(&self) -> Self::Id {
-        self.id
-    }
-
-    /// Si cambia el hash de la contraseña, las sesiones existentes se invalidan.
-    fn session_auth_hash(&self) -> &[u8] {
-        self.password_hash.as_bytes()
-    }
+/// Usuario autenticado por una sesión válida.
+#[derive(Debug, Clone)]
+pub struct CurrentUser {
+    pub id: i64,
+    pub username: String,
 }
 
 /// Credenciales que envía el cliente en `POST /auth/login`.
@@ -33,7 +25,16 @@ pub struct Credentials {
     pub password: String,
 }
 
-/// Datos del usuario autenticado que se devuelven al cliente.
+/// Respuesta de `POST /auth/login`.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct LoginResponse {
+    pub token: String,
+    pub token_type: String,
+    /// Segundos que dura la sesión sin actividad.
+    pub expires_in: u64,
+}
+
+/// Respuesta de `GET /auth/me`.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct MeResponse {
     pub id: i64,

@@ -1,5 +1,8 @@
 mod auth;
 mod db;
+mod state;
+
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use axum::{Router, routing::get};
@@ -7,24 +10,29 @@ use tokio::net::TcpListener;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_scalar::{Scalar, Servable};
 
+use crate::state::AppState;
+
 #[tokio::main]
 async fn main() -> Result<()> {
     // Base de datos SQLite (se crea y se siembra la primera vez).
     let pool = db::connect().await?;
-    let backend = auth::Backend::new(pool.clone());
+
+    // Sesiones opacas en SQLite.
+    let sessions = auth::SesionStore::new(pool.clone());
+    sessions.migrate().await?;
+    sessions.clone().spawn_cleanup(Duration::from_secs(3600));
+
+    let state = AppState { pool, sessions };
 
     // Rutas + documentación OpenAPI.
-    let (router, mut openapi) = OpenApiRouter::new()
-        .merge(
-            auth::router(backend, pool)
-                .await
-                .context("no se pudo inicializar el almacén de sesiones")?,
-        )
+    let (router, mut openapi) = OpenApiRouter::<AppState>::new()
+        .merge(auth::router())
         .split_for_parts();
 
     auth::add_security_scheme(&mut openapi);
 
     let app: Router = router
+        .with_state(state)
         .merge(Scalar::with_url("/scalar", openapi))
         .route("/actuator/health", get(|| async { "OK" }));
 
