@@ -34,3 +34,4 @@ pub async fn build_app(connection_pool: SqlitePool) -> Result<Router> {
         .route("/health", axum::routing::get(|| async { "OK" }))
         .layer(cors::layer()?))
 }
+// prueba
