@@ -7,15 +7,9 @@ use utoipa::ToSchema;
 #[derive(Debug, Clone)]
 pub struct User {
     pub id: i64,
+    pub username: String,
     /// Hash argon2 de la contraseña (nunca la contraseña en claro).
     pub password_hash: String,
-}
-
-/// Usuario autenticado por una sesión válida.
-#[derive(Debug, Clone)]
-pub struct CurrentUser {
-    pub id: i64,
-    pub username: String,
 }
 
 /// Credenciales que envía el cliente en `POST /auth/login`.

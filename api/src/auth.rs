@@ -1,28 +1,22 @@
-//! Autenticación con sesiones opacas y usuarios en SQLite.
+//! Autenticación con `axum-login`, `tower-sessions` y usuarios en SQLite.
 //!
 //! - [`model`]: usuario, credenciales y DTOs.
 //! - [`repository`]: consultas a la tabla `Tutor`.
 //! - [`password`]: hash y verificación con argon2.
-//! - [`session`]: almacén de sesiones sobre la tabla `Sesion`.
-//! - [`extract`]: extractor [`CurrentUser`].
+//! - [`backend`]: integración de usuarios con `axum-login`.
 //! - [`handlers`]: endpoints `/auth/login`, `/auth/logout` y `/auth/me`.
 
-pub mod extract;
+pub mod backend;
 pub mod handlers;
 pub mod model;
 pub mod password;
 pub mod repository;
-pub mod session;
-
-pub use session::SesionStore;
 
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa_axum::router::OpenApiRouter;
 
-use crate::state::AppState;
-
 /// Router con las rutas de autenticación.
-pub fn router() -> OpenApiRouter<AppState> {
+pub fn router() -> OpenApiRouter<()> {
     handlers::router()
 }
 
