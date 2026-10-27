@@ -18,6 +18,12 @@ impl Backend {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
+
+    pub async fn isAdmin(&self, userId: i64) -> Result<bool, std::io::Error> {
+        repository::isAdmin(&self.pool, userId)
+            .await
+            .map_err(std::io::Error::other)
+    }
 }
 
 impl AuthUser for User {

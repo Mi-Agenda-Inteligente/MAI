@@ -39,13 +39,13 @@ pub async fn connect() -> Result<SqlitePool> {
 
 /// Ejecuta `SQL/creacionTablas.sql` la primera vez.
 async fn initializeSchema(pool: &SqlitePool) -> Result<()> {
-    let tutorExists: Option<(String,)> =
-        sqlx::query_as("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Tutor'")
+    let userTableExists: Option<(String,)> =
+        sqlx::query_as("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Usuario'")
             .fetch_optional(pool)
             .await
-            .context("no se pudo comprobar si existe la tabla Tutor")?;
+            .context("no se pudo comprobar si existe la tabla Usuario")?;
 
-    if tutorExists.is_none() {
+    if userTableExists.is_none() {
         sqlx::raw_sql(include_str!("../../SQL/creacionTablas.sql"))
             .execute(pool)
             .await
@@ -57,7 +57,7 @@ async fn initializeSchema(pool: &SqlitePool) -> Result<()> {
 
 /// Inserta los usuarios de ejemplo que todavía no existan.
 async fn seedDemoUsers(pool: &SqlitePool) -> Result<()> {
-    let existing: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT Usuario FROM Tutor")
+    let existing: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT Usuario FROM Usuario")
         .fetch_all(pool)
         .await
         .context("no se pudieron leer los usuarios existentes")?
@@ -79,7 +79,7 @@ async fn seedDemoUsers(pool: &SqlitePool) -> Result<()> {
         return Ok(());
     }
 
-    let mut query = QueryBuilder::new("INSERT INTO Tutor (Usuario, Contrasena) ");
+    let mut query = QueryBuilder::new("INSERT INTO Usuario (Usuario, Contrasena) ");
     query.push_values(missing, |mut row, (username, passwordHash)| {
         row.push_bind(username).push_bind(passwordHash);
     });

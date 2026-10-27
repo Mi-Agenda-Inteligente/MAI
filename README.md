@@ -1,2 +1,17 @@
 # MAI
 Proyecto de prácticas de DGP y MDA
+
+## Documentación de la API
+
+Para iniciar la API, ejecuta desde la raíz del proyecto:
+
+```bash
+cargo run --manifest-path api/Cargo.toml
+```
+
+Cuando el servidor esté ejecutándose, abre en el navegador:
+
+<http://localhost:3000/docs>
+
+Esta ruta muestra la documentación interactiva de la API generada a partir del
+esquema OpenAPI.

@@ -33,4 +33,5 @@ pub struct LoginResponse {
 pub struct MeResponse {
     pub id: i64,
     pub username: String,
+    pub isAdmin: bool,
 }

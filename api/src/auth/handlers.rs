@@ -89,8 +89,15 @@ pub async fn logout(mut authSession: AuthSession<Backend>) -> Result<StatusCode,
 )]
 pub async fn me(authSession: AuthSession<Backend>) -> Result<Json<MeResponse>, StatusCode> {
     let user = authSession.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let isAdmin = authSession
+        .backend
+        .isAdmin(user.id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
     Ok(Json(MeResponse {
         id: user.id,
         username: user.username,
+        isAdmin,
     }))
 }
