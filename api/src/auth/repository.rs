@@ -3,28 +3,7 @@
 use anyhow::{Context, Result};
 use sqlx::SqlitePool;
 
-use super::model::User;
-
-/// Representa los roles de usuario en la base de datos.
-pub enum UserRole {
-    Admin,
-    Tutor,
-    Alumno,
-    Profesor,
-    Familiar,
-}
-
-impl std::fmt::Display for UserRole {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            UserRole::Admin => write!(f, "Administrador"),
-            UserRole::Tutor => write!(f, "Tutor"),
-            UserRole::Alumno => write!(f, "Alumno"),
-            UserRole::Familiar => write!(f, "Familiar"),
-            UserRole::Profesor => write!(f, "Profesor"),
-        }
-    }
-}
+use super::entity::{User, UserRole};
 
 /// Finds a user by username.
 pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Option<User>> {

@@ -1,18 +1,20 @@
 //! Autenticación con `axum-login`, `tower-sessions` y usuarios en SQLite.
 //!
-//! - [`model`]: usuarios, credenciales y DTOs.
-//! - [`repository`]: consultas a la tabla `Tutor`.
+//! - [`entity`]: entidades persistidas en la base de datos.
+//! - [`dto`]: modelos de entrada y salida de la API.
+//! - [`repository`]: consultas a las tablas de la base de datos.
 //! - [`password`]: hash y verificación con argon2.
 //! - [`backend`]: integración de usuarios con `axum-login`.
 //! - [`handlers`]: endpoints `/auth/login`, `/auth/logout` y `/auth/me`.
 
 pub mod backend;
+pub mod dto;
+pub mod entity;
 pub mod handlers;
-pub mod model;
 pub mod password;
 pub mod repository;
 
-pub use repository::UserRole;
+pub use entity::UserRole;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa_axum::router::OpenApiRouter;
 

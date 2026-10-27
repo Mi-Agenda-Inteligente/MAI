@@ -3,11 +3,7 @@
 use axum_login::{AuthUser, AuthnBackend, UserId};
 use sqlx::SqlitePool;
 
-use super::{
-    model::{Credentials, User},
-    password::verify_password,
-    repository,
-};
+use super::{dto::Credentials, entity::User, password::verify_password, repository};
 
 #[derive(Clone)]
 pub struct Backend {
@@ -76,7 +72,7 @@ mod tests {
     use axum_login::AuthnBackend;
 
     use super::Backend;
-    use crate::auth::{model::Credentials, password::hash_password};
+    use crate::auth::{dto::Credentials, password::hash_password};
 
     async fn backend() -> Backend {
         let pool: SqlitePool = SqlitePoolOptions::new()

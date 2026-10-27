@@ -1,5 +1,5 @@
 use api::{
-    auth::{model::LoginResponse, password::hash_password},
+    auth::{dto::LoginResponse, password::hash_password},
     build_app,
 };
 use axum::{

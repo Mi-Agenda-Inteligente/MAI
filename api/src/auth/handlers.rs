@@ -7,7 +7,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use super::{
     backend::Backend,
-    model::{Credentials, LoginResponse, MeResponse},
+    dto::{Credentials, LoginResponse, MeResponse},
 };
 
 /// Router con las rutas de autenticación y su documentación OpenAPI.
