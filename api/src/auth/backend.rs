@@ -19,8 +19,12 @@ impl Backend {
         Self { pool }
     }
 
-    pub async fn is_admin(&self, user_id: i64) -> Result<bool, std::io::Error> {
-        repository::is_admin(&self.pool, user_id)
+    pub async fn has_role(
+        &self,
+        user_id: i64,
+        role: crate::auth::UserRole,
+    ) -> Result<bool, std::io::Error> {
+        repository::has_role(&self.pool, user_id, role)
             .await
             .map_err(std::io::Error::other)
     }
@@ -159,13 +163,13 @@ mod tests {
         assert_eq!(user.username, "admin");
         assert!(
             backend
-                .is_admin(user.id)
+                .has_role(user.id, crate::auth::UserRole::Admin)
                 .await
                 .expect("role lookup should succeed")
         );
         assert!(
             !backend
-                .is_admin(2)
+                .has_role(2, crate::auth::UserRole::Admin)
                 .await
                 .expect("role lookup should succeed")
         );

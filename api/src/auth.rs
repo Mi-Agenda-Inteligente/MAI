@@ -12,6 +12,7 @@ pub mod model;
 pub mod password;
 pub mod repository;
 
+pub use repository::UserRole;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa_axum::router::OpenApiRouter;
 
