@@ -1,13 +1,20 @@
 --Creación de la base de datos:--
 
+CREATE TABLE Usuario (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    foto BLOB,
+    Usuario TEXT UNIQUE NOT NULL,
+    Contrasena TEXT NOT NULL
+);
 
 
 CREATE TABLE Alumno (
-    idAlum INTEGER PRIMARY KEY AUTOINCREMENT,
+    idAlum INTEGER PRIMARY KEY,
     foto BLOB,
     idClase TEXT NOT NULL,
     Usuario TEXT UNIQUE NOT NULL,
-    FOREIGN KEY (idClase) REFERENCES Clase(idClase)
+    FOREIGN KEY (idClase) REFERENCES Clase(idClase),
+    FOREIGN KEY (idAlum) REFERENCES Usuario(id)
 );
 
 
@@ -27,10 +34,11 @@ CREATE TABLE Alumno (
 
 
 CREATE TABLE Tutor (
-    idTutor INTEGER PRIMARY KEY AUTOINCREMENT,
+    idTutor INTEGER PRIMARY KEY,
     foto BLOB,
     Usuario TEXT UNIQUE NOT NULL,
-    Contrasena TEXT NOT NULL
+    Contrasena TEXT NOT NULL,
+    FOREIGN KEY (idTutor) REFERENCES Usuario(id)
 );
 
 
