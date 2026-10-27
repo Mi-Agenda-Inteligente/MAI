@@ -6,7 +6,7 @@ use sqlx::SqlitePool;
 use super::model::User;
 
 /// Finds a user by username.
-pub async fn findByUsername(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
+pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
     let row = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT id, Usuario, Contrasena FROM Usuario WHERE Usuario = ?",
     )
@@ -15,15 +15,15 @@ pub async fn findByUsername(pool: &SqlitePool, username: &str) -> Result<Option<
     .await
     .with_context(|| format!("no se pudo buscar el usuario {username}"))?;
 
-    Ok(row.map(|(id, username, passwordHash)| User {
+    Ok(row.map(|(id, username, password_hash)| User {
         id,
         username,
-        passwordHash,
+        password_hash,
     }))
 }
 
 /// Finds a user by ID.
-pub async fn findById(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
+pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
     let row = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT id, Usuario, Contrasena FROM Usuario WHERE id = ?",
     )
@@ -32,22 +32,117 @@ pub async fn findById(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
     .await
     .with_context(|| format!("no se pudo buscar el usuario {id}"))?;
 
-    Ok(row.map(|(id, username, passwordHash)| User {
+    Ok(row.map(|(id, username, password_hash)| User {
         id,
         username,
-        passwordHash,
+        password_hash,
     }))
 }
 
 /// Comprueba si un usuario pertenece a la tabla `Administrador`.
-pub async fn isAdmin(pool: &SqlitePool, userId: i64) -> Result<bool> {
+pub async fn is_admin(pool: &SqlitePool, user_id: i64) -> Result<bool> {
     sqlx::query_scalar(
         "SELECT EXISTS(
             SELECT 1 FROM Administrador WHERE idTutor = ?
         )",
     )
-    .bind(userId)
+    .bind(user_id)
     .fetch_one(pool)
     .await
-    .with_context(|| format!("no se pudo comprobar si el usuario {userId} es administrador"))
+    .with_context(|| format!("no se pudo comprobar si el usuario {user_id} es administrador"))
+}
+
+#[cfg(test)]
+/// Tests unitarios de las consultas de usuarios y administradores.
+mod tests {
+    use sqlx::{SqlitePool, sqlite::SqlitePoolOptions};
+
+    use super::{find_by_id, find_by_username, is_admin};
+
+    async fn database() -> SqlitePool {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("database should be available");
+
+        sqlx::raw_sql(
+            "CREATE TABLE Usuario (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            Usuario TEXT UNIQUE NOT NULL,
+            Contrasena TEXT NOT NULL
+        );
+        CREATE TABLE Administrador (
+            idTutor INTEGER PRIMARY KEY
+        );",
+        )
+        .execute(&pool)
+        .await
+        .expect("tables should be created");
+
+        sqlx::query("INSERT INTO Usuario (Usuario, Contrasena) VALUES (?, ?)")
+            .bind("admin")
+            .bind("hash")
+            .execute(&pool)
+            .await
+            .expect("user should be inserted");
+        sqlx::query("INSERT INTO Administrador (idTutor) VALUES (1)")
+            .execute(&pool)
+            .await
+            .expect("administrator should be inserted");
+
+        pool
+    }
+
+    #[tokio::test]
+    /// Comprueba la búsqueda de un usuario por nombre.
+    async fn find_by_username_returns_the_matching_user() {
+        let pool = database().await;
+
+        let user = find_by_username(&pool, "admin")
+            .await
+            .expect("query should succeed")
+            .expect("user should exist");
+
+        assert_eq!(user.id, 1);
+        assert_eq!(user.username, "admin");
+        assert_eq!(user.password_hash, "hash");
+    }
+
+    #[tokio::test]
+    /// Comprueba que un nombre desconocido no devuelve ningún usuario.
+    async fn find_by_username_returns_none_for_unknown_users() {
+        let pool = database().await;
+
+        assert!(
+            find_by_username(&pool, "unknown")
+                .await
+                .expect("query should succeed")
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    /// Comprueba la búsqueda de un usuario por identificador.
+    async fn find_by_id_returns_the_matching_user() {
+        let pool = database().await;
+
+        assert_eq!(
+            find_by_id(&pool, 1)
+                .await
+                .expect("query should succeed")
+                .expect("user should exist")
+                .username,
+            "admin"
+        );
+    }
+
+    #[tokio::test]
+    /// Comprueba la pertenencia de un usuario a la tabla `Administrador`.
+    async fn is_admin_matches_the_administrator_table() {
+        let pool = database().await;
+
+        assert!(is_admin(&pool, 1).await.expect("query should succeed"));
+        assert!(!is_admin(&pool, 2).await.expect("query should succeed"));
+    }
 }

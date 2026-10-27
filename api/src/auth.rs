@@ -21,7 +21,7 @@ pub fn router() -> OpenApiRouter<()> {
 }
 
 /// Registra el esquema de seguridad en la documentación OpenAPI.
-pub fn addSecurityScheme(openapi: &mut utoipa::openapi::OpenApi) {
+pub fn add_security_scheme(openapi: &mut utoipa::openapi::OpenApi) {
     let components = openapi.components.get_or_insert_with(Default::default);
     components.add_security_scheme(
         "bearerAuth",

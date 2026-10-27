@@ -9,7 +9,7 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
 };
 
-use crate::auth::password::hashPassword;
+use crate::auth::password::hash_password;
 
 /// Usuarios de ejemplo que se crean al arrancar si no existen.
 const DEMO_USERS: [(&str, &str); 2] = [("admin", "123456"), ("profesor", "123456")];
@@ -31,21 +31,21 @@ pub async fn connect() -> Result<SqlitePool> {
         .await
         .context("no se pudo conectar con SQLite")?;
 
-    initializeSchema(&pool).await?;
-    seedDemoUsers(&pool).await?;
+    initialize_schema(&pool).await?;
+    seed_demo_users(&pool).await?;
 
     Ok(pool)
 }
 
 /// Ejecuta `SQL/creacionTablas.sql` la primera vez.
-async fn initializeSchema(pool: &SqlitePool) -> Result<()> {
-    let userTableExists: Option<(String,)> =
+async fn initialize_schema(pool: &SqlitePool) -> Result<()> {
+    let user_table_exists: Option<(String,)> =
         sqlx::query_as("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Usuario'")
             .fetch_optional(pool)
             .await
             .context("no se pudo comprobar si existe la tabla Usuario")?;
 
-    if userTableExists.is_none() {
+    if user_table_exists.is_none() {
         sqlx::raw_sql(include_str!("../../SQL/creacionTablas.sql"))
             .execute(pool)
             .await
@@ -56,7 +56,7 @@ async fn initializeSchema(pool: &SqlitePool) -> Result<()> {
 }
 
 /// Inserta los usuarios de ejemplo que todavía no existan.
-async fn seedDemoUsers(pool: &SqlitePool) -> Result<()> {
+async fn seed_demo_users(pool: &SqlitePool) -> Result<()> {
     let existing: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT Usuario FROM Usuario")
         .fetch_all(pool)
         .await
@@ -69,8 +69,8 @@ async fn seedDemoUsers(pool: &SqlitePool) -> Result<()> {
         .into_iter()
         .filter(|(username, _)| !existing.contains(*username))
         .map(|(username, password)| {
-            hashPassword(password)
-                .map(|passwordHash| (username, passwordHash))
+            hash_password(password)
+                .map(|password_hash| (username, password_hash))
                 .with_context(|| format!("no se pudo hashear la contraseña de {username}"))
         })
         .collect::<Result<_>>()?;
@@ -80,8 +80,8 @@ async fn seedDemoUsers(pool: &SqlitePool) -> Result<()> {
     }
 
     let mut query = QueryBuilder::new("INSERT INTO Usuario (Usuario, Contrasena) ");
-    query.push_values(missing, |mut row, (username, passwordHash)| {
-        row.push_bind(username).push_bind(passwordHash);
+    query.push_values(missing, |mut row, (username, password_hash)| {
+        row.push_bind(username).push_bind(password_hash);
     });
 
     query
@@ -91,4 +91,69 @@ async fn seedDemoUsers(pool: &SqlitePool) -> Result<()> {
         .context("no se pudieron crear los usuarios de prueba")?;
 
     Ok(())
+}
+
+#[cfg(test)]
+/// Tests unitarios de inicialización y siembra de la base de datos.
+mod tests {
+    use sqlx::{SqlitePool, sqlite::SqlitePoolOptions};
+
+    use super::{initialize_schema, seed_demo_users};
+    use crate::auth::{password::verify_password, repository::find_by_username};
+
+    async fn database() -> SqlitePool {
+        SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("database should be available")
+    }
+
+    #[tokio::test]
+    /// Comprueba que se crean las tablas del esquema actual.
+    async fn initialize_schema_creates_the_current_schema() {
+        let pool = database().await;
+
+        initialize_schema(&pool)
+            .await
+            .expect("schema initialization should succeed");
+
+        let tables: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table'")
+                .fetch_all(&pool)
+                .await
+                .expect("table query should succeed");
+
+        for table in ["Usuario", "Administrador", "Actividad"] {
+            assert!(tables.iter().any(|name| name == table), "missing {table}");
+        }
+    }
+
+    #[tokio::test]
+    /// Comprueba que la siembra inserta usuarios y es idempotente.
+    async fn seed_demo_users_inserts_and_does_not_duplicate_demo_users() {
+        let pool = database().await;
+        initialize_schema(&pool)
+            .await
+            .expect("schema initialization should succeed");
+
+        seed_demo_users(&pool)
+            .await
+            .expect("seeding should succeed");
+        seed_demo_users(&pool)
+            .await
+            .expect("re-seeding should succeed");
+
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Usuario")
+            .fetch_one(&pool)
+            .await
+            .expect("count query should succeed");
+        assert_eq!(count, 2);
+
+        let admin = find_by_username(&pool, "admin")
+            .await
+            .expect("user query should succeed")
+            .expect("demo user should exist");
+        assert!(verify_password("123456", &admin.password_hash));
+    }
 }

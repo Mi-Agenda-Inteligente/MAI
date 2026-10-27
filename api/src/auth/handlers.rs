@@ -30,31 +30,31 @@ pub fn router() -> OpenApiRouter<()> {
     tag = "auth"
 )]
 pub async fn login(
-    mut authSession: AuthSession<Backend>,
-    bearerSession: BearerTokenSession,
+    mut auth_session: AuthSession<Backend>,
+    bearer_session: BearerTokenSession,
     Json(credentials): Json<Credentials>,
 ) -> Result<Json<LoginResponse>, StatusCode> {
-    let user = authSession
+    let user = auth_session
         .authenticate(credentials)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    authSession
+    auth_session
         .login(&user)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    bearerSession
+    bearer_session
         .save()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Json(LoginResponse {
-        token: bearerSession
+        token: bearer_session
             .encode_token()
             .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
-        tokenType: "Bearer".to_owned(),
-        expiresIn: 60 * 60,
+        token_type: "Bearer".to_owned(),
+        expires_in: 60 * 60,
     }))
 }
 
@@ -68,8 +68,8 @@ pub async fn login(
     security(("bearerAuth" = [])),
     tag = "auth"
 )]
-pub async fn logout(mut authSession: AuthSession<Backend>) -> Result<StatusCode, StatusCode> {
-    authSession
+pub async fn logout(mut auth_session: AuthSession<Backend>) -> Result<StatusCode, StatusCode> {
+    auth_session
         .logout()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -87,17 +87,17 @@ pub async fn logout(mut authSession: AuthSession<Backend>) -> Result<StatusCode,
     security(("bearerAuth" = [])),
     tag = "auth"
 )]
-pub async fn me(authSession: AuthSession<Backend>) -> Result<Json<MeResponse>, StatusCode> {
-    let user = authSession.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let isAdmin = authSession
+pub async fn me(auth_session: AuthSession<Backend>) -> Result<Json<MeResponse>, StatusCode> {
+    let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let is_admin = auth_session
         .backend
-        .isAdmin(user.id)
+        .is_admin(user.id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Json(MeResponse {
         id: user.id,
         username: user.username,
-        isAdmin,
+        is_admin,
     }))
 }

@@ -22,7 +22,7 @@ const MAX_AGE: Duration = Duration::from_secs(3600);
 
 /// Construye la capa CORS a partir de `CORS_ORIGINS`.
 pub fn layer() -> Result<CorsLayer> {
-    let corsLayer = CorsLayer::new()
+    let cors_layer = CorsLayer::new()
         .allow_methods([
             Method::GET,
             Method::POST,
@@ -37,14 +37,14 @@ pub fn layer() -> Result<CorsLayer> {
 
     match std::env::var("CORS_ORIGINS") {
         Ok(configuration) if !configuration.trim().is_empty() => {
-            Ok(corsLayer.allow_origin(parseOrigins(&configuration)?))
+            Ok(cors_layer.allow_origin(parse_origins(&configuration)?))
         }
-        _ => Ok(corsLayer.allow_origin(AllowOrigin::any())),
+        _ => Ok(cors_layer.allow_origin(AllowOrigin::any())),
     }
 }
 
 /// Convierte `"a, b"` en una lista de orígenes.
-fn parseOrigins(configuration: &str) -> Result<AllowOrigin> {
+fn parse_origins(configuration: &str) -> Result<AllowOrigin> {
     let origins = configuration
         .split(',')
         .map(str::trim)
@@ -68,4 +68,23 @@ fn parseOrigins(configuration: &str) -> Result<AllowOrigin> {
         .collect::<Result<Vec<_>>>()?;
 
     Ok(AllowOrigin::list(origins))
+}
+
+#[cfg(test)]
+/// Tests unitarios del análisis de orígenes permitidos por CORS.
+mod tests {
+    use super::parse_origins;
+
+    #[test]
+    /// Comprueba que se aceptan espacios y barras finales.
+    fn parse_origins_accepts_trimmed_origins_and_trailing_slashes() {
+        assert!(parse_origins(" https://example.com/,https://other.example.com ").is_ok());
+    }
+
+    #[test]
+    /// Comprueba que se rechazan orígenes sin esquema o autoridad.
+    fn parse_origins_rejects_origins_without_scheme_or_host() {
+        assert!(parse_origins("example.com").is_err());
+        assert!(parse_origins("https://").is_err());
+    }
 }
