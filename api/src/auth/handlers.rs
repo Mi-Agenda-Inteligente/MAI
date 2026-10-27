@@ -1,4 +1,4 @@
-//! Handlers HTTP de autenticación.
+//! Manejadores HTTP de autenticación.
 
 use axum::{Json, http::StatusCode};
 use axum_login::AuthSession;
@@ -18,7 +18,7 @@ pub fn router() -> OpenApiRouter<()> {
         .routes(routes!(me))
 }
 
-/// Inicio de sesión
+/// Inicia sesión.
 #[utoipa::path(
     post,
     path = "/auth/login",
@@ -30,31 +30,31 @@ pub fn router() -> OpenApiRouter<()> {
     tag = "auth"
 )]
 pub async fn login(
-    mut auth_session: AuthSession<Backend>,
-    bearer_session: BearerTokenSession,
+    mut authSession: AuthSession<Backend>,
+    bearerSession: BearerTokenSession,
     Json(credentials): Json<Credentials>,
 ) -> Result<Json<LoginResponse>, StatusCode> {
-    let user = auth_session
+    let user = authSession
         .authenticate(credentials)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    auth_session
+    authSession
         .login(&user)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    bearer_session
+    bearerSession
         .save()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Json(LoginResponse {
-        token: bearer_session
+        token: bearerSession
             .encode_token()
             .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
-        token_type: "Bearer".to_owned(),
-        expires_in: 60 * 60,
+        tokenType: "Bearer".to_owned(),
+        expiresIn: 60 * 60,
     }))
 }
 
@@ -65,18 +65,18 @@ pub async fn login(
     responses(
         (status = 204, description = "Sesión cerrada")
     ),
-    security(("bearer_auth" = [])),
+    security(("bearerAuth" = [])),
     tag = "auth"
 )]
-pub async fn logout(mut auth_session: AuthSession<Backend>) -> Result<StatusCode, StatusCode> {
-    auth_session
+pub async fn logout(mut authSession: AuthSession<Backend>) -> Result<StatusCode, StatusCode> {
+    authSession
         .logout()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Devuelve el usuario autenticado según el token.
+/// Devuelve el usuario autenticado asociado al token.
 #[utoipa::path(
     get,
     path = "/auth/me",
@@ -84,11 +84,11 @@ pub async fn logout(mut auth_session: AuthSession<Backend>) -> Result<StatusCode
         (status = 200, body = MeResponse),
         (status = 401, description = "Token ausente, inválido o caducado")
     ),
-    security(("bearer_auth" = [])),
+    security(("bearerAuth" = [])),
     tag = "auth"
 )]
-pub async fn me(auth_session: AuthSession<Backend>) -> Result<Json<MeResponse>, StatusCode> {
-    let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+pub async fn me(authSession: AuthSession<Backend>) -> Result<Json<MeResponse>, StatusCode> {
+    let user = authSession.user.ok_or(StatusCode::UNAUTHORIZED)?;
     Ok(Json(MeResponse {
         id: user.id,
         username: user.username,

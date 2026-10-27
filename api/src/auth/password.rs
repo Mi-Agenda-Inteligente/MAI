@@ -1,21 +1,21 @@
-//! Utilidades de hash y verificación de contraseñas con argon2.
+//! Argon2 password hashing and verification utilities.
 
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 
-/// Genera un hash argon2 con sal aleatoria.
-pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Error> {
+/// Generates an argon2 hash with a random salt.
+pub fn hashPassword(password: &str) -> Result<String, argon2::password_hash::Error> {
     Ok(Argon2::default()
         .hash_password(password.as_bytes())?
         .to_string())
 }
 
-/// Comprueba una contraseña contra un hash argon2.
-pub fn verify_password(password: &str, password_hash: &str) -> bool {
-    let Ok(parsed_hash) = PasswordHash::new(password_hash) else {
+/// Verifies a password against an argon2 hash.
+pub fn verifyPassword(password: &str, passwordHash: &str) -> bool {
+    let Ok(hash) = PasswordHash::new(passwordHash) else {
         return false;
     };
 
     Argon2::default()
-        .verify_password(password.as_bytes(), &parsed_hash)
+        .verify_password(password.as_bytes(), &hash)
         .is_ok()
 }

@@ -94,14 +94,14 @@ async fn main() {
         .split_for_parts();
 
     let app: Router = router
-        // Scalar UI en /scalar (genera la documentación desde el OpenAPI)
-        .merge(Scalar::with_url("/scalar", openapi))
+        // Scalar UI en /docs (genera la documentación desde el OpenAPI)
+        .merge(Scalar::with_url("/docs", openapi))
         // Health check
-        .route("/actuator/health", get(|| async { "OK" }));
+        .route("/health", get(|| async { "OK" }));
 
     // Iniciamos el servidor
     let listener = TcpListener::bind("0.0.0.0:3000").await.unwrap();
     println!("Servidor en http://localhost:3000");
-    println!("Documentación en http://localhost:3000/scalar");
+    println!("Documentación en http://localhost:3000/docs");
     axum::serve(listener, app).await.unwrap();
 }

@@ -22,7 +22,7 @@ const MAX_AGE: Duration = Duration::from_secs(3600);
 
 /// Construye la capa CORS a partir de `CORS_ORIGINS`.
 pub fn layer() -> Result<CorsLayer> {
-    let cors = CorsLayer::new()
+    let corsLayer = CorsLayer::new()
         .allow_methods([
             Method::GET,
             Method::POST,
@@ -36,32 +36,34 @@ pub fn layer() -> Result<CorsLayer> {
         .max_age(MAX_AGE);
 
     match std::env::var("CORS_ORIGINS") {
-        Ok(raw) if !raw.trim().is_empty() => Ok(cors.allow_origin(parse_origins(&raw)?)),
-        _ => Ok(cors.allow_origin(AllowOrigin::any())),
+        Ok(configuration) if !configuration.trim().is_empty() => {
+            Ok(corsLayer.allow_origin(parseOrigins(&configuration)?))
+        }
+        _ => Ok(corsLayer.allow_origin(AllowOrigin::any())),
     }
 }
 
 /// Convierte `"a, b"` en una lista de orígenes.
-fn parse_origins(raw: &str) -> Result<AllowOrigin> {
-    let origins = raw
+fn parseOrigins(configuration: &str) -> Result<AllowOrigin> {
+    let origins = configuration
         .split(',')
         .map(str::trim)
-        .filter(|origin| !origin.is_empty())
-        .map(|origin| {
+        .filter(|origen| !origen.is_empty())
+        .map(|origen| {
             // El navegador manda el origen sin barra final; se tolera al configurar.
-            let origin = origin.strip_suffix('/').unwrap_or(origin);
+            let origen = origen.strip_suffix('/').unwrap_or(origen);
 
-            let uri: Uri = origin
+            let uri: Uri = origen
                 .parse()
-                .with_context(|| format!("origen CORS inválido en CORS_ORIGINS: {origin}"))?;
+                .with_context(|| format!("origen CORS inválido en CORS_ORIGINS: {origen}"))?;
 
             ensure!(
                 uri.scheme().is_some() && uri.authority().is_some(),
-                "origen CORS inválido en CORS_ORIGINS (falta esquema o host): {origin}"
+                "origen CORS inválido en CORS_ORIGINS (falta esquema o host): {origen}"
             );
 
-            HeaderValue::from_str(origin)
-                .with_context(|| format!("origen CORS inválido en CORS_ORIGINS: {origin}"))
+            HeaderValue::from_str(origen)
+                .with_context(|| format!("origen CORS inválido en CORS_ORIGINS: {origen}"))
         })
         .collect::<Result<Vec<_>>>()?;
 

@@ -1,12 +1,12 @@
-//! Acceso a los usuarios en SQLite (tabla `Tutor`).
+//! SQLite user access (the `Tutor` table).
 
 use anyhow::{Context, Result};
 use sqlx::SqlitePool;
 
 use super::model::User;
 
-/// Busca un usuario por su nombre.
-pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
+/// Finds a user by username.
+pub async fn findByUsername(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
     let row = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT idTutor, Usuario, Contrasena FROM Tutor WHERE Usuario = ?",
     )
@@ -15,15 +15,15 @@ pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Optio
     .await
     .with_context(|| format!("no se pudo buscar el usuario {username}"))?;
 
-    Ok(row.map(|(id, username, password_hash)| User {
+    Ok(row.map(|(id, username, passwordHash)| User {
         id,
         username,
-        password_hash,
+        passwordHash,
     }))
 }
 
-/// Busca un usuario por su identificador.
-pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
+/// Finds a user by ID.
+pub async fn findById(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
     let row = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT idTutor, Usuario, Contrasena FROM Tutor WHERE idTutor = ?",
     )
@@ -32,9 +32,9 @@ pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
     .await
     .with_context(|| format!("no se pudo buscar el usuario {id}"))?;
 
-    Ok(row.map(|(id, username, password_hash)| User {
+    Ok(row.map(|(id, username, passwordHash)| User {
         id,
         username,
-        password_hash,
+        passwordHash,
     }))
 }

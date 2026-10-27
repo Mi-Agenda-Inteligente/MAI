@@ -9,7 +9,7 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
 };
 
-use crate::auth::password::hash_password;
+use crate::auth::password::hashPassword;
 
 /// Usuarios de ejemplo que se crean al arrancar si no existen.
 const DEMO_USERS: [(&str, &str); 2] = [("admin", "123456"), ("profesor", "123456")];
@@ -31,21 +31,21 @@ pub async fn connect() -> Result<SqlitePool> {
         .await
         .context("no se pudo conectar con SQLite")?;
 
-    init_schema(&pool).await?;
-    seed_demo_users(&pool).await?;
+    initializeSchema(&pool).await?;
+    seedDemoUsers(&pool).await?;
 
     Ok(pool)
 }
 
 /// Ejecuta `SQL/creacionTablas.sql` la primera vez.
-async fn init_schema(pool: &SqlitePool) -> Result<()> {
-    let tutor_exists: Option<(String,)> =
+async fn initializeSchema(pool: &SqlitePool) -> Result<()> {
+    let tutorExists: Option<(String,)> =
         sqlx::query_as("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Tutor'")
             .fetch_optional(pool)
             .await
             .context("no se pudo comprobar si existe la tabla Tutor")?;
 
-    if tutor_exists.is_none() {
+    if tutorExists.is_none() {
         sqlx::raw_sql(include_str!("../../SQL/creacionTablas.sql"))
             .execute(pool)
             .await
@@ -56,7 +56,7 @@ async fn init_schema(pool: &SqlitePool) -> Result<()> {
 }
 
 /// Inserta los usuarios de ejemplo que todavía no existan.
-async fn seed_demo_users(pool: &SqlitePool) -> Result<()> {
+async fn seedDemoUsers(pool: &SqlitePool) -> Result<()> {
     let existing: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT Usuario FROM Tutor")
         .fetch_all(pool)
         .await
@@ -69,8 +69,8 @@ async fn seed_demo_users(pool: &SqlitePool) -> Result<()> {
         .into_iter()
         .filter(|(username, _)| !existing.contains(*username))
         .map(|(username, password)| {
-            hash_password(password)
-                .map(|password_hash| (username, password_hash))
+            hashPassword(password)
+                .map(|passwordHash| (username, passwordHash))
                 .with_context(|| format!("no se pudo hashear la contraseña de {username}"))
         })
         .collect::<Result<_>>()?;
@@ -80,8 +80,8 @@ async fn seed_demo_users(pool: &SqlitePool) -> Result<()> {
     }
 
     let mut query = QueryBuilder::new("INSERT INTO Tutor (Usuario, Contrasena) ");
-    query.push_values(missing, |mut row, (username, password_hash)| {
-        row.push_bind(username).push_bind(password_hash);
+    query.push_values(missing, |mut row, (username, passwordHash)| {
+        row.push_bind(username).push_bind(passwordHash);
     });
 
     query

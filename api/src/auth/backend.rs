@@ -1,11 +1,11 @@
-//! Backend de usuarios para `axum-login`.
+//! User backend for `axum-login`.
 
 use axum_login::{AuthUser, AuthnBackend, UserId};
 use sqlx::SqlitePool;
 
 use super::{
     model::{Credentials, User},
-    password::verify_password,
+    password::verifyPassword,
     repository,
 };
 
@@ -28,7 +28,7 @@ impl AuthUser for User {
     }
 
     fn session_auth_hash(&self) -> &[u8] {
-        self.password_hash.as_bytes()
+        self.passwordHash.as_bytes()
     }
 }
 
@@ -41,18 +41,18 @@ impl AuthnBackend for Backend {
         &self,
         credentials: Self::Credentials,
     ) -> Result<Option<Self::User>, Self::Error> {
-        let Some(user) = repository::find_by_username(&self.pool, &credentials.username)
+        let Some(user) = repository::findByUsername(&self.pool, &credentials.username)
             .await
             .map_err(std::io::Error::other)?
         else {
             return Ok(None);
         };
 
-        Ok(verify_password(&credentials.password, &user.password_hash).then_some(user))
+        Ok(verifyPassword(&credentials.password, &user.passwordHash).then_some(user))
     }
 
-    async fn get_user(&self, user_id: &UserId<Self>) -> Result<Option<Self::User>, Self::Error> {
-        repository::find_by_id(&self.pool, *user_id)
+    async fn get_user(&self, userId: &UserId<Self>) -> Result<Option<Self::User>, Self::Error> {
+        repository::findById(&self.pool, *userId)
             .await
             .map_err(std::io::Error::other)
     }

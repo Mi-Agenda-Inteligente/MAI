@@ -9,7 +9,7 @@ pub struct User {
     pub id: i64,
     pub username: String,
     /// Hash argon2 de la contraseña (nunca la contraseña en claro).
-    pub password_hash: String,
+    pub passwordHash: String,
 }
 
 /// Credenciales que envía el cliente en `POST /auth/login`.
@@ -23,9 +23,9 @@ pub struct Credentials {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct LoginResponse {
     pub token: String,
-    pub token_type: String,
+    pub tokenType: String,
     /// Segundos que dura la sesión sin actividad.
-    pub expires_in: u64,
+    pub expiresIn: u64,
 }
 
 /// Respuesta de `GET /auth/me`.

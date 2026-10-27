@@ -1,6 +1,6 @@
 //! Autenticación con `axum-login`, `tower-sessions` y usuarios en SQLite.
 //!
-//! - [`model`]: usuario, credenciales y DTOs.
+//! - [`model`]: usuarios, credenciales y DTOs.
 //! - [`repository`]: consultas a la tabla `Tutor`.
 //! - [`password`]: hash y verificación con argon2.
 //! - [`backend`]: integración de usuarios con `axum-login`.
@@ -20,11 +20,11 @@ pub fn router() -> OpenApiRouter<()> {
     handlers::router()
 }
 
-/// Registra el esquema de seguridad Bearer en la documentación OpenAPI.
-pub fn add_security_scheme(api: &mut utoipa::openapi::OpenApi) {
-    let components = api.components.get_or_insert_with(Default::default);
+/// Registra el esquema de seguridad en la documentación OpenAPI.
+pub fn addSecurityScheme(openapi: &mut utoipa::openapi::OpenApi) {
+    let components = openapi.components.get_or_insert_with(Default::default);
     components.add_security_scheme(
-        "bearer_auth",
+        "bearerAuth",
         SecurityScheme::Http(
             HttpBuilder::new()
                 .scheme(HttpAuthScheme::Bearer)
