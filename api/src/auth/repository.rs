@@ -5,6 +5,27 @@ use sqlx::SqlitePool;
 
 use super::model::User;
 
+/// Representa los roles de usuario en la base de datos.
+pub enum UserRole {
+    Admin,
+    Tutor,
+    Alumno,
+    Profesor,
+    Familiar,
+}
+
+impl std::fmt::Display for UserRole {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            UserRole::Admin => write!(f, "Administrador"),
+            UserRole::Tutor => write!(f, "Tutor"),
+            UserRole::Alumno => write!(f, "Alumno"),
+            UserRole::Familiar => write!(f, "Familiar"),
+            UserRole::Profesor => write!(f, "Profesor"),
+        }
+    }
+}
+
 /// Finds a user by username.
 pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
     let row = sqlx::query_as::<_, (i64, String, String)>(
@@ -39,17 +60,19 @@ pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
     }))
 }
 
-/// Comprueba si un usuario pertenece a la tabla `Administrador`.
-pub async fn is_admin(pool: &SqlitePool, user_id: i64) -> Result<bool> {
-    sqlx::query_scalar(
+/// Comprueba si un usuario tiene el rol `role`.
+pub async fn has_role(pool: &SqlitePool, user_id: i64, role: UserRole) -> Result<bool> {
+    let sql = format!(
         "SELECT EXISTS(
-            SELECT 1 FROM Administrador WHERE idTutor = ?
+            SELECT 1 FROM {} WHERE idTutor = ?
         )",
-    )
-    .bind(user_id)
-    .fetch_one(pool)
-    .await
-    .with_context(|| format!("no se pudo comprobar si el usuario {user_id} es administrador"))
+        role
+    );
+    sqlx::query_scalar(&sql)
+        .bind(user_id)
+        .fetch_one(pool)
+        .await
+        .with_context(|| format!("no se pudo comprobar si el usuario {user_id} es tutor"))
 }
 
 #[cfg(test)]
@@ -57,7 +80,7 @@ pub async fn is_admin(pool: &SqlitePool, user_id: i64) -> Result<bool> {
 mod tests {
     use sqlx::{SqlitePool, sqlite::SqlitePoolOptions};
 
-    use super::{find_by_id, find_by_username, is_admin};
+    use super::{UserRole, find_by_id, find_by_username, has_role};
 
     async fn database() -> SqlitePool {
         let pool = SqlitePoolOptions::new()
@@ -139,10 +162,18 @@ mod tests {
 
     #[tokio::test]
     /// Comprueba la pertenencia de un usuario a la tabla `Administrador`.
-    async fn is_admin_matches_the_administrator_table() {
+    async fn has_role_matches_the_administrator_table() {
         let pool = database().await;
 
-        assert!(is_admin(&pool, 1).await.expect("query should succeed"));
-        assert!(!is_admin(&pool, 2).await.expect("query should succeed"));
+        assert!(
+            has_role(&pool, 1, UserRole::Admin)
+                .await
+                .expect("query should succeed")
+        );
+        assert!(
+            !has_role(&pool, 2, UserRole::Admin)
+                .await
+                .expect("query should succeed")
+        );
     }
 }
