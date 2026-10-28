@@ -11,6 +11,19 @@ use super::{
 };
 
 /// Router con las rutas de autenticación y su documentación OpenAPI.
+///
+/// # Ejemplos
+///
+/// La aplicación principal incorpora este router al `OpenApiRouter` general;
+/// después `build_app` añade el middleware de sesiones:
+///
+/// ```no_run
+/// use utoipa_axum::router::OpenApiRouter;
+///
+/// let app = OpenApiRouter::<()>::new()
+///     .merge(api::auth::handlers::router());
+/// let _app = app;
+/// ```
 pub fn router() -> OpenApiRouter<()> {
     OpenApiRouter::new()
         .routes(routes!(login))
@@ -19,6 +32,11 @@ pub fn router() -> OpenApiRouter<()> {
 }
 
 /// Inicia sesión.
+///
+/// # Errores
+///
+/// Devuelve `401` si las credenciales no son válidas y `500` si falla la
+/// persistencia de la sesión.
 #[utoipa::path(
     post,
     path = "/auth/login",
@@ -54,11 +72,14 @@ pub async fn login(
             .encode_token()
             .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
         token_type: "Bearer".to_owned(),
-        expires_in: 60 * 60,
     }))
 }
 
 /// Cierra la sesión del token enviado.
+///
+/// # Errores
+///
+/// Devuelve `500` si no puede eliminarse la sesión.
 #[utoipa::path(
     post,
     path = "/auth/logout",
@@ -77,6 +98,11 @@ pub async fn logout(mut auth_session: AuthSession<Backend>) -> Result<StatusCode
 }
 
 /// Devuelve el usuario autenticado asociado al token.
+///
+/// # Errores
+///
+/// Devuelve `401` si no hay una sesión válida y `500` si falla la consulta del
+/// rol.
 #[utoipa::path(
     get,
     path = "/auth/me",

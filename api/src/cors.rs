@@ -21,6 +21,14 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 const MAX_AGE: Duration = Duration::from_secs(3600);
 
 /// Construye la capa CORS a partir de `CORS_ORIGINS`.
+///
+/// Si la variable no está definida, permite cualquier origen. Si contiene una
+/// lista separada por comas, solo permite esos orígenes.
+///
+/// # Errores
+///
+/// Devuelve un error si alguno de los orígenes configurados no es una URI
+/// válida con esquema y autoridad.
 pub fn layer() -> Result<CorsLayer> {
     let cors_layer = CorsLayer::new()
         .allow_methods([

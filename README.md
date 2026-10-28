@@ -15,3 +15,8 @@ Cuando el servidor esté ejecutándose, abre en el navegador:
 
 Esta ruta muestra la documentación interactiva de la API generada a partir del
 esquema OpenAPI.
+
+## Diagramas
+
+La arquitectura y los flujos de interacción están documentados en
+[`docs/diagramas.md`](docs/diagramas.md).

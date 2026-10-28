@@ -3,19 +3,42 @@
 /// Usuario de la tabla `Usuario`, con lo necesario para validar el login.
 #[derive(Debug, Clone)]
 pub struct User {
+    /// Identificador de la fila en `Usuario`.
     pub id: i64,
+    /// Nombre usado para iniciar sesión.
     pub username: String,
     /// Hash argon2 de la contraseña (nunca la contraseña en claro).
     pub password_hash: String,
 }
 
 /// Roles representados por las tablas de la base de datos.
+///
+/// # Ejemplos
+///
+/// Al autorizar una operación administrativa, el backend convierte el rol en
+/// el nombre de la tabla que debe consultar:
+///
+/// ```
+/// # use api::auth::UserRole;
+/// fn table_for_role(role: UserRole) -> String {
+///     role.to_string()
+/// }
+///
+/// let role = UserRole::Admin;
+/// let table = table_for_role(role);
+/// assert_eq!(table, "Administrador");
+/// ```
 #[derive(Clone, Copy)]
 pub enum UserRole {
+    /// Rol de la tabla `Administrador`.
     Admin,
+    /// Rol base de la tabla `Tutor`.
     Tutor,
+    /// Rol asociado a la tabla `Alumno`.
     Alumno,
+    /// Rol asociado a la tabla `Profesor`.
     Profesor,
+    /// Rol asociado a la tabla `Familiar`.
     Familiar,
 }
 
