@@ -88,7 +88,6 @@ async fn authentication_flow() {
     let login_response: LoginResponse =
         serde_json::from_str(&login_body).expect("login response should be valid JSON");
     assert_eq!(login_response.token_type, "Bearer");
-    assert_eq!(login_response.expires_in, 3600);
 
     let me = app
         .clone()

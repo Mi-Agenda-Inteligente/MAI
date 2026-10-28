@@ -72,7 +72,6 @@ pub async fn login(
             .encode_token()
             .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
         token_type: "Bearer".to_owned(),
-        expires_in: 60 * 60,
     }))
 }
 

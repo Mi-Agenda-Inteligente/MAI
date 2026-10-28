@@ -24,10 +24,8 @@ pub struct Credentials {
 /// let response = LoginResponse {
 ///     token: "token-de-sesion".to_owned(),
 ///     token_type: "Bearer".to_owned(),
-///     expires_in: 3600,
 /// };
 /// assert_eq!(response.token_type, "Bearer");
-/// assert_eq!(response.expires_in, 3600);
 /// ```
 #[derive(Debug, Deserialize, Serialize, ToSchema)]
 pub struct LoginResponse {
@@ -35,9 +33,6 @@ pub struct LoginResponse {
     pub token: String,
     #[serde(rename = "tokenType")]
     pub token_type: String,
-    /// Segundos que dura la sesión sin actividad.
-    #[serde(rename = "expiresIn")]
-    pub expires_in: u64,
 }
 
 /// Respuesta de `GET /auth/me`.
