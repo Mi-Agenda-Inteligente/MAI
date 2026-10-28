@@ -15,6 +15,25 @@ use crate::auth::password::hash_password;
 const DEMO_USERS: [(&str, &str); 2] = [("admin", "123456"), ("profesor", "123456")];
 
 /// Conecta con SQLite, crea el esquema si hace falta y añade usuarios de prueba.
+///
+/// # Errores
+///
+/// Devuelve un error si `DATABASE_URL` es inválida, no se puede abrir SQLite,
+/// crear el esquema o insertar los usuarios demo.
+///
+/// # Ejemplos
+///
+/// El proceso de arranque obtiene el pool una sola vez y lo comparte con el
+/// router para atender las peticiones:
+///
+/// ```no_run
+/// # async fn run() -> anyhow::Result<()> {
+/// let pool = api::db::connect().await?;
+/// let app = api::build_app(pool).await?;
+/// let _ = app;
+///  Ok(())
+/// # }
+/// ```
 pub async fn connect() -> Result<SqlitePool> {
     let options = match std::env::var("DATABASE_URL") {
         Ok(url) => SqliteConnectOptions::from_str(&url)

@@ -6,15 +6,36 @@ use sqlx::SqlitePool;
 use super::{dto::Credentials, entity::User, password::verify_password, repository};
 
 #[derive(Clone)]
+/// Backend de autenticación que consulta usuarios en SQLite.
 pub struct Backend {
     pool: SqlitePool,
 }
 
 impl Backend {
+    /// Crea un backend usando el pool de SQLite indicado.
+    ///
+    /// # Ejemplos
+    ///
+    /// Durante el arranque, el backend se crea con el pool que comparte la
+    /// aplicación y se entrega a la capa de autenticación:
+    ///
+    /// ```no_run
+    /// # async fn run() -> anyhow::Result<()> {
+    /// let pool = api::db::connect().await?;
+    /// let backend = api::auth::backend::Backend::new(pool);
+    /// let _ = backend;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
 
+    /// Comprueba si el usuario tiene el rol indicado.
+    ///
+    /// # Errores
+    ///
+    /// Devuelve un error de E/S si falla la consulta al repositorio.
     pub async fn has_role(
         &self,
         user_id: i64,

@@ -6,6 +6,24 @@ use sqlx::SqlitePool;
 use super::entity::{User, UserRole};
 
 /// Finds a user by username.
+///
+/// # Errores
+///
+/// Devuelve un error si SQLite no puede ejecutar la consulta.
+///
+/// # Ejemplos
+///
+/// El backend usa esta consulta durante `POST /auth/login` para recuperar el
+/// hash que después verifica contra la contraseña recibida:
+///
+/// ```no_run
+/// # async fn login_lookup() -> anyhow::Result<()> {
+/// let pool = api::db::connect().await?;
+/// let user = api::auth::repository::find_by_username(&pool, "admin").await?;
+/// assert!(user.is_some());
+/// # Ok(())
+/// # }
+/// ```
 pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
     let row = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT id, Usuario, Contrasena FROM Usuario WHERE Usuario = ?",
@@ -23,6 +41,24 @@ pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Optio
 }
 
 /// Finds a user by ID.
+///
+/// # Errores
+///
+/// Devuelve un error si SQLite no puede ejecutar la consulta.
+///
+/// # Ejemplos
+///
+/// `axum-login` usa esta operación al reconstruir la identidad de una
+/// petición que ya trae una sesión válida:
+///
+/// ```no_run
+/// # async fn restore_user() -> anyhow::Result<()> {
+/// let pool = api::db::connect().await?;
+/// let user = api::auth::repository::find_by_id(&pool, 1).await?;
+/// let _user = user;
+/// # Ok(())
+/// # }
+/// ```
 pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
     let row = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT id, Usuario, Contrasena FROM Usuario WHERE id = ?",
@@ -40,6 +76,29 @@ pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
 }
 
 /// Comprueba si un usuario tiene el rol `role`.
+///
+/// # Errores
+///
+/// Devuelve un error si la tabla asociada al rol no existe o SQLite no puede
+/// ejecutar la consulta.
+///
+/// # Ejemplos
+///
+/// Un handler protegido puede usar esta consulta antes de ejecutar una
+/// operación exclusiva para administradores:
+///
+/// ```no_run
+/// # async fn authorize_admin() -> anyhow::Result<()> {
+/// let pool = api::db::connect().await?;
+/// let allowed = api::auth::repository::has_role(
+///     &pool,
+///     1,
+///     api::auth::UserRole::Admin,
+/// ).await?;
+/// let _allowed = allowed;
+/// # Ok(())
+/// # }
+/// ```
 pub async fn has_role(pool: &SqlitePool, user_id: i64, role: UserRole) -> Result<bool> {
     let sql = format!(
         "SELECT EXISTS(
