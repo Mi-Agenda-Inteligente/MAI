@@ -11,9 +11,9 @@ CREATE TABLE Usuario (
 CREATE TABLE Alumno (
     idAlum INTEGER PRIMARY KEY,
     foto BLOB,
+    alias TEXT,
     idClase TEXT NOT NULL,
     Usuario TEXT UNIQUE NOT NULL,
-    FOREIGN KEY (idClase) REFERENCES Clase(idClase),
     FOREIGN KEY (idAlum) REFERENCES Usuario(id)
 );
 
@@ -37,7 +37,6 @@ CREATE TABLE Tutor (
     idTutor INTEGER PRIMARY KEY,
     foto BLOB,
     Usuario TEXT UNIQUE NOT NULL,
-    Contrasena TEXT NOT NULL,
     FOREIGN KEY (idTutor) REFERENCES Usuario(id)
 );
 
@@ -45,8 +44,7 @@ CREATE TABLE Tutor (
 CREATE TABLE Profesor (
     idTutor INTEGER PRIMARY KEY,
     idClase TEXT,
-    FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor),
-    FOREIGN KEY (idClase) REFERENCES Clase(idClase)
+    FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor)
 );
 
 CREATE TABLE Familiar (
@@ -70,20 +68,46 @@ CREATE TABLE Tutoria (
 
 
 CREATE TABLE Clase (
-    idClase TEXT PRIMARY KEY
+    idClase INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL
+);
+
+
+CREATE TABLE Clase_Tiene_Profesor (
+    idClase INTEGER,
+    idProfesor INTEGER,
+    PRIMARY KEY (idClase, idProfesor),
+    FOREIGN KEY (idClase) REFERENCES Clase(idClase),
+    FOREIGN KEY (idProfesor) REFERENCES Profesor(idTutor)
+);
+
+
+CREATE TABLE Clase_Tiene_Alumno (
+    idClase INTEGER,
+    idAlum INTEGER,
+    PRIMARY KEY (idClase, idAlum),
+    FOREIGN KEY (idClase) REFERENCES Clase(idClase),
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum)
 );
 
 
 CREATE TABLE Actividad (
     idActividad INTEGER PRIMARY KEY AUTOINCREMENT,
-    idAlum INTEGER NOT NULL,
     Fecha TEXT NOT NULL,
     HoraInicio TEXT NOT NULL,
     HoraFinal TEXT NOT NULL,
-    Descripcion TEXT,
+    Descripcion TEXT
+);
+
+
+CREATE TABLE Alumno_Completa_Actividad (
+    idAlum INTEGER,
+    idActividad INTEGER,
     evaluacion TEXT,
     completa BOOLEAN NOT NULL,
-    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum)
+    PRIMARY KEY (idAlum, idActividad),
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
+    FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad)
 );
 
 
