@@ -159,3 +159,8 @@ CREATE TABLE Actividad_Tiene_Picto (
 --     FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan),
 --     FOREIGN KEY (idPicto) REFERENCES Pictogramas_Disponibles(idPict)
 -- );
+
+
+CREATE TABLE Centro (
+    idCentro INTEGER PRIMARY KEY
+);
