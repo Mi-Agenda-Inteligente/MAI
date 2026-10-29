@@ -6,6 +6,7 @@
 //! El servidor se inicia con el binario del crate. Para construir la
 //! aplicación en pruebas o integraciones se puede usar [`build_app`].
 
+pub mod admin;
 pub mod auth;
 mod cors;
 pub mod db;
@@ -58,6 +59,7 @@ pub async fn build_app(connection_pool: SqlitePool) -> Result<Router> {
 
     let (router, mut openapi) = OpenApiRouter::<()>::new()
         .merge(auth::router())
+        .merge(admin::router())
         .split_for_parts();
 
     auth::add_security_scheme(&mut openapi);

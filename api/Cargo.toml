@@ -19,6 +19,7 @@ tower-http = { version = "0.7.1", features = ["cors"] }
 utoipa = "6.0.0"
 utoipa-axum = "0.3.0"
 utoipa-scalar = { version = "0.4.0", features = ["axum"] }
+serde_with = { version = "3.24.0", features = ["base64"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -1,5 +1,8 @@
 //! Modelos que representan entidades persistidas en la base de datos.
 
+use serde::Deserialize;
+use utoipa::ToSchema;
+
 /// Usuario de la tabla `Usuario`, con lo necesario para validar el login.
 #[derive(Debug, Clone)]
 pub struct User {
@@ -28,7 +31,7 @@ pub struct User {
 /// let table = table_for_role(role);
 /// assert_eq!(table, "Administrador");
 /// ```
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Deserialize, ToSchema, Debug)]
 pub enum UserRole {
     /// Rol de la tabla `Administrador`.
     Admin,

@@ -1,0 +1,18 @@
+use serde::{Deserialize, Serialize};
+use serde_with::{base64::Base64, serde_as};
+use utoipa::ToSchema;
+
+/// Credenciales que envía el cliente en `POST /auth/login`.
+#[serde_as]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct NewUserRequest {
+    /// Nombre de usuario.
+    pub username: String,
+    /// Contraseña en texto recibida por HTTPS.
+    pub password: String,
+    /// Rol del usuario que se va a crear.
+    pub role: crate::auth::UserRole,
+
+    #[serde_as(as = "Option<Base64>")]
+    pub foto: Option<Vec<u8>>,
+}
