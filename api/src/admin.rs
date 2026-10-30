@@ -4,8 +4,8 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::auth::{backend::Backend, dto::MeResponse};
 
-mod dto;
-/// Devuelve el usuario autenticado asociado al token.
+pub mod dto;
+/// Añade un usuario a la base de datos. (Sin implementar, todavía no hace nada).
 ///
 /// # Errores
 ///
@@ -21,7 +21,10 @@ mod dto;
     security(("bearerAuth" = [])),
     tag = "auth"
 )]
-pub async fn new_user(auth_session: AuthSession<Backend>) -> Result<Json<MeResponse>, StatusCode> {
+pub async fn new_user(
+    auth_session: AuthSession<Backend>,
+    Json(user): Json<dto::NewUserRequest>,
+) -> Result<Json<dto::NewUserResponse>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     let is_admin = auth_session
         .backend
@@ -33,10 +36,8 @@ pub async fn new_user(auth_session: AuthSession<Backend>) -> Result<Json<MeRespo
         return Err(StatusCode::FORBIDDEN);
     }
 
-    Ok(Json(MeResponse {
-        id: user.id,
-        username: user.username,
-        is_admin,
+    Ok(Json(dto::NewUserResponse {
+        id: "SIN IMPLEMENTAR".to_string(),
     }))
 }
 pub fn router() -> OpenApiRouter<()> {
