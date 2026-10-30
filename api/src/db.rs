@@ -11,6 +11,8 @@ use sqlx::{
 
 use crate::auth::password::hash_password;
 
+pub mod admin;
+
 /// Usuarios de ejemplo que se crean al arrancar si no existen.
 const DEMO_USERS: [(&str, &str); 2] = [("admin", "123456"), ("profesor", "123456")];
 
