@@ -2,26 +2,25 @@
 
 use aes_gcm::{
     Aes256Gcm,
-    aead::{Aead, Generate, KeyInit, Nonce},
+    aead::{Aead, Generate, Key, KeyInit, KeySizeUser, Nonce},
 };
 use anyhow::{Context, Result, bail};
 
-const KEY_LENGTH: usize = 32;
 const NONCE_LENGTH: usize = 12;
 
 /// Clave AES-256 cargada desde configuración segura.
 #[derive(Clone)]
-pub struct EncryptionKey([u8; KEY_LENGTH]);
+pub struct EncryptionKey(Key<Aes256Gcm>);
 
 impl EncryptionKey {
     /// Construye una clave a partir de 64 caracteres hexadecimales.
     pub fn from_hex(value: &str) -> Result<Self> {
         let bytes = value.as_bytes();
-        if bytes.len() != KEY_LENGTH * 2 {
+        if bytes.len() != Aes256Gcm::key_size() * 2 {
             bail!("ENCRYPTION_KEY debe contener 64 caracteres hexadecimales");
         }
 
-        let mut key = [0; KEY_LENGTH];
+        let mut key = [0; 32];
         let (pairs, remainder) = bytes.as_chunks::<2>();
         debug_assert!(remainder.is_empty());
         for (index, pair) in pairs.iter().enumerate() {
@@ -29,7 +28,7 @@ impl EncryptionKey {
             let low = hex_digit(pair[1])?;
             key[index] = (high << 4) | low;
         }
-        Ok(Self(key))
+        Ok(Self(Key::<Aes256Gcm>::from(key)))
     }
 
     /// Obtiene la clave desde `ENCRYPTION_KEY`.
@@ -42,7 +41,7 @@ impl EncryptionKey {
 
 /// Cifra datos y antepone un nonce aleatorio al resultado.
 pub fn encrypt(data: &[u8], key: &EncryptionKey) -> Result<Vec<u8>> {
-    let cipher = Aes256Gcm::new_from_slice(&key.0).expect("AES-256 key length is valid");
+    let cipher = Aes256Gcm::new(&key.0);
     let nonce = Nonce::<Aes256Gcm>::generate();
     let ciphertext = cipher
         .encrypt(&nonce, data)
@@ -59,7 +58,7 @@ pub fn decrypt(encrypted: &[u8], key: &EncryptionKey) -> Result<Vec<u8>> {
     if encrypted.len() < NONCE_LENGTH {
         bail!("datos cifrados truncados");
     }
-    let cipher = Aes256Gcm::new_from_slice(&key.0).expect("AES-256 key length is valid");
+    let cipher = Aes256Gcm::new(&key.0);
     cipher
         .decrypt(
             &Nonce::<Aes256Gcm>::try_from(&encrypted[..NONCE_LENGTH])
