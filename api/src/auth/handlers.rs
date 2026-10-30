@@ -1,6 +1,6 @@
 //! Manejadores HTTP de autenticación.
 
-use axum::{Json, http::StatusCode};
+use axum::{Json, extract::State, http::StatusCode};
 use axum_login::AuthSession;
 use axum_login_bearer::BearerTokenSession;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -9,7 +9,7 @@ use super::{
     backend::Backend,
     dto::{Credentials, LoginResponse, MeResponse},
 };
-use crate::AppState;
+use crate::{AppState, db::auth as repository};
 
 /// Router con las rutas de autenticación y su documentación OpenAPI.
 ///
@@ -115,11 +115,12 @@ pub async fn logout(mut auth_session: AuthSession<Backend>) -> Result<StatusCode
     security(("bearerAuth" = [])),
     tag = "auth"
 )]
-pub async fn me(auth_session: AuthSession<Backend>) -> Result<Json<MeResponse>, StatusCode> {
+pub async fn me(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+) -> Result<Json<MeResponse>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_session
-        .backend
-        .has_role(&user.id, crate::auth::UserRole::Admin)
+    let is_admin = repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 

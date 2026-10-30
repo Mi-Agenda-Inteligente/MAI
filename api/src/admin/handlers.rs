@@ -9,7 +9,7 @@ use crate::{
 };
 
 use super::dto::NewUserRequest;
-use crate::db::admin as repository;
+use crate::db::{admin as repository, auth as auth_repository};
 
 /// Añade un usuario a la base de datos.
 ///
@@ -33,9 +33,7 @@ pub async fn create_user(
     Json(mut user_data): Json<NewUserRequest>,
 ) -> Result<(), StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_session
-        .backend
-        .has_role(&user.id, crate::auth::UserRole::Admin)
+    let is_admin = auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 

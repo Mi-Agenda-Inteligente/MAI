@@ -30,21 +30,6 @@ impl Backend {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
-
-    /// Comprueba si el usuario tiene el rol indicado.
-    ///
-    /// # Errores
-    ///
-    /// Devuelve un error de E/S si falla la consulta al repositorio.
-    pub async fn has_role(
-        &self,
-        user_id: &str,
-        role: crate::auth::UserRole,
-    ) -> Result<bool, std::io::Error> {
-        repository::has_role(&self.pool, user_id, role)
-            .await
-            .map_err(std::io::Error::other)
-    }
 }
 
 impl AuthUser for User {
@@ -168,7 +153,7 @@ mod tests {
     }
 
     #[tokio::test]
-    /// Comprueba la recuperación del usuario y su rol de administrador.
+    /// Comprueba la recuperación del usuario.
     async fn get_user_and_is_admin_use_the_user_id() {
         let backend = backend().await;
 
@@ -179,17 +164,5 @@ mod tests {
             .expect("user should exist");
 
         assert_eq!(user.username, "admin");
-        assert!(
-            backend
-                .has_role(&user.id, crate::auth::UserRole::Admin)
-                .await
-                .expect("role lookup should succeed")
-        );
-        assert!(
-            !backend
-                .has_role("missing", crate::auth::UserRole::Admin)
-                .await
-                .expect("role lookup should succeed")
-        );
     }
 }
