@@ -7,7 +7,7 @@ use utoipa::ToSchema;
 #[derive(Debug, Clone)]
 pub struct User {
     /// Identificador de la fila en `Usuario`.
-    pub id: i64,
+    pub id: String,
     /// Nombre usado para iniciar sesión.
     pub username: String,
     /// Hash argon2 de la contraseña (nunca la contraseña en claro).

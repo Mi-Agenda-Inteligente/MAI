@@ -14,7 +14,7 @@ CREATE TABLE Alumno (
     alias TEXT,
     idClase TEXT NOT NULL,
     Usuario TEXT UNIQUE NOT NULL,
-    FOREIGN KEY (idAlum) REFERENCES Usuario(id)
+    FOREIGN KEY (idAlum) REFERENCES Usuario(uuid)
 );
 
 
@@ -37,7 +37,7 @@ CREATE TABLE Tutor (
     idTutor TEXT PRIMARY KEY,
     foto BLOB,
     Usuario TEXT UNIQUE NOT NULL,
-    FOREIGN KEY (idTutor) REFERENCES Usuario(id)
+    FOREIGN KEY (idTutor) REFERENCES Usuario(uuid)
 );
 
 
@@ -159,4 +159,3 @@ CREATE TABLE Actividad_Tiene_Picto (
 --     FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan),
 --     FOREIGN KEY (idPicto) REFERENCES Pictogramas_Disponibles(idPict)
 -- );
-

@@ -119,7 +119,7 @@ pub async fn me(auth_session: AuthSession<Backend>) -> Result<Json<MeResponse>, 
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     let is_admin = auth_session
         .backend
-        .has_role(user.id, crate::auth::UserRole::Admin)
+        .has_role(&user.id, crate::auth::UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 

@@ -23,19 +23,22 @@ async fn app() -> axum::Router {
         .expect("schema should be created");
 
     let password_hash = hash_password("secret").expect("password should be hashed");
-    sqlx::query("INSERT INTO Usuario (Usuario, Contrasena) VALUES (?, ?)")
+    let admin_id = "admin-user";
+    sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
+        .bind(admin_id)
         .bind("admin")
         .bind(password_hash)
         .execute(&pool)
         .await
         .expect("user should be inserted");
     sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")
-        .bind(1)
+        .bind(admin_id)
         .bind("admin")
         .execute(&pool)
         .await
         .expect("tutor should be inserted");
-    sqlx::query("INSERT INTO Administrador (idTutor) VALUES (1)")
+    sqlx::query("INSERT INTO Administrador (idTutor) VALUES (?)")
+        .bind(admin_id)
         .execute(&pool)
         .await
         .expect("administrator should be inserted");
