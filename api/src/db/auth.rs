@@ -3,7 +3,7 @@
 use anyhow::{Context, Result};
 use sqlx::SqlitePool;
 
-use super::entity::{User, UserRole};
+use crate::auth::entity::{User, UserRole};
 
 /// Finds a user by username.
 ///
@@ -19,7 +19,7 @@ use super::entity::{User, UserRole};
 /// ```no_run
 /// # async fn login_lookup() -> anyhow::Result<()> {
 /// let pool = api::db::connect().await?;
-/// let user = api::auth::repository::find_by_username(&pool, "admin").await?;
+/// let user = api::db::auth::find_by_username(&pool, "admin").await?;
 /// assert!(user.is_some());
 /// # Ok(())
 /// # }
@@ -54,7 +54,7 @@ pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Optio
 /// ```no_run
 /// # async fn restore_user() -> anyhow::Result<()> {
 /// let pool = api::db::connect().await?;
-/// let user = api::auth::repository::find_by_id(&pool, 1).await?;
+/// let user = api::db::auth::find_by_id(&pool, 1).await?;
 /// let _user = user;
 /// # Ok(())
 /// # }
@@ -90,7 +90,7 @@ pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
 /// ```no_run
 /// # async fn authorize_admin() -> anyhow::Result<()> {
 /// let pool = api::db::connect().await?;
-/// let allowed = api::auth::repository::has_role(
+/// let allowed = api::db::auth::has_role(
 ///     &pool,
 ///     1,
 ///     api::auth::UserRole::Admin,

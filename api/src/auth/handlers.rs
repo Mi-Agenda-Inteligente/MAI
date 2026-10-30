@@ -9,6 +9,7 @@ use super::{
     backend::Backend,
     dto::{Credentials, LoginResponse, MeResponse},
 };
+use crate::AppState;
 
 /// Router con las rutas de autenticación y su documentación OpenAPI.
 ///
@@ -19,12 +20,13 @@ use super::{
 ///
 /// ```no_run
 /// use utoipa_axum::router::OpenApiRouter;
+/// use api::AppState;
 ///
-/// let app = OpenApiRouter::<()>::new()
+/// let app = OpenApiRouter::<AppState>::new()
 ///     .merge(api::auth::handlers::router());
 /// let _app = app;
 /// ```
-pub fn router() -> OpenApiRouter<()> {
+pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(login))
         .routes(routes!(logout))
