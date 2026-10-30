@@ -23,7 +23,7 @@ pub mod dto;
 )]
 pub async fn new_user(
     auth_session: AuthSession<Backend>,
-    Json(user): Json<dto::NewUserRequest>,
+    Json(user_data): Json<dto::NewUserRequest>,
 ) -> Result<Json<dto::NewUserResponse>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     let is_admin = auth_session
@@ -36,9 +36,7 @@ pub async fn new_user(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    Ok(Json(dto::NewUserResponse {
-        id: "SIN IMPLEMENTAR".to_string(),
-    }))
+    Ok(Json(auth_session.backend.create_user(user_data).await?))
 }
 pub fn router() -> OpenApiRouter<()> {
     OpenApiRouter::new().routes(routes!(new_user))

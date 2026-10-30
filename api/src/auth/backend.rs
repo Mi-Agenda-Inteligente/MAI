@@ -2,6 +2,7 @@
 
 use super::{dto::Credentials, entity::User, password::verify_password, repository};
 use crate::admin;
+
 use axum_login::{AuthUser, AuthnBackend, UserId};
 use sqlx::SqlitePool;
 
@@ -46,9 +47,14 @@ impl Backend {
             .map_err(std::io::Error::other)
     }
 
-    // pub async fn create_user(&self, user_data: admin::dto::NewUserRequest) {
-    //     ;
-    // }
+    pub async fn create_user(
+        &self,
+        user_data: admin::dto::NewUserRequest,
+    ) -> anyhow::Result<admin::dto::NewUserResponse> {
+        Ok(admin::dto::NewUserResponse {
+            id: "SIN IMPLEMENTAR".to_string(),
+        })
+    }
 }
 
 impl AuthUser for User {
