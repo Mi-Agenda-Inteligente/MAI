@@ -16,8 +16,3 @@ pub struct NewUserRequest {
     #[serde_as(as = "Option<Base64>")]
     pub foto: Option<Vec<u8>>,
 }
-
-#[derive(Debug, Serialize, ToSchema)]
-pub struct NewUserResponse {
-    pub id: String,
-}
