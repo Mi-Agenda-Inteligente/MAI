@@ -12,6 +12,10 @@ async fn main() -> Result<()> {
         .context("no se pudo escuchar en el puerto 3000")?;
     println!("Servidor en http://localhost:3000");
     println!("Documentación en http://localhost:3000/docs");
+    println!(
+        "Documentación en http://{}:3000/docs",
+        local_ip_address::local_ip().unwrap()
+    );
     axum::serve(listener, app).await?;
 
     Ok(())

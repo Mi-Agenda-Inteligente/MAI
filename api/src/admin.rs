@@ -13,7 +13,7 @@ mod dto;
 /// rol.
 #[utoipa::path(
     get,
-    path = "/auth/me",
+    path = "/auth/newUser",
     responses(
         (status = 200, body = MeResponse),
         (status = 401, description = "Token ausente, inválido o caducado")
