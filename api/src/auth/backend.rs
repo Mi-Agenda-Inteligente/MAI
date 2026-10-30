@@ -1,9 +1,9 @@
 //! User backend for `axum-login`.
 
+use super::{dto::Credentials, entity::User, password::verify_password, repository};
+use crate::admin;
 use axum_login::{AuthUser, AuthnBackend, UserId};
 use sqlx::SqlitePool;
-
-use super::{dto::Credentials, entity::User, password::verify_password, repository};
 
 #[derive(Clone)]
 /// Backend de autenticación que consulta usuarios en SQLite.
@@ -45,6 +45,10 @@ impl Backend {
             .await
             .map_err(std::io::Error::other)
     }
+
+    // pub async fn create_user(&self, user_data: admin::dto::NewUserRequest) {
+    //     ;
+    // }
 }
 
 impl AuthUser for User {
