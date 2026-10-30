@@ -1,7 +1,7 @@
 --Creación de la base de datos:--
 
 CREATE TABLE Usuario (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uuid TEXT PRIMARY KEY,
     foto BLOB,
     Usuario TEXT UNIQUE NOT NULL,
     Contrasena TEXT NOT NULL
@@ -9,7 +9,7 @@ CREATE TABLE Usuario (
 
 
 CREATE TABLE Alumno (
-    idAlum INTEGER PRIMARY KEY,
+    idAlum TEXT PRIMARY KEY,
     foto BLOB,
     alias TEXT,
     idClase TEXT NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE Alumno (
 
 
 CREATE TABLE Tutor (
-    idTutor INTEGER PRIMARY KEY,
+    idTutor TEXT PRIMARY KEY,
     foto BLOB,
     Usuario TEXT UNIQUE NOT NULL,
     FOREIGN KEY (idTutor) REFERENCES Usuario(id)
@@ -42,25 +42,25 @@ CREATE TABLE Tutor (
 
 
 CREATE TABLE Profesor (
-    idTutor INTEGER PRIMARY KEY,
+    idTutor TEXT PRIMARY KEY,
     idClase TEXT,
     FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor)
 );
 
 CREATE TABLE Familiar (
-    idTutor INTEGER PRIMARY KEY,
+    idTutor TEXT PRIMARY KEY,
     FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor)
 );
 
 CREATE TABLE Administrador (
-    idTutor INTEGER PRIMARY KEY,
+    idTutor TEXT PRIMARY KEY,
     FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor)
 );
 
 
 CREATE TABLE Tutoria (
-    idTutor INTEGER,
-    idAlum INTEGER,
+    idTutor TEXT,
+    idAlum TEXT,
     PRIMARY KEY (idTutor, idAlum),
     FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor),
     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum)
@@ -75,7 +75,7 @@ CREATE TABLE Clase (
 
 CREATE TABLE Clase_Tiene_Profesor (
     idClase INTEGER,
-    idProfesor INTEGER,
+    idProfesor TEXT,
     PRIMARY KEY (idClase, idProfesor),
     FOREIGN KEY (idClase) REFERENCES Clase(idClase),
     FOREIGN KEY (idProfesor) REFERENCES Profesor(idTutor)
@@ -84,7 +84,7 @@ CREATE TABLE Clase_Tiene_Profesor (
 
 CREATE TABLE Clase_Tiene_Alumno (
     idClase INTEGER,
-    idAlum INTEGER,
+    idAlum TEXT,
     PRIMARY KEY (idClase, idAlum),
     FOREIGN KEY (idClase) REFERENCES Clase(idClase),
     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum)
@@ -101,7 +101,7 @@ CREATE TABLE Actividad (
 
 
 CREATE TABLE Alumno_Completa_Actividad (
-    idAlum INTEGER,
+    idAlum TEXT,
     idActividad INTEGER,
     evaluacion TEXT,
     completa BOOLEAN NOT NULL,
@@ -135,7 +135,7 @@ CREATE TABLE Actividad_Tiene_Picto (
 --
 -- CREATE TABLE Bateria (
 --     idBateria INTEGER PRIMARY KEY AUTOINCREMENT,
---     idTutor INTEGER,
+--     idTutor TEXT,
 --     publico BOOLEAN NOT NULL,
 --     Nombre TEXT NOT NULL,
 --     FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor)
@@ -160,7 +160,3 @@ CREATE TABLE Actividad_Tiene_Picto (
 --     FOREIGN KEY (idPicto) REFERENCES Pictogramas_Disponibles(idPict)
 -- );
 
-
-CREATE TABLE Centro (
-    idCentro INTEGER PRIMARY KEY
-);
