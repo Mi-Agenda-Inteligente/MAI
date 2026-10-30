@@ -47,13 +47,8 @@ impl Backend {
             .map_err(std::io::Error::other)
     }
 
-    pub async fn create_user(
-        &self,
-        user_data: admin::dto::NewUserRequest,
-    ) -> anyhow::Result<admin::dto::NewUserResponse> {
-        Ok(admin::dto::NewUserResponse {
-            id: "SIN IMPLEMENTAR".to_string(),
-        })
+    pub async fn create_user(&self, user_data: admin::dto::NewUserRequest) -> anyhow::Result<()> {
+        admin::repository::create_user(&self.pool, user_data).await
     }
 }
 
