@@ -1,4 +1,5 @@
 use api::{
+    admin::dto::GetUsersResponse,
     auth::{dto::LoginResponse, password::hash_password},
     build_app_with_key,
     crypto::EncryptionKey,
@@ -59,6 +60,106 @@ async fn response_text(response: axum::response::Response) -> String {
             .to_vec(),
     )
     .expect("response body should be UTF-8")
+}
+
+async fn admin_token(app: &axum::Router) -> String {
+    let login = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/auth/login")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"username":"admin","password":"secret"}"#))
+                .expect("login request should be valid"),
+        )
+        .await
+        .expect("login request should succeed");
+    let login_body = response_text(login).await;
+    serde_json::from_str::<LoginResponse>(&login_body)
+        .expect("login response should be valid JSON")
+        .token
+}
+
+#[tokio::test]
+async fn admin_routes_use_admin_prefix_and_require_authentication() {
+    let app = app().await;
+
+    for uri in ["/admin/get_users", "/admin/create_user"] {
+        let mut request = Request::builder().uri(uri);
+        if uri.ends_with("create_user") {
+            request = request
+                .header("content-type", "application/json")
+                .method("GET");
+        }
+        let response = app
+            .clone()
+            .oneshot(
+                request
+                    .body(if uri.ends_with("create_user") {
+                        Body::from(r#"{"username":"created","password":"secret","role":"Alumno"}"#)
+                    } else {
+                        Body::empty()
+                    })
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("request should succeed");
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    for uri in ["/auth/get_users", "/auth/create_user"] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(uri)
+                    .body(Body::empty())
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("request should succeed");
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+}
+
+#[tokio::test]
+async fn admin_get_users_and_create_user_routes_work() {
+    let app = app().await;
+    let token = admin_token(&app).await;
+
+    let users = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/admin/get_users")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .expect("get users request should be valid"),
+        )
+        .await
+        .expect("get users request should succeed");
+    assert_eq!(users.status(), StatusCode::OK);
+    let users: Vec<GetUsersResponse> =
+        serde_json::from_str(&response_text(users).await).expect("users response should be valid");
+    assert_eq!(users.len(), 1);
+    assert_eq!(users[0].username, "admin");
+
+    let created = app
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/admin/create_user")
+                .header("authorization", format!("Bearer {token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"username":"created","password":"secret","role":"Alumno","class":"1"}"#,
+                ))
+                .expect("create user request should be valid"),
+        )
+        .await
+        .expect("create user request should succeed");
+    assert_eq!(created.status(), StatusCode::OK);
 }
 
 #[tokio::test]

@@ -8,7 +8,7 @@ use crate::{
     crypto::encrypt,
 };
 
-use super::dto::NewUserRequest;
+use super::dto::{GetUsersResponse, NewUserRequest};
 use crate::db::{admin as repository, auth as auth_repository};
 
 /// Añade un usuario a la base de datos.
@@ -19,7 +19,7 @@ use crate::db::{admin as repository, auth as auth_repository};
 /// rol.
 #[utoipa::path(
     get,
-    path = "/auth/create_user",
+    path = "/admin/create_user",
     responses(
         (status = 200),
         (status = 401, description = "Token ausente, inválido o caducado")
@@ -53,12 +53,66 @@ pub async fn create_user(
         &user_data.username,
         &user_data.password,
         encrypted_photo,
+        user_data.role,
+        user_data.class.as_deref(),
     )
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(())
 }
+
+/// Devuelve los usuarios disponibles para la administración.
+#[utoipa::path(
+    get,
+    path = "/admin/get_users",
+    responses(
+        (status = 200, body = [GetUsersResponse]),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no es administrador")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "auth"
+)]
+pub async fn get_users(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<GetUsersResponse>>, StatusCode> {
+    let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let is_admin = auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if !is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    let users = repository::get_users(&state.pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .into_iter()
+        .map(|user| {
+            let foto = user
+                .foto
+                .as_deref()
+                .map(|photo| crate::crypto::decrypt(photo, &state.encryption_key))
+                .transpose()
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            Ok(GetUsersResponse {
+                id: user.id,
+                username: user.username,
+                role: user.role,
+                foto,
+                class: user.class,
+            })
+        })
+        .collect::<Result<Vec<_>, StatusCode>>()?;
+
+    Ok(Json(users))
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new().routes(routes!(create_user))
+    OpenApiRouter::new()
+        .routes(routes!(create_user))
+        .routes(routes!(get_users))
 }
