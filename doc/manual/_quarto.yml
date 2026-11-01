@@ -1,0 +1,27 @@
+project:
+  type: book
+
+book:
+  title: "Manual de usuario"
+  author: "Norah Jones"
+  date: "1/11/2026"
+  chapters:
+    - index.qmd
+    - intro.qmd
+    - summary.qmd
+    - references.qmd
+
+bibliography: references.bib
+
+format:
+  html:
+    respect-user-color-scheme: true
+    theme:
+      dark: darkly
+      light: flatly
+      
+  pdf:
+    documentclass: scrreprt
+
+
+

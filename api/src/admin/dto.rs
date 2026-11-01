@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_with::{base64::Base64, serde_as};
 use utoipa::ToSchema;
 

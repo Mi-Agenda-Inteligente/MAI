@@ -1,6 +1,7 @@
 use api::{
     auth::{dto::LoginResponse, password::hash_password},
-    build_app,
+    build_app_with_key,
+    crypto::EncryptionKey,
 };
 use axum::{
     body::{Body, to_bytes},
@@ -22,25 +23,32 @@ async fn app() -> axum::Router {
         .expect("schema should be created");
 
     let password_hash = hash_password("secret").expect("password should be hashed");
-    sqlx::query("INSERT INTO Usuario (Usuario, Contrasena) VALUES (?, ?)")
+    let admin_id = "admin-user";
+    sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
+        .bind(admin_id)
         .bind("admin")
         .bind(password_hash)
         .execute(&pool)
         .await
         .expect("user should be inserted");
-    sqlx::query("INSERT INTO Tutor (idTutor, Usuario, Contrasena) VALUES (?, ?, ?)")
-        .bind(1)
+    sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")
+        .bind(admin_id)
         .bind("admin")
-        .bind("unused")
         .execute(&pool)
         .await
         .expect("tutor should be inserted");
-    sqlx::query("INSERT INTO Administrador (idTutor) VALUES (1)")
+    sqlx::query("INSERT INTO Administrador (idTutor) VALUES (?)")
+        .bind(admin_id)
         .execute(&pool)
         .await
         .expect("administrator should be inserted");
 
-    build_app(pool).await.expect("application should be built")
+    let key =
+        EncryptionKey::from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+            .expect("encryption key should be valid");
+    build_app_with_key(pool, key)
+        .await
+        .expect("application should be built")
 }
 
 async fn response_text(response: axum::response::Response) -> String {

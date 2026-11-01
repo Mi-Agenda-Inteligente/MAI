@@ -3,7 +3,7 @@
 use anyhow::{Context, Result};
 use sqlx::SqlitePool;
 
-use super::entity::{User, UserRole};
+use crate::auth::entity::{User, UserRole};
 
 /// Finds a user by username.
 ///
@@ -19,14 +19,14 @@ use super::entity::{User, UserRole};
 /// ```no_run
 /// # async fn login_lookup() -> anyhow::Result<()> {
 /// let pool = api::db::connect().await?;
-/// let user = api::auth::repository::find_by_username(&pool, "admin").await?;
+/// let user = api::db::auth::find_by_username(&pool, "admin").await?;
 /// assert!(user.is_some());
 /// # Ok(())
 /// # }
 /// ```
 pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
-    let row = sqlx::query_as::<_, (i64, String, String)>(
-        "SELECT id, Usuario, Contrasena FROM Usuario WHERE Usuario = ?",
+    let row = sqlx::query_as::<_, (String, String, String)>(
+        "SELECT uuid, Usuario, Contrasena FROM Usuario WHERE Usuario = ?",
     )
     .bind(username)
     .fetch_optional(pool)
@@ -54,14 +54,14 @@ pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Optio
 /// ```no_run
 /// # async fn restore_user() -> anyhow::Result<()> {
 /// let pool = api::db::connect().await?;
-/// let user = api::auth::repository::find_by_id(&pool, 1).await?;
+/// let user = api::db::auth::find_by_id(&pool, "user-uuid").await?;
 /// let _user = user;
 /// # Ok(())
 /// # }
 /// ```
-pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
-    let row = sqlx::query_as::<_, (i64, String, String)>(
-        "SELECT id, Usuario, Contrasena FROM Usuario WHERE id = ?",
+pub async fn find_by_id(pool: &SqlitePool, id: &str) -> Result<Option<User>> {
+    let row = sqlx::query_as::<_, (String, String, String)>(
+        "SELECT uuid, Usuario, Contrasena FROM Usuario WHERE uuid = ?",
     )
     .bind(id)
     .fetch_optional(pool)
@@ -90,16 +90,16 @@ pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
 /// ```no_run
 /// # async fn authorize_admin() -> anyhow::Result<()> {
 /// let pool = api::db::connect().await?;
-/// let allowed = api::auth::repository::has_role(
+/// let allowed = api::db::auth::has_role(
 ///     &pool,
-///     1,
+///     "user-uuid",
 ///     api::auth::UserRole::Admin,
 /// ).await?;
 /// let _allowed = allowed;
 /// # Ok(())
 /// # }
 /// ```
-pub async fn has_role(pool: &SqlitePool, user_id: i64, role: UserRole) -> Result<bool> {
+pub async fn has_role(pool: &SqlitePool, user_id: &str, role: UserRole) -> Result<bool> {
     let sql = format!(
         "SELECT EXISTS(
             SELECT 1 FROM {} WHERE idTutor = ?
@@ -129,25 +129,26 @@ mod tests {
 
         sqlx::raw_sql(
             "CREATE TABLE Usuario (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            uuid TEXT PRIMARY KEY,
             Usuario TEXT UNIQUE NOT NULL,
             Contrasena TEXT NOT NULL
         );
         CREATE TABLE Administrador (
-            idTutor INTEGER PRIMARY KEY
+            idTutor TEXT PRIMARY KEY
         );",
         )
         .execute(&pool)
         .await
         .expect("tables should be created");
 
-        sqlx::query("INSERT INTO Usuario (Usuario, Contrasena) VALUES (?, ?)")
+        sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
+            .bind("admin")
             .bind("admin")
             .bind("hash")
             .execute(&pool)
             .await
             .expect("user should be inserted");
-        sqlx::query("INSERT INTO Administrador (idTutor) VALUES (1)")
+        sqlx::query("INSERT INTO Administrador (idTutor) VALUES ('admin')")
             .execute(&pool)
             .await
             .expect("administrator should be inserted");
@@ -165,7 +166,7 @@ mod tests {
             .expect("query should succeed")
             .expect("user should exist");
 
-        assert_eq!(user.id, 1);
+        assert_eq!(user.id, "admin");
         assert_eq!(user.username, "admin");
         assert_eq!(user.password_hash, "hash");
     }
@@ -189,7 +190,7 @@ mod tests {
         let pool = database().await;
 
         assert_eq!(
-            find_by_id(&pool, 1)
+            find_by_id(&pool, "admin")
                 .await
                 .expect("query should succeed")
                 .expect("user should exist")
@@ -204,12 +205,12 @@ mod tests {
         let pool = database().await;
 
         assert!(
-            has_role(&pool, 1, UserRole::Admin)
+            has_role(&pool, "admin", UserRole::Admin)
                 .await
                 .expect("query should succeed")
         );
         assert!(
-            !has_role(&pool, 2, UserRole::Admin)
+            !has_role(&pool, "missing", UserRole::Admin)
                 .await
                 .expect("query should succeed")
         );
