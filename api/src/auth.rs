@@ -2,7 +2,6 @@
 //!
 //! - [`entity`]: entidades persistidas en la base de datos.
 //! - [`dto`]: modelos de entrada y salida de la API.
-//! - [`repository`]: consultas a las tablas de la base de datos.
 //! - [`password`]: hash y verificación con argon2.
 //! - [`backend`]: integración de usuarios con `axum-login`.
 //! - [`handlers`]: endpoints `/auth/login`, `/auth/logout` y `/auth/me`.
@@ -12,8 +11,8 @@ pub mod dto;
 pub mod entity;
 pub mod handlers;
 pub mod password;
-pub mod repository;
 
+use crate::AppState;
 pub use entity::UserRole;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa_axum::router::OpenApiRouter;
@@ -27,12 +26,13 @@ use utoipa_axum::router::OpenApiRouter;
 ///
 /// ```
 /// use utoipa_axum::router::OpenApiRouter;
+/// use api::AppState;
 ///
-/// let app = OpenApiRouter::<()>::new()
+/// let app = OpenApiRouter::<AppState>::new()
 ///     .merge(api::auth::router());
 /// let _app = app;
 /// ```
-pub fn router() -> OpenApiRouter<()> {
+pub fn router() -> OpenApiRouter<AppState> {
     handlers::router()
 }
 

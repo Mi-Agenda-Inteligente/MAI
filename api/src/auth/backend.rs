@@ -1,7 +1,7 @@
 //! User backend for `axum-login`.
 
-use super::{dto::Credentials, entity::User, password::verify_password, repository};
-use crate::admin;
+use super::{dto::Credentials, entity::User, password::verify_password};
+use crate::db::auth as repository;
 use axum_login::{AuthUser, AuthnBackend, UserId};
 use sqlx::SqlitePool;
 
@@ -30,32 +30,13 @@ impl Backend {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
-
-    /// Comprueba si el usuario tiene el rol indicado.
-    ///
-    /// # Errores
-    ///
-    /// Devuelve un error de E/S si falla la consulta al repositorio.
-    pub async fn has_role(
-        &self,
-        user_id: i64,
-        role: crate::auth::UserRole,
-    ) -> Result<bool, std::io::Error> {
-        repository::has_role(&self.pool, user_id, role)
-            .await
-            .map_err(std::io::Error::other)
-    }
-
-    // pub async fn create_user(&self, user_data: admin::dto::NewUserRequest) {
-    //     ;
-    // }
 }
 
 impl AuthUser for User {
-    type Id = i64;
+    type Id = String;
 
     fn id(&self) -> Self::Id {
-        self.id
+        self.id.clone()
     }
 
     fn session_auth_hash(&self) -> &[u8] {
@@ -83,7 +64,7 @@ impl AuthnBackend for Backend {
     }
 
     async fn get_user(&self, user_id: &UserId<Self>) -> Result<Option<Self::User>, Self::Error> {
-        repository::find_by_id(&self.pool, *user_id)
+        repository::find_by_id(&self.pool, user_id)
             .await
             .map_err(std::io::Error::other)
     }
@@ -108,12 +89,12 @@ mod tests {
 
         sqlx::raw_sql(
             "CREATE TABLE Usuario (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uuid TEXT PRIMARY KEY,
                 Usuario TEXT UNIQUE NOT NULL,
                 Contrasena TEXT NOT NULL
             );
             CREATE TABLE Administrador (
-                idTutor INTEGER PRIMARY KEY
+                idTutor TEXT PRIMARY KEY
             );",
         )
         .execute(&pool)
@@ -121,13 +102,14 @@ mod tests {
         .expect("tables should be created");
 
         let password_hash = hash_password("secret").expect("hashing should succeed");
-        sqlx::query("INSERT INTO Usuario (Usuario, Contrasena) VALUES (?, ?)")
+        sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
+            .bind("admin")
             .bind("admin")
             .bind(password_hash)
             .execute(&pool)
             .await
             .expect("user should be inserted");
-        sqlx::query("INSERT INTO Administrador (idTutor) VALUES (1)")
+        sqlx::query("INSERT INTO Administrador (idTutor) VALUES ('admin')")
             .execute(&pool)
             .await
             .expect("administrator should be inserted");
@@ -149,7 +131,7 @@ mod tests {
             .expect("authentication should succeed")
             .expect("credentials should be valid");
 
-        assert_eq!(user.id, 1);
+        assert_eq!(user.id, "admin");
         assert_eq!(user.username, "admin");
     }
 
@@ -171,28 +153,16 @@ mod tests {
     }
 
     #[tokio::test]
-    /// Comprueba la recuperación del usuario y su rol de administrador.
+    /// Comprueba la recuperación del usuario.
     async fn get_user_and_is_admin_use_the_user_id() {
         let backend = backend().await;
 
         let user = backend
-            .get_user(&1)
+            .get_user(&"admin".to_owned())
             .await
             .expect("user lookup should succeed")
             .expect("user should exist");
 
         assert_eq!(user.username, "admin");
-        assert!(
-            backend
-                .has_role(user.id, crate::auth::UserRole::Admin)
-                .await
-                .expect("role lookup should succeed")
-        );
-        assert!(
-            !backend
-                .has_role(2, crate::auth::UserRole::Admin)
-                .await
-                .expect("role lookup should succeed")
-        );
     }
 }

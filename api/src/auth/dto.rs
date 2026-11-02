@@ -45,7 +45,7 @@ pub struct LoginResponse {
 /// ```
 /// # use api::auth::dto::MeResponse;
 /// let response = MeResponse {
-///     id: 1,
+///     id: "user-uuid".to_owned(),
 ///     username: "admin".to_owned(),
 ///     is_admin: true,
 /// };
@@ -54,7 +54,7 @@ pub struct LoginResponse {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct MeResponse {
     /// Identificador del usuario autenticado.
-    pub id: i64,
+    pub id: String,
     /// Nombre del usuario autenticado.
     pub username: String,
     #[serde(rename = "isAdmin")]

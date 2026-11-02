@@ -1,0 +1,239 @@
+use anyhow::{Context, Result, bail};
+use sqlx::SqlitePool;
+use uuid::Uuid;
+
+use crate::auth::UserRole;
+
+/// Usuario con los datos que necesita la administración.
+#[derive(Debug)]
+pub struct UserRecord {
+    pub id: String,
+    pub username: String,
+    pub role: UserRole,
+    pub foto: Option<Vec<u8>>,
+    pub class: Option<String>,
+}
+
+pub async fn create_user(
+    pool: &SqlitePool,
+    username: &str,
+    password_hash: &str,
+    encrypted_photo: Option<Vec<u8>>,
+    role: UserRole,
+    class: Option<&str>,
+) -> Result<()> {
+    let user_id = Uuid::new_v4().to_string();
+    let mut transaction = pool.begin().await?;
+    sqlx::query("INSERT INTO Usuario (uuid, foto, Usuario, Contrasena) VALUES (?, ?, ?, ?)")
+        .bind(&user_id)
+        .bind(encrypted_photo)
+        .bind(username)
+        .bind(password_hash)
+        .execute(&mut *transaction)
+        .await?;
+
+    match role {
+        UserRole::Alumno => {
+            let class = class.context("el alumno necesita una clase")?;
+            sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+                .bind(&user_id)
+                .bind(class)
+                .bind(username)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        UserRole::Admin | UserRole::Profesor | UserRole::Familiar => {
+            sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")
+                .bind(&user_id)
+                .bind(username)
+                .execute(&mut *transaction)
+                .await?;
+
+            match role {
+                UserRole::Admin => {
+                    sqlx::query("INSERT INTO Administrador (idTutor) VALUES (?)")
+                        .bind(&user_id)
+                        .execute(&mut *transaction)
+                        .await?;
+                }
+                UserRole::Profesor => {
+                    sqlx::query("INSERT INTO Profesor (idTutor, idClase) VALUES (?, ?)")
+                        .bind(&user_id)
+                        .bind(class)
+                        .execute(&mut *transaction)
+                        .await?;
+                }
+                UserRole::Familiar => {
+                    sqlx::query("INSERT INTO Familiar (idTutor) VALUES (?)")
+                        .bind(&user_id)
+                        .execute(&mut *transaction)
+                        .await?;
+                }
+                UserRole::Alumno => unreachable!(),
+            }
+        }
+    }
+
+    transaction.commit().await?;
+    Ok(())
+}
+
+/// Obtiene todos los usuarios y su información de perfil administrativa.
+pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
+    let rows = sqlx::query_as::<
+        _,
+        (
+            String,
+            String,
+            Option<Vec<u8>>,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
+        "SELECT
+            u.uuid,
+            u.Usuario,
+            u.foto,
+            CASE
+                WHEN ad.idTutor IS NOT NULL THEN 'Admin'
+                WHEN p.idTutor IS NOT NULL THEN 'Profesor'
+                WHEN f.idTutor IS NOT NULL THEN 'Familiar'
+                WHEN al.idAlum IS NOT NULL THEN 'Alumno'
+                ELSE NULL
+            END,
+            CASE
+                WHEN al.idAlum IS NOT NULL THEN (
+                    SELECT nombre FROM Clase WHERE idClase = al.idClase
+                )
+                WHEN p.idTutor IS NOT NULL THEN (
+                    SELECT nombre FROM Clase WHERE idClase = p.idClase
+                )
+            END
+         FROM Usuario u
+         LEFT JOIN Alumno al ON al.idAlum = u.uuid
+         LEFT JOIN Profesor p ON p.idTutor = u.uuid
+         LEFT JOIN Familiar f ON f.idTutor = u.uuid
+         LEFT JOIN Administrador ad ON ad.idTutor = u.uuid
+         ORDER BY u.Usuario",
+    )
+    .fetch_all(pool)
+    .await
+    .context("no se pudieron obtener los usuarios")?;
+
+    rows.into_iter()
+        .map(|(id, username, foto, role, class)| {
+            let role = match role.as_deref() {
+                Some("Admin") => UserRole::Admin,
+                Some("Profesor") => UserRole::Profesor,
+                Some("Familiar") => UserRole::Familiar,
+                Some("Alumno") => UserRole::Alumno,
+                None => bail!("rol desconocido para el usuario {id}"),
+                Some(role) => bail!("rol desconocido para el usuario {id}: {role}"),
+            };
+            Ok(UserRecord {
+                id,
+                username,
+                role,
+                foto,
+                class,
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    use super::{create_user, get_users};
+    use crate::auth::UserRole;
+
+    #[tokio::test]
+    async fn get_users_returns_role_and_class() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("database should be available");
+        sqlx::raw_sql(include_str!("../../../SQL/creacionTablas.sql"))
+            .execute(&pool)
+            .await
+            .expect("schema should be created");
+
+        sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
+            .bind("student")
+            .bind("student")
+            .bind("hash")
+            .execute(&pool)
+            .await
+            .expect("user should be inserted");
+        sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+            .bind("student")
+            .bind("1")
+            .bind("student")
+            .execute(&pool)
+            .await
+            .expect("student should be inserted");
+        sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (?, ?)")
+            .bind(1)
+            .bind("Primero")
+            .execute(&pool)
+            .await
+            .expect("class should be inserted");
+
+        let users = get_users(&pool).await.expect("query should succeed");
+
+        assert_eq!(users.len(), 1);
+        assert_eq!(users[0].id, "student");
+        assert!(matches!(users[0].role, UserRole::Alumno));
+        assert_eq!(users[0].class.as_deref(), Some("Primero"));
+    }
+
+    #[tokio::test]
+    async fn create_user_inserts_the_user_with_its_photo() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("database should be available");
+        sqlx::raw_sql(include_str!("../../../SQL/creacionTablas.sql"))
+            .execute(&pool)
+            .await
+            .expect("schema should be created");
+
+        create_user(
+            &pool,
+            "new-user",
+            "password-hash",
+            Some(vec![1, 2, 3]),
+            UserRole::Admin,
+            None,
+        )
+        .await
+        .expect("user should be created");
+
+        let user = sqlx::query_as::<_, (String, Option<Vec<u8>>, String)>(
+            "SELECT Usuario, foto, Contrasena FROM Usuario WHERE Usuario = ?",
+        )
+        .bind("new-user")
+        .fetch_one(&pool)
+        .await
+        .expect("created user should be queryable");
+
+        assert_eq!(user.0, "new-user");
+        assert_eq!(user.1, Some(vec![1, 2, 3]));
+        assert_eq!(user.2, "password-hash");
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM Administrador WHERE idTutor = (
+                    SELECT uuid FROM Usuario WHERE Usuario = ?
+                )",
+            )
+            .bind("new-user")
+            .fetch_one(&pool)
+            .await
+            .expect("administrator row should be queryable"),
+            1
+        );
+    }
+}

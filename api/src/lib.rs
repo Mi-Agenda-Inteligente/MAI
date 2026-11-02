@@ -9,6 +9,7 @@
 pub mod admin;
 pub mod auth;
 mod cors;
+pub mod crypto;
 pub mod db;
 
 use anyhow::Result;
@@ -19,6 +20,15 @@ use sqlx::SqlitePool;
 use tower_sessions_sqlx_store::SqliteStore;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_scalar::{Scalar, Servable};
+
+/// Estado compartido por los handlers de la aplicación.
+#[derive(Clone)]
+pub struct AppState {
+    /// Pool de conexiones SQLite usado por los módulos de la API.
+    pub pool: SqlitePool,
+    /// Clave para cifrar datos sensibles antes de persistirlos.
+    pub encryption_key: crypto::EncryptionKey,
+}
 
 /// Construye la aplicación HTTP con el pool de base de datos indicado.
 ///
@@ -48,23 +58,36 @@ use utoipa_scalar::{Scalar, Servable};
 /// # }
 /// ```
 pub async fn build_app(connection_pool: SqlitePool) -> Result<Router> {
+    build_app_with_key(connection_pool, crypto::EncryptionKey::from_env()?).await
+}
+
+/// Construye la aplicación con una clave de cifrado explícita.
+pub async fn build_app_with_key(
+    connection_pool: SqlitePool,
+    encryption_key: crypto::EncryptionKey,
+) -> Result<Router> {
+    let state = AppState {
+        pool: connection_pool.clone(),
+        encryption_key,
+    };
     let session_store = SqliteStore::new(connection_pool.clone());
     session_store.migrate().await?;
     let auth_layer = BearerTokenAuthManagerLayer::new(
         session_store,
-        auth::backend::Backend::new(connection_pool),
+        auth::backend::Backend::new(connection_pool.clone()),
     )
     .with_expiry(Some(Expiry::OnInactivity(time::Duration::hours(1))))
     .with_bearer_token_endpoint("/auth/login");
 
-    let (router, mut openapi) = OpenApiRouter::<()>::new()
+    let (router, mut openapi) = OpenApiRouter::<AppState>::new()
         .merge(auth::router())
-        .merge(admin::router())
+        .merge(admin::handlers::router())
         .split_for_parts();
 
     auth::add_security_scheme(&mut openapi);
 
     Ok(router
+        .with_state(state)
         .layer(auth_layer)
         .merge(Scalar::with_url("/docs", openapi))
         .route("/health", axum::routing::get(|| async { "OK" }))

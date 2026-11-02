@@ -119,3 +119,8 @@ app.*.symbols
 !/dev/ci/**/Gemfile.lock
 
 *.db*
+
+# Local development secrets
+.env
+.env.*
+!.env.example

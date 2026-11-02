@@ -12,6 +12,7 @@ use sqlx::{
 use crate::auth::password::hash_password;
 
 pub mod admin;
+pub mod auth;
 
 /// Usuarios de ejemplo que se crean al arrancar si no existen.
 const DEMO_USERS: [(&str, &str); 2] = [("admin", "123456"), ("profesor", "123456")];
@@ -120,7 +121,7 @@ mod tests {
     use sqlx::{SqlitePool, sqlite::SqlitePoolOptions};
 
     use super::{initialize_schema, seed_demo_users};
-    use crate::auth::{password::verify_password, repository::find_by_username};
+    use crate::{auth::password::verify_password, db::auth::find_by_username};
 
     async fn database() -> SqlitePool {
         SqlitePoolOptions::new()
