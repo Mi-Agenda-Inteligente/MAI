@@ -1,77 +1,51 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'api/api_client.dart';
+import 'router.dart';
+import 'state/session.dart';
+import 'theme/theme_controller.dart';
 
-final api = ApiClient();
+void main() => runApp(const MaiApp());
 
-void main() {
-  runApp(const MyApp());
+class MaiApp extends StatefulWidget {
+  const MaiApp({super.key});
+
+  @override
+  State<MaiApp> createState() => _MaiAppState();
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class _MaiAppState extends State<MaiApp> {
+  final _api = ApiClient();
+  late final _session = Session(_api);
+  final _theme = ThemeController();
+  late final _router = buildRouter(_session);
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
-}
-
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      _counter++;
-    });
-  }
-
-  Future<void> _testLogin() async {
-    final ok = await api.login('admin', '123456');
-    debugPrint('login: $ok');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            ElevatedButton(
-              onPressed: _testLogin,
-              child: const Text('Probar login'),
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _session),
+        ChangeNotifierProvider.value(value: _theme),
+      ],
+      child: Consumer<ThemeController>(
+        builder: (context, theme, _) {
+          return MaterialApp.router(
+            title: 'MAI',
+            debugShowCheckedModeBanner: false,
+            theme: theme.theme,
+            routerConfig: _router,
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              return MediaQuery(
+                data: mq.copyWith(
+                  textScaler: TextScaler.linear(theme.textScale),
+                  disableAnimations: !theme.animations,
+                ),
+                child: child!,
+              );
+            },
+          );
+        },
       ),
     );
   }
