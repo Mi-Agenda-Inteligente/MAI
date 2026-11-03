@@ -9,7 +9,7 @@ sequenceDiagram
     participant AuthRepo as "db::auth"
     participant UsersRepo as "db::users"
 
-    Client->>Layer: GET /users
+    Client->>Layer: GET /users?username&role
     activate Client
     activate Layer
     alt Token ausente, inválido o caducado
@@ -25,7 +25,7 @@ sequenceDiagram
         alt No es administrador
             Handler-->>Client: 403 Forbidden
         else Administrador
-            Handler->>UsersRepo: get_users(&state.pool)
+            Handler->>UsersRepo: get_users(&state.pool, username, role)
             activate UsersRepo
             UsersRepo-->>Handler: Ok(Vec<UserRecord>)
             deactivate UsersRepo

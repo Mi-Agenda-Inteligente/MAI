@@ -23,6 +23,11 @@ classDiagram
         +Option~String~ class
     }
 
+    class GetUsersQuery {
+        +Option~String~ username
+        +Option~UserRole~ role
+    }
+
     class GetUserResponse {
         +String id
         +String username
@@ -81,6 +86,7 @@ classDiagram
     }
 
     NewUserRequest --> UserRole
+    GetUsersQuery --> UserRole
     ChangeRoleRequest --> UserRole
     Backend --> User
 ```

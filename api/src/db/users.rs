@@ -1,4 +1,4 @@
-use sqlx::SqlitePool;
+use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -109,8 +109,19 @@ pub async fn create_user(
 }
 
 /// Obtiene todos los usuarios y su información de perfil administrativa.
-pub async fn get_users(pool: &SqlitePool) -> std::result::Result<Vec<UserRecord>, AdminDbError> {
-    let rows = sqlx::query_as::<_, (String, String, Option<String>, Option<String>)>(
+pub async fn get_users(
+    pool: &SqlitePool,
+    username: Option<&str>,
+    role: Option<UserRole>,
+) -> std::result::Result<Vec<UserRecord>, AdminDbError> {
+    let username_filter = username.map(|value| format!("%{value}%"));
+    let role_filter = role.map(|role| match role {
+        UserRole::Admin => "Admin",
+        UserRole::Profesor => "Profesor",
+        UserRole::Familiar => "Familiar",
+        UserRole::Alumno => "Alumno",
+    });
+    let mut query = QueryBuilder::<Sqlite>::new(
         "SELECT
         u.uuid,
         u.Usuario,
@@ -133,11 +144,32 @@ pub async fn get_users(pool: &SqlitePool) -> std::result::Result<Vec<UserRecord>
          LEFT JOIN Alumno al ON al.idAlum = u.uuid
          LEFT JOIN Profesor p ON p.idTutor = u.uuid
          LEFT JOIN Familiar f ON f.idTutor = u.uuid
-         LEFT JOIN Administrador ad ON ad.idTutor = u.uuid
-         ORDER BY u.Usuario",
-    )
-    .fetch_all(pool)
-    .await?;
+         LEFT JOIN Administrador ad ON ad.idTutor = u.uuid",
+    );
+    query.push(" WHERE 1 = 1");
+    if let Some(username_filter) = username_filter {
+        query
+            .push(" AND u.Usuario LIKE ")
+            .push_bind(username_filter);
+    }
+    if let Some(role_filter) = role_filter {
+        query
+            .push(
+                " AND CASE
+                    WHEN ad.idTutor IS NOT NULL THEN 'Admin'
+                    WHEN p.idTutor IS NOT NULL THEN 'Profesor'
+                    WHEN f.idTutor IS NOT NULL THEN 'Familiar'
+                    WHEN al.idAlum IS NOT NULL THEN 'Alumno'
+                    ELSE NULL
+                END = ",
+            )
+            .push_bind(role_filter);
+    }
+    query.push(" ORDER BY u.Usuario");
+    let rows = query
+        .build_query_as::<(String, String, Option<String>, Option<String>)>()
+        .fetch_all(pool)
+        .await?;
 
     rows.into_iter()
         .map(|(id, username, role, class)| {
@@ -467,7 +499,9 @@ mod tests {
             .await
             .expect("class should be inserted");
 
-        let users = get_users(&pool).await.expect("query should succeed");
+        let users = get_users(&pool, None, None)
+            .await
+            .expect("query should succeed");
 
         assert_eq!(users.len(), 1);
         assert_eq!(users[0].id, "student");

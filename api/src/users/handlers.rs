@@ -1,6 +1,6 @@
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
 use axum_login::AuthSession;
@@ -16,8 +16,8 @@ use crate::{
 };
 
 use super::dto::{
-    ChangePasswordRequest, ChangeRoleRequest, GetUserResponse, GetUsersResponse, NewUserRequest,
-    UpdateUserRequest,
+    ChangePasswordRequest, ChangeRoleRequest, GetUserResponse, GetUsersQuery, GetUsersResponse,
+    NewUserRequest, UpdateUserRequest,
 };
 use crate::db::{auth as auth_repository, users as repository};
 
@@ -77,6 +77,7 @@ pub async fn create_user(
 #[utoipa::path(
     get,
     path = "/users",
+    params(GetUsersQuery),
     responses(
         (status = 200, body = [GetUsersResponse]),
         (status = 401, description = "Token ausente, inválido o caducado"),
@@ -88,6 +89,7 @@ pub async fn create_user(
 pub async fn get_users(
     auth_session: AuthSession<Backend>,
     State(state): State<AppState>,
+    Query(query): Query<GetUsersQuery>,
 ) -> Result<Json<Vec<GetUsersResponse>>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     let is_admin = auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
@@ -98,7 +100,7 @@ pub async fn get_users(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    let users = repository::get_users(&state.pool)
+    let users = repository::get_users(&state.pool, query.username.as_deref(), query.role)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .into_iter()

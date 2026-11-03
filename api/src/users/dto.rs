@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_with::{base64::Base64, serde_as};
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 
 /// Datos enviados por los endpoints de usuarios.
 #[serde_as]
@@ -25,6 +25,14 @@ pub struct GetUsersResponse {
     pub username: String,
     pub role: crate::auth::UserRole,
     pub class: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, IntoParams)]
+pub struct GetUsersQuery {
+    /// Filtra por coincidencia parcial del nombre de usuario.
+    pub username: Option<String>,
+    /// Filtra por rol exacto.
+    pub role: Option<crate::auth::UserRole>,
 }
 
 #[serde_as]
