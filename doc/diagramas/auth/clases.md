@@ -1,10 +1,10 @@
-## Diagrama de clases y componentes
+## Diagrama de clases y componentes de autenticación
 ```mermaid
 classDiagram
     direction LR
 
     class User {
-        +i64 id
+        +String id
         +String username
         +String password_hash
     }
@@ -12,7 +12,6 @@ classDiagram
     class UserRole {
         <<enumeration>>
         Admin
-        Tutor
         Alumno
         Profesor
         Familiar
@@ -29,7 +28,7 @@ classDiagram
     }
 
     class MeResponse {
-        +i64 id
+        +String id
         +String username
         +bool is_admin
     }
@@ -37,8 +36,7 @@ classDiagram
     class Backend {
         -SqlitePool pool
         +authenticate(Credentials) Option~User~
-        +get_user(i64) Option~User~
-        +has_role(i64, UserRole) bool
+        +get_user(String) Option~User~
     }
 
     Backend --> User

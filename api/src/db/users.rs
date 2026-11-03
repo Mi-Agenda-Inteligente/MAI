@@ -1,4 +1,3 @@
-use anyhow::{Context, Result, bail};
 use sqlx::SqlitePool;
 use thiserror::Error;
 use uuid::Uuid;
@@ -24,6 +23,16 @@ pub struct UserDetailRecord {
 }
 
 #[derive(Debug, Error)]
+pub enum AdminDbError {
+    #[error("error de base de datos")]
+    Database(#[from] sqlx::Error),
+    #[error("el alumno necesita una clase")]
+    StudentNeedsClass,
+    #[error("rol desconocido para el usuario {user_id}")]
+    UnknownRole { user_id: String },
+}
+
+#[derive(Debug, Error)]
 pub enum UpdateRoleError {
     #[error("no se puede eliminar el último administrador")]
     LastAdministrator,
@@ -32,7 +41,7 @@ pub enum UpdateRoleError {
     #[error("usuario no encontrado")]
     UserNotFound,
     #[error(transparent)]
-    Database(sqlx::Error),
+    Database(#[from] sqlx::Error),
 }
 
 pub async fn create_user(
@@ -42,7 +51,7 @@ pub async fn create_user(
     encrypted_photo: Option<Vec<u8>>,
     role: UserRole,
     class: Option<&str>,
-) -> Result<()> {
+) -> std::result::Result<(), AdminDbError> {
     let user_id = Uuid::new_v4().to_string();
     let mut transaction = pool.begin().await?;
     sqlx::query("INSERT INTO Usuario (uuid, foto, Usuario, Contrasena) VALUES (?, ?, ?, ?)")
@@ -55,7 +64,7 @@ pub async fn create_user(
 
     match role {
         UserRole::Alumno => {
-            let class = class.context("el alumno necesita una clase")?;
+            let class = class.ok_or(AdminDbError::StudentNeedsClass)?;
             sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
                 .bind(&user_id)
                 .bind(class)
@@ -100,7 +109,7 @@ pub async fn create_user(
 }
 
 /// Obtiene todos los usuarios y su información de perfil administrativa.
-pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
+pub async fn get_users(pool: &SqlitePool) -> std::result::Result<Vec<UserRecord>, AdminDbError> {
     let rows = sqlx::query_as::<_, (String, String, Option<String>, Option<String>)>(
         "SELECT
         u.uuid,
@@ -128,8 +137,7 @@ pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
          ORDER BY u.Usuario",
     )
     .fetch_all(pool)
-    .await
-    .context("no se pudieron obtener los usuarios")?;
+    .await?;
 
     rows.into_iter()
         .map(|(id, username, role, class)| {
@@ -138,8 +146,9 @@ pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
                 Some("Profesor") => UserRole::Profesor,
                 Some("Familiar") => UserRole::Familiar,
                 Some("Alumno") => UserRole::Alumno,
-                None => bail!("rol desconocido para el usuario {id}"),
-                Some(role) => bail!("rol desconocido para el usuario {id}: {role}"),
+                None | Some(_) => {
+                    return Err(AdminDbError::UnknownRole { user_id: id });
+                }
             };
             Ok(UserRecord {
                 id,
@@ -151,7 +160,10 @@ pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
         .collect()
 }
 
-pub async fn get_user(pool: &SqlitePool, id: &str) -> Result<Option<UserDetailRecord>> {
+pub async fn get_user(
+    pool: &SqlitePool,
+    id: &str,
+) -> std::result::Result<Option<UserDetailRecord>, AdminDbError> {
     let row = sqlx::query_as::<
         _,
         (
@@ -190,8 +202,7 @@ pub async fn get_user(pool: &SqlitePool, id: &str) -> Result<Option<UserDetailRe
     )
     .bind(id)
     .fetch_optional(pool)
-    .await
-    .context("no se pudo obtener el usuario")?;
+    .await?;
 
     row.map(|(id, username, foto, role, class)| {
         let role = match role.as_deref() {
@@ -199,8 +210,9 @@ pub async fn get_user(pool: &SqlitePool, id: &str) -> Result<Option<UserDetailRe
             Some("Profesor") => UserRole::Profesor,
             Some("Familiar") => UserRole::Familiar,
             Some("Alumno") => UserRole::Alumno,
-            None => bail!("rol desconocido para el usuario {id}"),
-            Some(role) => bail!("rol desconocido para el usuario {id}: {role}"),
+            None | Some(_) => {
+                return Err(AdminDbError::UnknownRole { user_id: id });
+            }
         };
         Ok(UserDetailRecord {
             id,
@@ -220,7 +232,7 @@ pub async fn update_user(
     encrypted_photo: Option<&[u8]>,
     class: Option<&str>,
     role: UserRole,
-) -> Result<()> {
+) -> std::result::Result<(), AdminDbError> {
     let mut transaction = pool.begin().await?;
     if username.is_some() || encrypted_photo.is_some() {
         sqlx::query(
@@ -273,7 +285,11 @@ pub async fn update_user(
     Ok(())
 }
 
-pub async fn update_password(pool: &SqlitePool, id: &str, password_hash: &str) -> Result<()> {
+pub async fn update_password(
+    pool: &SqlitePool,
+    id: &str,
+    password_hash: &str,
+) -> std::result::Result<(), AdminDbError> {
     sqlx::query("UPDATE Usuario SET Contrasena = ? WHERE uuid = ?")
         .bind(password_hash)
         .bind(id)

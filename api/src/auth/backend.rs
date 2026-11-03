@@ -20,7 +20,7 @@ impl Backend {
     /// aplicación y se entrega a la capa de autenticación:
     ///
     /// ```no_run
-    /// # async fn run() -> anyhow::Result<()> {
+    /// # async fn run() -> Result<(), api::db::DbError> {
     /// let pool = api::db::connect().await?;
     /// let backend = api::auth::backend::Backend::new(pool);
     /// let _ = backend;

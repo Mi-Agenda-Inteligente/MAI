@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_with::{base64::Base64, serde_as};
 use utoipa::ToSchema;
 
-/// Credenciales que envía el cliente en `POST /auth/login`.
+/// Datos enviados por los endpoints de usuarios.
 #[serde_as]
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct NewUserRequest {

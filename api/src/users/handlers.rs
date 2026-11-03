@@ -19,7 +19,7 @@ use super::dto::{
     ChangePasswordRequest, ChangeRoleRequest, GetUserResponse, GetUsersResponse, NewUserRequest,
     UpdateUserRequest,
 };
-use crate::db::{admin as repository, auth as auth_repository};
+use crate::db::{auth as auth_repository, users as repository};
 
 /// Añade un usuario a la base de datos.
 ///

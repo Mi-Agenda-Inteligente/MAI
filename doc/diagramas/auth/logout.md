@@ -4,7 +4,7 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Layer as Bearer/Auth layer
-    participant Store as tower_sessions
+    participant Store as "tower_sessions SQLite store"
     participant Handler as POST /auth/logout
 
     Client->>Layer: Authorization: Bearer token

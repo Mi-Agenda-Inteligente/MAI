@@ -3,19 +3,29 @@
 use std::collections::HashSet;
 use std::str::FromStr;
 
-use anyhow::{Context, Result};
 use sqlx::{
     QueryBuilder, SqlitePool,
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
 };
+use thiserror::Error;
 
 use crate::auth::password::hash_password;
 
-pub mod admin;
 pub mod auth;
+pub mod users;
 
 /// Usuarios de ejemplo que se crean al arrancar si no existen.
 const DEMO_USERS: [(&str, &str); 2] = [("admin", "123456"), ("profesor", "123456")];
+
+#[derive(Debug, Error)]
+pub enum DbError {
+    #[error("DATABASE_URL no es válida: {url}")]
+    InvalidDatabaseUrl { url: String },
+    #[error("error de base de datos")]
+    Database(#[from] sqlx::Error),
+    #[error("no se pudo hashear una contraseña")]
+    Password(#[from] argon2::password_hash::Error),
+}
 
 /// Conecta con SQLite, crea el esquema si hace falta y añade usuarios de prueba.
 ///
@@ -37,10 +47,11 @@ const DEMO_USERS: [(&str, &str); 2] = [("admin", "123456"), ("profesor", "123456
 ///  Ok(())
 /// # }
 /// ```
-pub async fn connect() -> Result<SqlitePool> {
+pub async fn connect() -> Result<SqlitePool, DbError> {
     let options = match std::env::var("DATABASE_URL") {
-        Ok(url) => SqliteConnectOptions::from_str(&url)
-            .with_context(|| format!("DATABASE_URL no es válida: {url}"))?,
+        Ok(url) => {
+            SqliteConnectOptions::from_str(&url).map_err(|_| DbError::InvalidDatabaseUrl { url })?
+        }
         Err(_) => SqliteConnectOptions::new()
             .filename(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("api.db")),
     }
@@ -50,8 +61,7 @@ pub async fn connect() -> Result<SqlitePool> {
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
         .connect_with(options)
-        .await
-        .context("no se pudo conectar con SQLite")?;
+        .await?;
 
     initialize_schema(&pool).await?;
     seed_demo_users(&pool).await?;
@@ -60,29 +70,26 @@ pub async fn connect() -> Result<SqlitePool> {
 }
 
 /// Ejecuta `SQL/creacionTablas.sql` la primera vez.
-async fn initialize_schema(pool: &SqlitePool) -> Result<()> {
+async fn initialize_schema(pool: &SqlitePool) -> Result<(), DbError> {
     let user_table_exists: Option<(String,)> =
         sqlx::query_as("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Usuario'")
             .fetch_optional(pool)
-            .await
-            .context("no se pudo comprobar si existe la tabla Usuario")?;
+            .await?;
 
     if user_table_exists.is_none() {
         sqlx::raw_sql(include_str!("../../SQL/creacionTablas.sql"))
             .execute(pool)
-            .await
-            .context("no se pudo crear el esquema inicial desde SQL/creacionTablas.sql")?;
+            .await?;
     }
 
     Ok(())
 }
 
 /// Inserta los usuarios de ejemplo que todavía no existan.
-async fn seed_demo_users(pool: &SqlitePool) -> Result<()> {
+async fn seed_demo_users(pool: &SqlitePool) -> Result<(), DbError> {
     let existing: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT Usuario FROM Usuario")
         .fetch_all(pool)
-        .await
-        .context("no se pudieron leer los usuarios existentes")?
+        .await?
         .into_iter()
         .collect();
 
@@ -91,11 +98,9 @@ async fn seed_demo_users(pool: &SqlitePool) -> Result<()> {
         .into_iter()
         .filter(|(username, _)| !existing.contains(*username))
         .map(|(username, password)| {
-            hash_password(password)
-                .map(|password_hash| (username, password_hash))
-                .with_context(|| format!("no se pudo hashear la contraseña de {username}"))
+            hash_password(password).map(|password_hash| (username, password_hash))
         })
-        .collect::<Result<_>>()?;
+        .collect::<std::result::Result<_, argon2::password_hash::Error>>()?;
 
     if missing.is_empty() {
         return Ok(());
@@ -106,11 +111,7 @@ async fn seed_demo_users(pool: &SqlitePool) -> Result<()> {
         row.push_bind(username).push_bind(password_hash);
     });
 
-    query
-        .build()
-        .execute(pool)
-        .await
-        .context("no se pudieron crear los usuarios de prueba")?;
+    query.build().execute(pool).await?;
 
     Ok(())
 }

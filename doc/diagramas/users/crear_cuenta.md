@@ -1,14 +1,14 @@
-## Creación de una cuenta
+## Creación administrativa de una cuenta
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Layer as "Bearer/Auth layer"
-    participant Handler as "admin::handlers::create_user"
+    participant Handler as "users::handlers::create_user"
     participant AuthRepo as "db::auth"
     participant Password as "auth::password"
-    participant AdminRepo as "db::admin"
+    participant UsersRepo as "db::users"
 
     Client->>Layer: POST /users
     Note over Client,Layer: Authorization: Bearer token<br/>Body: NewUserRequest
@@ -36,10 +36,10 @@ sequenceDiagram
             Password-->>Handler: Result<String>
             deactivate Password
 
-            Handler->>AdminRepo: create_user(&state.pool, username, password_hash, foto, role, class)
-            activate AdminRepo
-            AdminRepo-->>Handler: Result<()>
-            deactivate AdminRepo
+            Handler->>UsersRepo: create_user(&state.pool, username, password_hash, foto, role, class)
+            activate UsersRepo
+            UsersRepo-->>Handler: Result<()>
+            deactivate UsersRepo
             Handler-->>Client: Ok(()) / 200 OK
         end
         deactivate Handler
