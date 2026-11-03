@@ -18,14 +18,15 @@ use crate::db::{admin as repository, auth as auth_repository};
 /// Devuelve `401` si no hay una sesión válida y `500` si falla la consulta del
 /// rol.
 #[utoipa::path(
-    get,
+    post,
     path = "/admin/create_user",
+    request_body = NewUserRequest,
     responses(
         (status = 200),
         (status = 401, description = "Token ausente, inválido o caducado")
     ),
     security(("bearerAuth" = [])),
-    tag = "auth"
+    tag = "admin"
 )]
 pub async fn create_user(
     auth_session: AuthSession<Backend>,

@@ -19,4 +19,5 @@ esquema OpenAPI.
 ## Diagramas
 
 La arquitectura y los flujos de interacción están documentados en
-[`docs/diagramas.md`](docs/diagramas.md).
+[`doc/diagramas/login`](doc/diagramas/login) y
+[`doc/diagramas/admin`](doc/diagramas/admin).
