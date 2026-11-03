@@ -200,6 +200,75 @@ pub async fn get_user(pool: &SqlitePool, id: &str) -> Result<Option<UserDetailRe
     .transpose()
 }
 
+pub async fn update_user(
+    pool: &SqlitePool,
+    id: &str,
+    username: Option<&str>,
+    encrypted_photo: Option<&[u8]>,
+    class: Option<&str>,
+    role: UserRole,
+) -> Result<()> {
+    let mut transaction = pool.begin().await?;
+    if username.is_some() || encrypted_photo.is_some() {
+        sqlx::query(
+            "UPDATE Usuario SET
+                Usuario = COALESCE(?, Usuario),
+                foto = COALESCE(?, foto)
+             WHERE uuid = ?",
+        )
+        .bind(username)
+        .bind(encrypted_photo)
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+    }
+
+    if let Some(class) = class {
+        match role {
+            UserRole::Alumno => {
+                sqlx::query("UPDATE Alumno SET idClase = ? WHERE idAlum = ?")
+                    .bind(class)
+                    .bind(id)
+                    .execute(&mut *transaction)
+                    .await?;
+            }
+            UserRole::Profesor => {
+                sqlx::query("UPDATE Profesor SET idClase = ? WHERE idTutor = ?")
+                    .bind(class)
+                    .bind(id)
+                    .execute(&mut *transaction)
+                    .await?;
+            }
+            _ => {}
+        }
+    }
+
+    if let Some(username) = username {
+        sqlx::query("UPDATE Tutor SET Usuario = ? WHERE idTutor = ?")
+            .bind(username)
+            .bind(id)
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query("UPDATE Alumno SET Usuario = ? WHERE idAlum = ?")
+            .bind(username)
+            .bind(id)
+            .execute(&mut *transaction)
+            .await?;
+    }
+
+    transaction.commit().await?;
+    Ok(())
+}
+
+pub async fn update_password(pool: &SqlitePool, id: &str, password_hash: &str) -> Result<()> {
+    sqlx::query("UPDATE Usuario SET Contrasena = ? WHERE uuid = ?")
+        .bind(password_hash)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use sqlx::sqlite::SqlitePoolOptions;

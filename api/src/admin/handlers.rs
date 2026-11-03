@@ -8,11 +8,16 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     AppState,
-    auth::{backend::Backend, password::hash_password},
+    auth::{
+        backend::Backend,
+        password::{hash_password, verify_password},
+    },
     crypto::encrypt,
 };
 
-use super::dto::{GetUserResponse, GetUsersResponse, NewUserRequest};
+use super::dto::{
+    ChangePasswordRequest, GetUserResponse, GetUsersResponse, NewUserRequest, UpdateUserRequest,
+};
 use crate::db::{admin as repository, auth as auth_repository};
 
 /// Añade un usuario a la base de datos.
@@ -157,9 +162,119 @@ pub async fn get_user(
     }))
 }
 
+/// Modifica los datos de un usuario.
+#[utoipa::path(
+    post,
+    path = "/users/{id}",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    request_body = UpdateUserRequest,
+    responses(
+        (status = 204),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no puede editar este usuario"),
+        (status = 404, description = "Usuario no encontrado")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn update_user(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(user_data): Json<UpdateUserRequest>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let target = repository::get_user(&state.pool, &id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if !is_admin && (actor.id != id || matches!(target.role, crate::auth::UserRole::Alumno)) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    let encrypted_photo = user_data
+        .foto
+        .as_deref()
+        .map(|photo| encrypt(photo, &state.encryption_key))
+        .transpose()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    repository::update_user(
+        &state.pool,
+        &id,
+        user_data.username.as_deref(),
+        encrypted_photo.as_deref(),
+        user_data.class.as_deref(),
+        target.role,
+    )
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Modifica la contraseña de un usuario.
+#[utoipa::path(
+    post,
+    path = "/users/{id}/password",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    request_body = ChangePasswordRequest,
+    responses(
+        (status = 204),
+        (status = 400, description = "La contraseña actual no es válida o falta"),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no puede cambiar esta contraseña"),
+        (status = 404, description = "Usuario no encontrado")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn change_password(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(password_data): Json<ChangePasswordRequest>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let target = auth_repository::find_by_id(&state.pool, &id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if !is_admin && actor.id != id {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    if !is_admin {
+        let Some(current_password) = password_data.current_password.as_deref() else {
+            return Err(StatusCode::BAD_REQUEST);
+        };
+        if !verify_password(current_password, &target.password_hash) {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+    }
+
+    let password_hash =
+        hash_password(&password_data.new_password).map_err(|_| StatusCode::BAD_REQUEST)?;
+    repository::update_password(&state.pool, &id, &password_hash)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_user))
         .routes(routes!(get_users))
         .routes(routes!(get_user))
+        .routes(routes!(update_user))
+        .routes(routes!(change_password))
 }

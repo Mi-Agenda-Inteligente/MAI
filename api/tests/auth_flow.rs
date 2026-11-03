@@ -99,6 +99,7 @@ async fn login_token(app: &axum::Router, username: &str, password: &str) -> Stri
         )
         .await
         .expect("login request should succeed");
+    assert_eq!(login.status(), StatusCode::OK);
     let login_body = response_text(login).await;
     serde_json::from_str::<LoginResponse>(&login_body)
         .expect("login response should be valid JSON")
@@ -187,7 +188,7 @@ async fn admin_get_users_and_create_user_routes_work() {
     assert_eq!(user["username"], "admin");
     assert_eq!(user["foto"], "YWRtaW4tcGhvdG8=");
 
-    let student_token = login_token(&app, "student", "student-secret").await;
+    let mut student_token = login_token(&app, "student", "student-secret").await;
     let own_user = app
         .clone()
         .oneshot(
@@ -213,6 +214,86 @@ async fn admin_get_users_and_create_user_routes_work() {
         .await
         .expect("other user request should succeed");
     assert_eq!(other_user.status(), StatusCode::FORBIDDEN);
+
+    let updated = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user")
+                .header("authorization", format!("Bearer {token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"username":"updated-student"}"#))
+                .expect("update user request should be valid"),
+        )
+        .await
+        .expect("update user request should succeed");
+    assert_eq!(updated.status(), StatusCode::NO_CONTENT);
+    student_token = login_token(&app, "updated-student", "student-secret").await;
+
+    let student_update = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user")
+                .header("authorization", format!("Bearer {student_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"class":"2"}"#))
+                .expect("student update request should be valid"),
+        )
+        .await
+        .expect("student update request should succeed");
+    assert_eq!(student_update.status(), StatusCode::FORBIDDEN);
+
+    let admin_password_update = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user/password")
+                .header("authorization", format!("Bearer {token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"new_password":"admin-set-secret"}"#))
+                .expect("admin password request should be valid"),
+        )
+        .await
+        .expect("admin password request should succeed");
+    assert_eq!(admin_password_update.status(), StatusCode::NO_CONTENT);
+    student_token = login_token(&app, "updated-student", "admin-set-secret").await;
+
+    let missing_current_password = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user/password")
+                .header("authorization", format!("Bearer {student_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"new_password":"student-new-secret"}"#))
+                .expect("password request should be valid"),
+        )
+        .await
+        .expect("password request should succeed");
+    assert_eq!(missing_current_password.status(), StatusCode::BAD_REQUEST);
+
+    let own_password_update = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user/password")
+                .header("authorization", format!("Bearer {student_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"current_password":"admin-set-secret","new_password":"student-new-secret"}"#,
+                ))
+                .expect("own password request should be valid"),
+        )
+        .await
+        .expect("own password request should succeed");
+    assert_eq!(own_password_update.status(), StatusCode::NO_CONTENT);
+    let _ = login_token(&app, "updated-student", "student-new-secret").await;
 
     let created = app
         .oneshot(

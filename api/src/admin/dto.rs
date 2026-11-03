@@ -37,3 +37,18 @@ pub struct GetUserResponse {
     #[serde_as(as = "Option<Base64>")]
     pub foto: Option<Vec<u8>>,
 }
+
+#[serde_as]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct UpdateUserRequest {
+    pub username: Option<String>,
+    pub class: Option<String>,
+    #[serde_as(as = "Option<Base64>")]
+    pub foto: Option<Vec<u8>>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct ChangePasswordRequest {
+    pub current_password: Option<String>,
+    pub new_password: String,
+}
