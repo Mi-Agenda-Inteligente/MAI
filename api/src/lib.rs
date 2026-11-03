@@ -12,11 +12,11 @@ mod cors;
 pub mod crypto;
 pub mod db;
 
-use anyhow::Result;
 use axum::Router;
 use axum_login::tower_sessions::Expiry;
 use axum_login_bearer::BearerTokenAuthManagerLayer;
 use sqlx::SqlitePool;
+use thiserror::Error;
 use tower_sessions_sqlx_store::SqliteStore;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_scalar::{Scalar, Servable};
@@ -28,6 +28,16 @@ pub struct AppState {
     pub pool: SqlitePool,
     /// Clave para cifrar datos sensibles antes de persistirlos.
     pub encryption_key: crypto::EncryptionKey,
+}
+
+#[derive(Debug, Error)]
+pub enum BuildError {
+    #[error(transparent)]
+    Encryption(#[from] crypto::CryptoError),
+    #[error(transparent)]
+    Cors(#[from] cors::CorsError),
+    #[error("error de base de datos")]
+    Database(#[from] sqlx::Error),
 }
 
 /// Construye la aplicación HTTP con el pool de base de datos indicado.
@@ -57,7 +67,7 @@ pub struct AppState {
 /// # Ok(())
 /// # }
 /// ```
-pub async fn build_app(connection_pool: SqlitePool) -> Result<Router> {
+pub async fn build_app(connection_pool: SqlitePool) -> Result<Router, BuildError> {
     build_app_with_key(connection_pool, crypto::EncryptionKey::from_env()?).await
 }
 
@@ -65,7 +75,7 @@ pub async fn build_app(connection_pool: SqlitePool) -> Result<Router> {
 pub async fn build_app_with_key(
     connection_pool: SqlitePool,
     encryption_key: crypto::EncryptionKey,
-) -> Result<Router> {
+) -> Result<Router, BuildError> {
     let state = AppState {
         pool: connection_pool.clone(),
         encryption_key,

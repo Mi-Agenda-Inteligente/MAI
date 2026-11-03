@@ -4,9 +4,27 @@ use aes_gcm::{
     Aes256Gcm,
     aead::{Aead, Generate, Key, KeyInit, KeySizeUser, Nonce},
 };
-use anyhow::{Context, Result, bail};
+use std::env::VarError;
+
+use thiserror::Error;
 
 const NONCE_LENGTH: usize = 12;
+
+#[derive(Debug, Error)]
+pub enum CryptoError {
+    #[error("ENCRYPTION_KEY debe contener 64 caracteres hexadecimales")]
+    InvalidKeyLength,
+    #[error("ENCRYPTION_KEY contiene caracteres no hexadecimales")]
+    InvalidHex,
+    #[error("falta la variable de entorno ENCRYPTION_KEY")]
+    MissingEnvironment(#[source] VarError),
+    #[error("no se pudieron cifrar los datos")]
+    Encryption,
+    #[error("datos cifrados truncados")]
+    Truncated,
+    #[error("no se pudieron descifrar los datos")]
+    Decryption,
+}
 
 /// Clave AES-256 cargada desde configuración segura.
 #[derive(Clone)]
@@ -14,10 +32,10 @@ pub struct EncryptionKey(Key<Aes256Gcm>);
 
 impl EncryptionKey {
     /// Construye una clave a partir de 64 caracteres hexadecimales.
-    pub fn from_hex(value: &str) -> Result<Self> {
+    pub fn from_hex(value: &str) -> Result<Self, CryptoError> {
         let bytes = value.as_bytes();
         if bytes.len() != Aes256Gcm::key_size() * 2 {
-            bail!("ENCRYPTION_KEY debe contener 64 caracteres hexadecimales");
+            return Err(CryptoError::InvalidKeyLength);
         }
 
         let mut key = [0; 32];
@@ -32,20 +50,19 @@ impl EncryptionKey {
     }
 
     /// Obtiene la clave desde `ENCRYPTION_KEY`.
-    pub fn from_env() -> Result<Self> {
-        let value = std::env::var("ENCRYPTION_KEY")
-            .context("falta la variable de entorno ENCRYPTION_KEY")?;
+    pub fn from_env() -> Result<Self, CryptoError> {
+        let value = std::env::var("ENCRYPTION_KEY").map_err(CryptoError::MissingEnvironment)?;
         Self::from_hex(&value)
     }
 }
 
 /// Cifra datos y antepone un nonce aleatorio al resultado.
-pub fn encrypt(data: &[u8], key: &EncryptionKey) -> Result<Vec<u8>> {
+pub fn encrypt(data: &[u8], key: &EncryptionKey) -> Result<Vec<u8>, CryptoError> {
     let cipher = Aes256Gcm::new(&key.0);
     let nonce = Nonce::<Aes256Gcm>::generate();
     let ciphertext = cipher
         .encrypt(&nonce, data)
-        .map_err(|_| anyhow::anyhow!("no se pudieron cifrar los datos"))?;
+        .map_err(|_| CryptoError::Encryption)?;
 
     let mut encrypted = Vec::with_capacity(NONCE_LENGTH + ciphertext.len());
     encrypted.extend_from_slice(&nonce);
@@ -54,26 +71,25 @@ pub fn encrypt(data: &[u8], key: &EncryptionKey) -> Result<Vec<u8>> {
 }
 
 /// Descifra datos cuyo nonce ocupa los primeros 12 bytes.
-pub fn decrypt(encrypted: &[u8], key: &EncryptionKey) -> Result<Vec<u8>> {
-    if encrypted.len() < NONCE_LENGTH {
-        bail!("datos cifrados truncados");
+pub fn decrypt(data: &[u8], key: &EncryptionKey) -> Result<Vec<u8>, CryptoError> {
+    if data.len() < NONCE_LENGTH {
+        return Err(CryptoError::Truncated);
     }
     let cipher = Aes256Gcm::new(&key.0);
     cipher
         .decrypt(
-            &Nonce::<Aes256Gcm>::try_from(&encrypted[..NONCE_LENGTH])
-                .expect("nonce length is valid"),
-            &encrypted[NONCE_LENGTH..],
+            &Nonce::<Aes256Gcm>::try_from(&data[..NONCE_LENGTH]).expect("nonce length is valid"),
+            &data[NONCE_LENGTH..],
         )
-        .map_err(|_| anyhow::anyhow!("no se pudieron descifrar los datos"))
+        .map_err(|_| CryptoError::Decryption)
 }
 
-fn hex_digit(value: u8) -> Result<u8> {
+fn hex_digit(value: u8) -> Result<u8, CryptoError> {
     match value {
         b'0'..=b'9' => Ok(value - b'0'),
         b'a'..=b'f' => Ok(value - b'a' + 10),
         b'A'..=b'F' => Ok(value - b'A' + 10),
-        _ => bail!("ENCRYPTION_KEY contiene caracteres no hexadecimales"),
+        _ => Err(CryptoError::InvalidHex),
     }
 }
 

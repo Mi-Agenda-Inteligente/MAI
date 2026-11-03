@@ -13,12 +13,20 @@
 
 use std::time::Duration;
 
-use anyhow::{Context, Result, ensure};
 use axum::http::{HeaderValue, Method, Uri, header};
+use thiserror::Error;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
 /// Cuánto cachea el navegador la respuesta del preflight.
 const MAX_AGE: Duration = Duration::from_secs(3600);
+
+#[derive(Debug, Error)]
+pub enum CorsError {
+    #[error("origen CORS inválido en CORS_ORIGINS: {origin}")]
+    InvalidOrigin { origin: String },
+    #[error("origen CORS inválido en CORS_ORIGINS (falta esquema o host): {origin}")]
+    MissingSchemeOrHost { origin: String },
+}
 
 /// Construye la capa CORS a partir de `CORS_ORIGINS`.
 ///
@@ -29,7 +37,7 @@ const MAX_AGE: Duration = Duration::from_secs(3600);
 ///
 /// Devuelve un error si alguno de los orígenes configurados no es una URI
 /// válida con esquema y autoridad.
-pub fn layer() -> Result<CorsLayer> {
+pub fn layer() -> Result<CorsLayer, CorsError> {
     let cors_layer = CorsLayer::new()
         .allow_methods([
             Method::GET,
@@ -52,7 +60,7 @@ pub fn layer() -> Result<CorsLayer> {
 }
 
 /// Convierte `"a, b"` en una lista de orígenes.
-fn parse_origins(configuration: &str) -> Result<AllowOrigin> {
+fn parse_origins(configuration: &str) -> Result<AllowOrigin, CorsError> {
     let origins = configuration
         .split(',')
         .map(str::trim)
@@ -61,19 +69,21 @@ fn parse_origins(configuration: &str) -> Result<AllowOrigin> {
             // El navegador manda el origen sin barra final; se tolera al configurar.
             let origen = origen.strip_suffix('/').unwrap_or(origen);
 
-            let uri: Uri = origen
-                .parse()
-                .with_context(|| format!("origen CORS inválido en CORS_ORIGINS: {origen}"))?;
+            let uri: Uri = origen.parse().map_err(|_| CorsError::InvalidOrigin {
+                origin: origen.to_owned(),
+            })?;
 
-            ensure!(
-                uri.scheme().is_some() && uri.authority().is_some(),
-                "origen CORS inválido en CORS_ORIGINS (falta esquema o host): {origen}"
-            );
+            if uri.scheme().is_none() || uri.authority().is_none() {
+                return Err(CorsError::MissingSchemeOrHost {
+                    origin: origen.to_owned(),
+                });
+            }
 
-            HeaderValue::from_str(origen)
-                .with_context(|| format!("origen CORS inválido en CORS_ORIGINS: {origen}"))
+            HeaderValue::from_str(origen).map_err(|_| CorsError::InvalidOrigin {
+                origin: origen.to_owned(),
+            })
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<Result<Vec<_>, CorsError>>()?;
 
     Ok(AllowOrigin::list(origins))
 }

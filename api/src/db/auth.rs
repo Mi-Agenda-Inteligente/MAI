@@ -1,9 +1,15 @@
 //! SQLite user access (the `Usuario` table).
 
-use anyhow::{Context, Result};
 use sqlx::SqlitePool;
+use thiserror::Error;
 
 use crate::auth::entity::{User, UserRole};
+
+#[derive(Debug, Error)]
+pub enum AuthDbError {
+    #[error("error de base de datos")]
+    Database(#[from] sqlx::Error),
+}
 
 /// Finds a user by username.
 ///
@@ -24,14 +30,16 @@ use crate::auth::entity::{User, UserRole};
 /// # Ok(())
 /// # }
 /// ```
-pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
+pub async fn find_by_username(
+    pool: &SqlitePool,
+    username: &str,
+) -> std::result::Result<Option<User>, AuthDbError> {
     let row = sqlx::query_as::<_, (String, String, String)>(
         "SELECT uuid, Usuario, Contrasena FROM Usuario WHERE Usuario = ?",
     )
     .bind(username)
     .fetch_optional(pool)
-    .await
-    .with_context(|| format!("no se pudo buscar el usuario {username}"))?;
+    .await?;
 
     Ok(row.map(|(id, username, password_hash)| User {
         id,
@@ -59,14 +67,16 @@ pub async fn find_by_username(pool: &SqlitePool, username: &str) -> Result<Optio
 /// # Ok(())
 /// # }
 /// ```
-pub async fn find_by_id(pool: &SqlitePool, id: &str) -> Result<Option<User>> {
+pub async fn find_by_id(
+    pool: &SqlitePool,
+    id: &str,
+) -> std::result::Result<Option<User>, AuthDbError> {
     let row = sqlx::query_as::<_, (String, String, String)>(
         "SELECT uuid, Usuario, Contrasena FROM Usuario WHERE uuid = ?",
     )
     .bind(id)
     .fetch_optional(pool)
-    .await
-    .with_context(|| format!("no se pudo buscar el usuario {id}"))?;
+    .await?;
 
     Ok(row.map(|(id, username, password_hash)| User {
         id,
@@ -99,7 +109,11 @@ pub async fn find_by_id(pool: &SqlitePool, id: &str) -> Result<Option<User>> {
 /// # Ok(())
 /// # }
 /// ```
-pub async fn has_role(pool: &SqlitePool, user_id: &str, role: UserRole) -> Result<bool> {
+pub async fn has_role(
+    pool: &SqlitePool,
+    user_id: &str,
+    role: UserRole,
+) -> std::result::Result<bool, AuthDbError> {
     let sql = format!(
         "SELECT EXISTS(
             SELECT 1 FROM {} WHERE idTutor = ?
@@ -110,7 +124,7 @@ pub async fn has_role(pool: &SqlitePool, user_id: &str, role: UserRole) -> Resul
         .bind(user_id)
         .fetch_one(pool)
         .await
-        .with_context(|| format!("no se pudo comprobar si el usuario {user_id} es tutor"))
+        .map_err(AuthDbError::from)
 }
 
 #[cfg(test)]
