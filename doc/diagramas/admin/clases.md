@@ -5,8 +5,7 @@ classDiagram
     direction LR
 
     class AppState {
-        +SqlitePool pool
-        +EncryptionKey encryption_key
+        +pool
     }
 
     class NewUserRequest {
@@ -33,14 +32,9 @@ classDiagram
     }
 
     class Backend {
-        -SqlitePool pool
+        -pool
         +authenticate(Credentials) Option~User~
         +get_user(String) Option~User~
-    }
-
-    class EncryptionKey {
-        -Key~Aes256Gcm~
-        +from_env() Result~EncryptionKey~
     }
 
     class CreateUserHandler {
@@ -48,30 +42,27 @@ classDiagram
     }
 
     class AuthRepository {
-        +has_role(SqlitePool, String, UserRole) bool
+        +has_role(String, UserRole) bool
     }
 
     class AdminRepository {
-        +create_user(SqlitePool, String, String, Bytes, UserRole, String) Result
+        +create_user(String, String, Bytes, UserRole, String) Result
     }
 
-    AppState *-- EncryptionKey
     NewUserRequest --> UserRole
     CreateUserHandler --> AppState
     CreateUserHandler --> NewUserRequest
     CreateUserHandler --> Backend
     CreateUserHandler --> AuthRepository
     CreateUserHandler --> AdminRepository
-    CreateUserHandler --> EncryptionKey
     Backend --> User
 ```
 
 `NewUserRequest` es el DTO recibido por el endpoint administrativo. La foto
 llega como Base64 y se convierte a bytes antes de entrar en el handler.
 `CreateUserHandler` autentica la sesión, comprueba el rol y coordina el hash
-de la contraseña, el cifrado de la foto y la persistencia.
+de la contraseña y la persistencia.
 
 Los repositorios se representan como componentes porque son módulos con
-funciones, no clases. `AdminRepository` realiza la inserción dentro de una
-transacción y crea la fila asociada al rol (`Alumno`, `Tutor`,
-`Administrador`, `Profesor` o `Familiar`).
+funciones, no clases. `AdminRepository` crea la cuenta y la fila asociada al
+rol (`Alumno`, `Tutor`, `Administrador`, `Profesor` o `Familiar`).
