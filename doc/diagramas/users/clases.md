@@ -85,6 +85,12 @@ classDiagram
         +update_role(...) Result
     }
 
+    class AlumRepository {
+        +get_students(String) Result
+        +assign_student(String, String) Result
+        +is_tutor_of(String, String) bool
+    }
+
     NewUserRequest --> UserRole
     GetUsersQuery --> UserRole
     ChangeRoleRequest --> UserRole

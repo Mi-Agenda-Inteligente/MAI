@@ -121,6 +121,10 @@ async fn admin_token(app: &axum::Router) -> String {
     login_token(app, "admin", "secret").await
 }
 
+fn bearer(token: &str) -> String {
+    format!("Bearer {token}")
+}
+
 #[tokio::test]
 async fn user_routes_require_authentication() {
     let app = app().await;
@@ -197,6 +201,84 @@ async fn admin_get_users_and_create_user_routes_work() {
         .expect("filtered users response should be valid");
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].username, "student");
+
+    let tutor_created = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users")
+                .header("authorization", bearer(&token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"username":"familiar","password":"secret","role":"Familiar"}"#,
+                ))
+                .expect("tutor creation request should be valid"),
+        )
+        .await
+        .expect("tutor creation request should succeed");
+    assert_eq!(tutor_created.status(), StatusCode::OK);
+    let tutor_token = login_token(&app, "familiar", "secret").await;
+
+    let assigned = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/alum")
+                .header("authorization", bearer(&tutor_token))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"student_id":"student-user"}"#))
+                .expect("student assignment request should be valid"),
+        )
+        .await
+        .expect("student assignment request should succeed");
+    assert_eq!(assigned.status(), StatusCode::NO_CONTENT);
+
+    let assigned_again = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/alum")
+                .header("authorization", bearer(&tutor_token))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"student_id":"student-user"}"#))
+                .expect("repeated student assignment request should be valid"),
+        )
+        .await
+        .expect("repeated student assignment request should succeed");
+    assert_eq!(assigned_again.status(), StatusCode::NO_CONTENT);
+
+    let tutor_students = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/alum")
+                .header("authorization", bearer(&tutor_token))
+                .body(Body::empty())
+                .expect("student list request should be valid"),
+        )
+        .await
+        .expect("student list request should succeed");
+    assert_eq!(tutor_students.status(), StatusCode::OK);
+    let tutor_students: Vec<GetUsersResponse> =
+        serde_json::from_str(&response_text(tutor_students).await)
+            .expect("student list response should be valid");
+    assert_eq!(tutor_students[0].id, "student-user");
+
+    let tutor_user = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users/student-user")
+                .header("authorization", bearer(&tutor_token))
+                .body(Body::empty())
+                .expect("tutor user request should be valid"),
+        )
+        .await
+        .expect("tutor user request should succeed");
+    assert_eq!(tutor_user.status(), StatusCode::OK);
 
     let user = app
         .clone()

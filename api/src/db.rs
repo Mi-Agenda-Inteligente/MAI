@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::auth::password::hash_password;
 
+pub mod alum;
 pub mod auth;
 pub mod users;
 

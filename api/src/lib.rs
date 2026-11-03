@@ -6,6 +6,7 @@
 //! El servidor se inicia con el binario del crate. Para construir la
 //! aplicación en pruebas o integraciones se puede usar [`build_app`].
 
+pub mod alum;
 pub mod auth;
 mod cors;
 pub mod crypto;
@@ -91,6 +92,7 @@ pub async fn build_app_with_key(
 
     let (router, mut openapi) = OpenApiRouter::<AppState>::new()
         .merge(auth::router())
+        .merge(alum::handlers::router())
         .merge(users::handlers::router())
         .split_for_parts();
 

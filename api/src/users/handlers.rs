@@ -142,7 +142,12 @@ pub async fn get_user(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     if !is_admin && user.id != id {
-        return Err(StatusCode::FORBIDDEN);
+        let is_tutor = crate::db::alum::is_tutor_of(&state.pool, &user.id, &id)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        if !is_tutor {
+            return Err(StatusCode::FORBIDDEN);
+        }
     }
 
     let user = repository::get_user(&state.pool, &id)

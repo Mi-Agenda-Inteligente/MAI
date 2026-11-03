@@ -60,8 +60,8 @@ CREATE TABLE Tutoria (
     idTutor TEXT,
     idAlum TEXT,
     PRIMARY KEY (idTutor, idAlum),
-    FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor),
-    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum)
+    FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor) ON DELETE CASCADE,
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE
 );
 
 
