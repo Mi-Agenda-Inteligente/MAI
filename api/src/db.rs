@@ -1,13 +1,13 @@
 //! Conexión e inicialización de la base de datos SQLite.
 
-use std::collections::HashSet;
 use std::str::FromStr;
 
 use sqlx::{
-    QueryBuilder, SqlitePool,
+    SqlitePool,
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
 };
 use thiserror::Error;
+use uuid::Uuid;
 
 use crate::auth::password::hash_password;
 
@@ -15,7 +15,10 @@ pub mod auth;
 pub mod users;
 
 /// Usuarios de ejemplo que se crean al arrancar si no existen.
-const DEMO_USERS: [(&str, &str); 2] = [("admin", "123456"), ("profesor", "123456")];
+const DEMO_USERS: [(&str, &str, &str); 2] = [
+    ("admin", "123456", "Administrador"),
+    ("profesor", "123456", "Profesor"),
+];
 
 #[derive(Debug, Error)]
 pub enum DbError {
@@ -87,31 +90,57 @@ async fn initialize_schema(pool: &SqlitePool) -> Result<(), DbError> {
 
 /// Inserta los usuarios de ejemplo que todavía no existan.
 async fn seed_demo_users(pool: &SqlitePool) -> Result<(), DbError> {
-    let existing: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT Usuario FROM Usuario")
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
+    let mut transaction = pool.begin().await?;
 
-    // Solo se hashea lo que falta: argon2 es deliberadamente costoso.
-    let missing: Vec<(&str, String)> = DEMO_USERS
-        .into_iter()
-        .filter(|(username, _)| !existing.contains(*username))
-        .map(|(username, password)| {
-            hash_password(password).map(|password_hash| (username, password_hash))
-        })
-        .collect::<std::result::Result<_, argon2::password_hash::Error>>()?;
+    for (username, password, role) in DEMO_USERS {
+        let existing =
+            sqlx::query_as::<_, (Option<String>,)>("SELECT uuid FROM Usuario WHERE Usuario = ?")
+                .bind(username)
+                .fetch_optional(&mut *transaction)
+                .await?;
 
-    if missing.is_empty() {
-        return Ok(());
+        let user_id = match existing {
+            Some((Some(id),)) => id,
+            Some((None,)) => {
+                let id = Uuid::new_v4().to_string();
+                sqlx::query("UPDATE Usuario SET uuid = ? WHERE Usuario = ?")
+                    .bind(&id)
+                    .bind(username)
+                    .execute(&mut *transaction)
+                    .await?;
+                id
+            }
+            None => {
+                let id = Uuid::new_v4().to_string();
+                let password_hash = hash_password(password)?;
+                sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
+                    .bind(&id)
+                    .bind(username)
+                    .bind(password_hash)
+                    .execute(&mut *transaction)
+                    .await?;
+                id
+            }
+        };
+
+        sqlx::query("INSERT OR IGNORE INTO Tutor (idTutor, Usuario) VALUES (?, ?)")
+            .bind(&user_id)
+            .bind(username)
+            .execute(&mut *transaction)
+            .await?;
+
+        let role_sql = match role {
+            "Administrador" => "INSERT OR IGNORE INTO Administrador (idTutor) VALUES (?)",
+            "Profesor" => "INSERT OR IGNORE INTO Profesor (idTutor) VALUES (?)",
+            _ => unreachable!("demo role must have a supported role table"),
+        };
+        sqlx::query(role_sql)
+            .bind(&user_id)
+            .execute(&mut *transaction)
+            .await?;
     }
 
-    let mut query = QueryBuilder::new("INSERT INTO Usuario (Usuario, Contrasena) ");
-    query.push_values(missing, |mut row, (username, password_hash)| {
-        row.push_bind(username).push_bind(password_hash);
-    });
-
-    query.build().execute(pool).await?;
+    transaction.commit().await?;
 
     Ok(())
 }
@@ -178,5 +207,25 @@ mod tests {
             .expect("user query should succeed")
             .expect("demo user should exist");
         assert!(verify_password("123456", &admin.password_hash));
+
+        let admin_role: i64 =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Administrador WHERE idTutor = ?)")
+                .bind(&admin.id)
+                .fetch_one(&pool)
+                .await
+                .expect("administrator role should be queryable");
+        assert_eq!(admin_role, 1);
+
+        let professor = find_by_username(&pool, "profesor")
+            .await
+            .expect("user query should succeed")
+            .expect("demo professor should exist");
+        let professor_role: i64 =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Profesor WHERE idTutor = ?)")
+                .bind(&professor.id)
+                .fetch_one(&pool)
+                .await
+                .expect("professor role should be queryable");
+        assert_eq!(professor_role, 1);
     }
 }
