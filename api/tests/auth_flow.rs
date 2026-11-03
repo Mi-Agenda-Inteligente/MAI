@@ -313,6 +313,72 @@ async fn admin_get_users_and_create_user_routes_work() {
 }
 
 #[tokio::test]
+async fn admin_can_change_roles_without_removing_last_admin() {
+    let app = app().await;
+    let admin_token = admin_token(&app).await;
+    let student_token = login_token(&app, "student", "student-secret").await;
+
+    let forbidden = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user/role")
+                .header("authorization", format!("Bearer {student_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"role":"Admin"}"#))
+                .expect("role request should be valid"),
+        )
+        .await
+        .expect("role request should succeed");
+    assert_eq!(forbidden.status(), StatusCode::FORBIDDEN);
+
+    let promoted = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user/role")
+                .header("authorization", format!("Bearer {admin_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"role":"Admin"}"#))
+                .expect("role request should be valid"),
+        )
+        .await
+        .expect("role request should succeed");
+    assert_eq!(promoted.status(), StatusCode::NO_CONTENT);
+
+    let demoted = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user/role")
+                .header("authorization", format!("Bearer {admin_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"role":"Familiar"}"#))
+                .expect("role request should be valid"),
+        )
+        .await
+        .expect("role request should succeed");
+    assert_eq!(demoted.status(), StatusCode::NO_CONTENT);
+
+    let last_admin = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/admin-user/role")
+                .header("authorization", format!("Bearer {admin_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"role":"Familiar"}"#))
+                .expect("role request should be valid"),
+        )
+        .await
+        .expect("role request should succeed");
+    assert_eq!(last_admin.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
 /// Comprueba el flujo HTTP completo de login, sesión actual y logout.
 async fn authentication_flow() {
     let app = app().await;

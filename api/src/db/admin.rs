@@ -1,5 +1,6 @@
 use anyhow::{Context, Result, bail};
 use sqlx::SqlitePool;
+use thiserror::Error;
 use uuid::Uuid;
 
 use crate::auth::UserRole;
@@ -20,6 +21,18 @@ pub struct UserDetailRecord {
     pub role: UserRole,
     pub foto: Option<Vec<u8>>,
     pub class: Option<String>,
+}
+
+#[derive(Debug, Error)]
+pub enum UpdateRoleError {
+    #[error("no se puede eliminar el último administrador")]
+    LastAdministrator,
+    #[error("el alumno necesita una clase")]
+    StudentNeedsClass,
+    #[error("usuario no encontrado")]
+    UserNotFound,
+    #[error(transparent)]
+    Database(sqlx::Error),
 }
 
 pub async fn create_user(
@@ -266,6 +279,135 @@ pub async fn update_password(pool: &SqlitePool, id: &str, password_hash: &str) -
         .bind(id)
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+pub async fn update_role(
+    pool: &SqlitePool,
+    id: &str,
+    role: UserRole,
+    class: Option<&str>,
+) -> std::result::Result<(), UpdateRoleError> {
+    let mut transaction = pool.begin().await.map_err(UpdateRoleError::Database)?;
+    let (username, current_role, current_class) =
+        sqlx::query_as::<_, (String, Option<String>, Option<String>)>(
+            "SELECT
+            u.Usuario,
+            CASE
+                WHEN ad.idTutor IS NOT NULL THEN 'Admin'
+                WHEN p.idTutor IS NOT NULL THEN 'Profesor'
+                WHEN f.idTutor IS NOT NULL THEN 'Familiar'
+                WHEN al.idAlum IS NOT NULL THEN 'Alumno'
+                ELSE NULL
+            END,
+            CASE
+                WHEN al.idAlum IS NOT NULL THEN al.idClase
+                WHEN p.idTutor IS NOT NULL THEN p.idClase
+                ELSE NULL
+            END
+         FROM Usuario u
+         LEFT JOIN Alumno al ON al.idAlum = u.uuid
+         LEFT JOIN Profesor p ON p.idTutor = u.uuid
+         LEFT JOIN Familiar f ON f.idTutor = u.uuid
+         LEFT JOIN Administrador ad ON ad.idTutor = u.uuid
+         WHERE u.uuid = ?",
+        )
+        .bind(id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(UpdateRoleError::Database)?
+        .ok_or(UpdateRoleError::UserNotFound)?;
+
+    if current_role.as_deref() == Some("Admin") && !matches!(role, UserRole::Admin) {
+        let admin_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Administrador")
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(UpdateRoleError::Database)?;
+        if admin_count <= 1 {
+            return Err(UpdateRoleError::LastAdministrator);
+        }
+    }
+
+    let class = class.or(current_class.as_deref());
+    if matches!(role, UserRole::Alumno) && class.is_none() {
+        return Err(UpdateRoleError::StudentNeedsClass);
+    }
+
+    sqlx::query("DELETE FROM Administrador WHERE idTutor = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(UpdateRoleError::Database)?;
+    sqlx::query("DELETE FROM Profesor WHERE idTutor = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(UpdateRoleError::Database)?;
+    sqlx::query("DELETE FROM Familiar WHERE idTutor = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(UpdateRoleError::Database)?;
+    sqlx::query("DELETE FROM Tutor WHERE idTutor = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(UpdateRoleError::Database)?;
+    sqlx::query("DELETE FROM Alumno WHERE idAlum = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(UpdateRoleError::Database)?;
+
+    match role {
+        UserRole::Alumno => {
+            sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+                .bind(id)
+                .bind(class)
+                .bind(&username)
+                .execute(&mut *transaction)
+                .await
+                .map_err(UpdateRoleError::Database)?;
+        }
+        UserRole::Admin | UserRole::Profesor | UserRole::Familiar => {
+            sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")
+                .bind(id)
+                .bind(&username)
+                .execute(&mut *transaction)
+                .await
+                .map_err(UpdateRoleError::Database)?;
+            match role {
+                UserRole::Admin => {
+                    sqlx::query("INSERT INTO Administrador (idTutor) VALUES (?)")
+                        .bind(id)
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(UpdateRoleError::Database)?;
+                }
+                UserRole::Profesor => {
+                    sqlx::query("INSERT INTO Profesor (idTutor, idClase) VALUES (?, ?)")
+                        .bind(id)
+                        .bind(class)
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(UpdateRoleError::Database)?;
+                }
+                UserRole::Familiar => {
+                    sqlx::query("INSERT INTO Familiar (idTutor) VALUES (?)")
+                        .bind(id)
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(UpdateRoleError::Database)?;
+                }
+                UserRole::Alumno => unreachable!(),
+            }
+        }
+    }
+
+    transaction
+        .commit()
+        .await
+        .map_err(UpdateRoleError::Database)?;
     Ok(())
 }
 

@@ -52,3 +52,9 @@ pub struct ChangePasswordRequest {
     pub current_password: Option<String>,
     pub new_password: String,
 }
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct ChangeRoleRequest {
+    pub role: crate::auth::UserRole,
+    pub class: Option<String>,
+}

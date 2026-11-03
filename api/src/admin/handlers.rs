@@ -16,7 +16,8 @@ use crate::{
 };
 
 use super::dto::{
-    ChangePasswordRequest, GetUserResponse, GetUsersResponse, NewUserRequest, UpdateUserRequest,
+    ChangePasswordRequest, ChangeRoleRequest, GetUserResponse, GetUsersResponse, NewUserRequest,
+    UpdateUserRequest,
 };
 use crate::db::{admin as repository, auth as auth_repository};
 
@@ -270,6 +271,49 @@ pub async fn change_password(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Modifica el rol de un usuario sin permitir eliminar al último administrador.
+#[utoipa::path(
+    post,
+    path = "/users/{id}/role",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    request_body = ChangeRoleRequest,
+    responses(
+        (status = 204),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no es administrador"),
+        (status = 404, description = "Usuario no encontrado"),
+        (status = 409, description = "El cambio dejaría al sistema sin administradores"),
+        (status = 422, description = "El rol requiere datos adicionales")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn change_role(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(role_data): Json<ChangeRoleRequest>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    repository::update_role(&state.pool, &id, role_data.role, role_data.class.as_deref())
+        .await
+        .map_err(|error| match error {
+            repository::UpdateRoleError::LastAdministrator => StatusCode::CONFLICT,
+            repository::UpdateRoleError::StudentNeedsClass => StatusCode::UNPROCESSABLE_ENTITY,
+            repository::UpdateRoleError::UserNotFound => StatusCode::NOT_FOUND,
+            repository::UpdateRoleError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        })?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_user))
@@ -277,4 +321,5 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(get_user))
         .routes(routes!(update_user))
         .routes(routes!(change_password))
+        .routes(routes!(change_role))
 }
