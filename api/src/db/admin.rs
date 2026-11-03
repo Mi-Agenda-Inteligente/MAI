@@ -10,7 +10,6 @@ pub struct UserRecord {
     pub id: String,
     pub username: String,
     pub role: UserRole,
-    pub foto: Option<Vec<u8>>,
     pub class: Option<String>,
 }
 
@@ -80,21 +79,11 @@ pub async fn create_user(
 
 /// Obtiene todos los usuarios y su información de perfil administrativa.
 pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
-    let rows = sqlx::query_as::<
-        _,
-        (
-            String,
-            String,
-            Option<Vec<u8>>,
-            Option<String>,
-            Option<String>,
-        ),
-    >(
+    let rows = sqlx::query_as::<_, (String, String, Option<String>, Option<String>)>(
         "SELECT
-            u.uuid,
-            u.Usuario,
-            u.foto,
-            CASE
+        u.uuid,
+        u.Usuario,
+        CASE
                 WHEN ad.idTutor IS NOT NULL THEN 'Admin'
                 WHEN p.idTutor IS NOT NULL THEN 'Profesor'
                 WHEN f.idTutor IS NOT NULL THEN 'Familiar'
@@ -121,7 +110,7 @@ pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
     .context("no se pudieron obtener los usuarios")?;
 
     rows.into_iter()
-        .map(|(id, username, foto, role, class)| {
+        .map(|(id, username, role, class)| {
             let role = match role.as_deref() {
                 Some("Admin") => UserRole::Admin,
                 Some("Profesor") => UserRole::Profesor,
@@ -134,7 +123,6 @@ pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
                 id,
                 username,
                 role,
-                foto,
                 class,
             })
         })

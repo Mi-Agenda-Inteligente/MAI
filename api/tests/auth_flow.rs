@@ -90,7 +90,7 @@ async fn admin_routes_use_admin_prefix_and_require_authentication() {
         if uri.ends_with("create_user") {
             request = request
                 .header("content-type", "application/json")
-                .method("GET");
+                .method("POST");
         }
         let response = app
             .clone()
@@ -148,7 +148,7 @@ async fn admin_get_users_and_create_user_routes_work() {
     let created = app
         .oneshot(
             Request::builder()
-                .method("GET")
+                .method("POST")
                 .uri("/admin/create_user")
                 .header("authorization", format!("Bearer {token}"))
                 .header("content-type", "application/json")

@@ -19,13 +19,10 @@ pub struct NewUserRequest {
     pub foto: Option<Vec<u8>>,
 }
 
-#[serde_as]
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct GetUsersResponse {
     pub id: String,
     pub username: String,
     pub role: crate::auth::UserRole,
-    #[serde_as(as = "Option<Base64>")]
-    pub foto: Option<Vec<u8>>,
     pub class: Option<String>,
 }

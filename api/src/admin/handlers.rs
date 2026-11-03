@@ -93,17 +93,10 @@ pub async fn get_users(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .into_iter()
         .map(|user| {
-            let foto = user
-                .foto
-                .as_deref()
-                .map(|photo| crate::crypto::decrypt(photo, &state.encryption_key))
-                .transpose()
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
             Ok(GetUsersResponse {
                 id: user.id,
                 username: user.username,
                 role: user.role,
-                foto,
                 class: user.class,
             })
         })
