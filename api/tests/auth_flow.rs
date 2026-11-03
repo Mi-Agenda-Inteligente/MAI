@@ -170,6 +170,23 @@ async fn admin_get_users_and_create_user_routes_work() {
     assert_eq!(users.len(), 2);
     assert_eq!(users[0].username, "admin");
 
+    let filtered = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users?username=student&role=Alumno")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .expect("filtered users request should be valid"),
+        )
+        .await
+        .expect("filtered users request should succeed");
+    assert_eq!(filtered.status(), StatusCode::OK);
+    let filtered: Vec<GetUsersResponse> = serde_json::from_str(&response_text(filtered).await)
+        .expect("filtered users response should be valid");
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].username, "student");
+
     let user = app
         .clone()
         .oneshot(
