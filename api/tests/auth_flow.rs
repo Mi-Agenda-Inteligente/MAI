@@ -61,13 +61,24 @@ async fn app() -> axum::Router {
         .execute(&pool)
         .await
         .expect("student should be inserted");
-    sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+    sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES (?, ?)")
         .bind("student-user")
-        .bind("1")
         .bind("student")
         .execute(&pool)
         .await
         .expect("student role should be inserted");
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (?, ?)")
+        .bind(1)
+        .bind("Primero")
+        .execute(&pool)
+        .await
+        .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
+        .bind(1)
+        .bind("student-user")
+        .execute(&pool)
+        .await
+        .expect("student class should be inserted");
 
     build_app_with_key(pool, key)
         .await

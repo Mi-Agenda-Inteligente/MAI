@@ -65,10 +65,14 @@ pub async fn create_user(
     match role {
         UserRole::Alumno => {
             let class = class.ok_or(AdminDbError::StudentNeedsClass)?;
-            sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+            sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES (?, ?)")
                 .bind(&user_id)
-                .bind(class)
                 .bind(username)
+                .execute(&mut *transaction)
+                .await?;
+            sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
+                .bind(class)
+                .bind(&user_id)
                 .execute(&mut *transaction)
                 .await?;
         }
@@ -87,11 +91,19 @@ pub async fn create_user(
                         .await?;
                 }
                 UserRole::Profesor => {
-                    sqlx::query("INSERT INTO Profesor (idTutor, idClase) VALUES (?, ?)")
+                    sqlx::query("INSERT INTO Profesor (idTutor) VALUES (?)")
                         .bind(&user_id)
-                        .bind(class)
                         .execute(&mut *transaction)
                         .await?;
+                    if let Some(class) = class {
+                        sqlx::query(
+                            "INSERT INTO Clase_Tiene_Profesor (idClase, idProfesor) VALUES (?, ?)",
+                        )
+                        .bind(class)
+                        .bind(&user_id)
+                        .execute(&mut *transaction)
+                        .await?;
+                    }
                 }
                 UserRole::Familiar => {
                     sqlx::query("INSERT INTO Familiar (idTutor) VALUES (?)")
@@ -134,10 +146,14 @@ pub async fn get_users(
             END,
             CASE
                 WHEN al.idAlum IS NOT NULL THEN (
-                    SELECT nombre FROM Clase WHERE idClase = al.idClase
+                    SELECT c.nombre FROM Clase c
+                    JOIN Clase_Tiene_Alumno ca ON ca.idClase = c.idClase
+                    WHERE ca.idAlum = al.idAlum
                 )
                 WHEN p.idTutor IS NOT NULL THEN (
-                    SELECT nombre FROM Clase WHERE idClase = p.idClase
+                    SELECT c.nombre FROM Clase c
+                    JOIN Clase_Tiene_Profesor cp ON cp.idClase = c.idClase
+                    WHERE cp.idProfesor = p.idTutor
                 )
             END
          FROM Usuario u
@@ -219,10 +235,14 @@ pub async fn get_user(
             END,
             CASE
                 WHEN al.idAlum IS NOT NULL THEN (
-                    SELECT nombre FROM Clase WHERE idClase = al.idClase
+                    SELECT c.nombre FROM Clase c
+                    JOIN Clase_Tiene_Alumno ca ON ca.idClase = c.idClase
+                    WHERE ca.idAlum = al.idAlum
                 )
                 WHEN p.idTutor IS NOT NULL THEN (
-                    SELECT nombre FROM Clase WHERE idClase = p.idClase
+                    SELECT c.nombre FROM Clase c
+                    JOIN Clase_Tiene_Profesor cp ON cp.idClase = c.idClase
+                    WHERE cp.idProfesor = p.idTutor
                 )
             END
          FROM Usuario u
@@ -283,14 +303,22 @@ pub async fn update_user(
     if let Some(class) = class {
         match role {
             UserRole::Alumno => {
-                sqlx::query("UPDATE Alumno SET idClase = ? WHERE idAlum = ?")
+                sqlx::query("DELETE FROM Clase_Tiene_Alumno WHERE idAlum = ?")
+                    .bind(id)
+                    .execute(&mut *transaction)
+                    .await?;
+                sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
                     .bind(class)
                     .bind(id)
                     .execute(&mut *transaction)
                     .await?;
             }
             UserRole::Profesor => {
-                sqlx::query("UPDATE Profesor SET idClase = ? WHERE idTutor = ?")
+                sqlx::query("DELETE FROM Clase_Tiene_Profesor WHERE idProfesor = ?")
+                    .bind(id)
+                    .execute(&mut *transaction)
+                    .await?;
+                sqlx::query("INSERT INTO Clase_Tiene_Profesor (idClase, idProfesor) VALUES (?, ?)")
                     .bind(class)
                     .bind(id)
                     .execute(&mut *transaction)
@@ -349,9 +377,18 @@ pub async fn update_role(
                 ELSE NULL
             END,
             CASE
-                WHEN al.idAlum IS NOT NULL THEN al.idClase
-                WHEN p.idTutor IS NOT NULL THEN p.idClase
-                ELSE NULL
+                WHEN al.idAlum IS NOT NULL THEN (
+                    SELECT CAST(idClase AS TEXT)
+                    FROM Clase_Tiene_Alumno
+                    WHERE idAlum = al.idAlum
+                    LIMIT 1
+                )
+                WHEN p.idTutor IS NOT NULL THEN (
+                    SELECT CAST(idClase AS TEXT)
+                    FROM Clase_Tiene_Profesor
+                    WHERE idProfesor = p.idTutor
+                    LIMIT 1
+                )
             END
          FROM Usuario u
          LEFT JOIN Alumno al ON al.idAlum = u.uuid
@@ -409,10 +446,15 @@ pub async fn update_role(
 
     match role {
         UserRole::Alumno => {
-            sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+            sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES (?, ?)")
                 .bind(id)
-                .bind(class)
                 .bind(&username)
+                .execute(&mut *transaction)
+                .await
+                .map_err(UpdateRoleError::Database)?;
+            sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
+                .bind(class)
+                .bind(id)
                 .execute(&mut *transaction)
                 .await
                 .map_err(UpdateRoleError::Database)?;
@@ -433,12 +475,21 @@ pub async fn update_role(
                         .map_err(UpdateRoleError::Database)?;
                 }
                 UserRole::Profesor => {
-                    sqlx::query("INSERT INTO Profesor (idTutor, idClase) VALUES (?, ?)")
+                    sqlx::query("INSERT INTO Profesor (idTutor) VALUES (?)")
                         .bind(id)
-                        .bind(class)
                         .execute(&mut *transaction)
                         .await
                         .map_err(UpdateRoleError::Database)?;
+                    if let Some(class) = class {
+                        sqlx::query(
+                            "INSERT INTO Clase_Tiene_Profesor (idClase, idProfesor) VALUES (?, ?)",
+                        )
+                        .bind(class)
+                        .bind(id)
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(UpdateRoleError::Database)?;
+                    }
                 }
                 UserRole::Familiar => {
                     sqlx::query("INSERT INTO Familiar (idTutor) VALUES (?)")
@@ -485,9 +536,8 @@ mod tests {
             .execute(&pool)
             .await
             .expect("user should be inserted");
-        sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES (?, ?)")
             .bind("student")
-            .bind("1")
             .bind("student")
             .execute(&pool)
             .await
@@ -498,6 +548,12 @@ mod tests {
             .execute(&pool)
             .await
             .expect("class should be inserted");
+        sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
+            .bind(1)
+            .bind("student")
+            .execute(&pool)
+            .await
+            .expect("student class should be inserted");
 
         let users = get_users(&pool, None, None)
             .await
