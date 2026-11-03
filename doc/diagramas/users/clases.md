@@ -16,6 +16,37 @@ classDiagram
         +Option~Vec~u8~~ foto
     }
 
+    class GetUsersResponse {
+        +String id
+        +String username
+        +UserRole role
+        +Option~String~ class
+    }
+
+    class GetUserResponse {
+        +String id
+        +String username
+        +UserRole role
+        +Option~String~ class
+        +Option~Vec~u8~~ foto
+    }
+
+    class UpdateUserRequest {
+        +Option~String~ username
+        +Option~String~ class
+        +Option~Vec~u8~~ foto
+    }
+
+    class ChangePasswordRequest {
+        +Option~String~ current_password
+        +String new_password
+    }
+
+    class ChangeRoleRequest {
+        +UserRole role
+        +Option~String~ class
+    }
+
     class UserRole {
         <<enumeration>>
         Admin
@@ -36,35 +67,27 @@ classDiagram
         +get_user(String) Option~User~
     }
 
-    class UserHandlers {
-        +create_user(...) Result
-        +get_users(...) Result
-        +get_user(...) Result
-        +update_user(...) Result
-        +change_password(...) Result
-        +change_role(...) Result
-    }
-
     class AuthRepository {
         +has_role(String, UserRole) bool
     }
 
     class UsersRepository {
-        +create_user(String, String, Bytes, UserRole, String) Result
+        +create_user(...) Result
+        +get_users(...) Result
+        +get_user(...) Result
+        +update_user(...) Result
+        +update_password(...) Result
+        +update_role(...) Result
     }
 
     NewUserRequest --> UserRole
-    UserHandlers --> AppState
-    UserHandlers --> NewUserRequest
-    UserHandlers --> Backend
-    UserHandlers --> AuthRepository
-    UserHandlers --> UsersRepository
+    ChangeRoleRequest --> UserRole
     Backend --> User
 ```
 
-`UserHandlers` contiene las operaciones HTTP de usuarios. Las operaciones
-administrativas comprueban el rol mediante `db::auth`; el cambio de contraseña
-usa Argon2 y el cambio de rol se ejecuta en una transacción.
+Las operaciones HTTP de usuarios comprueban el rol mediante `db::auth`; el
+cambio de contraseña usa Argon2 y el cambio de rol se ejecuta en una
+transacción.
 
 Los repositorios se representan como componentes porque son módulos con
 funciones, no clases. `UsersRepository` coordina `Usuario` y las tablas asociadas al rol
