@@ -1,5 +1,10 @@
 ## Consulta de usuarios
 
+El endpoint `GET /users` solo está disponible para administradores. Los
+parámetros `username` y `role` son opcionales y se aplican conjuntamente
+cuando se envían. `username` busca coincidencias parciales y `role` exige una
+coincidencia exacta con `Admin`, `Alumno`, `Profesor` o `Familiar`.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -27,7 +32,7 @@ sequenceDiagram
         else Administrador
             Handler->>UsersRepo: get_users(&state.pool, username, role)
             activate UsersRepo
-            UsersRepo-->>Handler: Ok(Vec<UserRecord>)
+            UsersRepo-->>Handler: Ok(Vec<UserRecord>) filtrados
             deactivate UsersRepo
             Handler-->>Client: 200 Json<Vec<GetUsersResponse>>
         end
