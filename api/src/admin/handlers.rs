@@ -1,14 +1,24 @@
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
 use axum_login::AuthSession;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     AppState,
-    auth::{backend::Backend, password::hash_password},
+    auth::{
+        backend::Backend,
+        password::{hash_password, verify_password},
+    },
     crypto::encrypt,
 };
 
-use super::dto::{GetUsersResponse, NewUserRequest};
+use super::dto::{
+    ChangePasswordRequest, ChangeRoleRequest, GetUserResponse, GetUsersResponse, NewUserRequest,
+    UpdateUserRequest,
+};
 use crate::db::{admin as repository, auth as auth_repository};
 
 /// Añade un usuario a la base de datos.
@@ -19,14 +29,14 @@ use crate::db::{admin as repository, auth as auth_repository};
 /// rol.
 #[utoipa::path(
     post,
-    path = "/admin/create_user",
+    path = "/users",
     request_body = NewUserRequest,
     responses(
         (status = 200),
         (status = 401, description = "Token ausente, inválido o caducado")
     ),
     security(("bearerAuth" = [])),
-    tag = "admin"
+    tag = "users"
 )]
 pub async fn create_user(
     auth_session: AuthSession<Backend>,
@@ -66,14 +76,14 @@ pub async fn create_user(
 /// Devuelve los usuarios disponibles para la administración.
 #[utoipa::path(
     get,
-    path = "/admin/get_users",
+    path = "/users",
     responses(
         (status = 200, body = [GetUsersResponse]),
         (status = 401, description = "Token ausente, inválido o caducado"),
         (status = 403, description = "El usuario no es administrador")
     ),
     security(("bearerAuth" = [])),
-    tag = "auth"
+    tag = "users"
 )]
 pub async fn get_users(
     auth_session: AuthSession<Backend>,
@@ -93,17 +103,10 @@ pub async fn get_users(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .into_iter()
         .map(|user| {
-            let foto = user
-                .foto
-                .as_deref()
-                .map(|photo| crate::crypto::decrypt(photo, &state.encryption_key))
-                .transpose()
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
             Ok(GetUsersResponse {
                 id: user.id,
                 username: user.username,
                 role: user.role,
-                foto,
                 class: user.class,
             })
         })
@@ -112,8 +115,211 @@ pub async fn get_users(
     Ok(Json(users))
 }
 
+/// Devuelve un usuario, incluyendo su foto descifrada si existe.
+#[utoipa::path(
+    get,
+    path = "/users/{id}",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    responses(
+        (status = 200, body = GetUserResponse),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no puede consultar este usuario"),
+        (status = 404, description = "Usuario no encontrado")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn get_user(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<GetUserResponse>, StatusCode> {
+    let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let is_admin = auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if !is_admin && user.id != id {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    let user = repository::get_user(&state.pool, &id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let foto = user
+        .foto
+        .as_deref()
+        .map(|photo| crate::crypto::decrypt(photo, &state.encryption_key))
+        .transpose()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(Json(GetUserResponse {
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        class: user.class,
+        foto,
+    }))
+}
+
+/// Modifica los datos de un usuario.
+#[utoipa::path(
+    post,
+    path = "/users/{id}",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    request_body = UpdateUserRequest,
+    responses(
+        (status = 204),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no puede editar este usuario"),
+        (status = 404, description = "Usuario no encontrado")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn update_user(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(user_data): Json<UpdateUserRequest>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let target = repository::get_user(&state.pool, &id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if !is_admin && (actor.id != id || matches!(target.role, crate::auth::UserRole::Alumno)) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    let encrypted_photo = user_data
+        .foto
+        .as_deref()
+        .map(|photo| encrypt(photo, &state.encryption_key))
+        .transpose()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    repository::update_user(
+        &state.pool,
+        &id,
+        user_data.username.as_deref(),
+        encrypted_photo.as_deref(),
+        user_data.class.as_deref(),
+        target.role,
+    )
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Modifica la contraseña de un usuario.
+#[utoipa::path(
+    post,
+    path = "/users/{id}/password",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    request_body = ChangePasswordRequest,
+    responses(
+        (status = 204),
+        (status = 400, description = "La contraseña actual no es válida o falta"),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no puede cambiar esta contraseña"),
+        (status = 404, description = "Usuario no encontrado")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn change_password(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(password_data): Json<ChangePasswordRequest>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let target = auth_repository::find_by_id(&state.pool, &id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if !is_admin && actor.id != id {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    if !is_admin {
+        let Some(current_password) = password_data.current_password.as_deref() else {
+            return Err(StatusCode::BAD_REQUEST);
+        };
+        if !verify_password(current_password, &target.password_hash) {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+    }
+
+    let password_hash =
+        hash_password(&password_data.new_password).map_err(|_| StatusCode::BAD_REQUEST)?;
+    repository::update_password(&state.pool, &id, &password_hash)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Modifica el rol de un usuario sin permitir eliminar al último administrador.
+#[utoipa::path(
+    post,
+    path = "/users/{id}/role",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    request_body = ChangeRoleRequest,
+    responses(
+        (status = 204),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no es administrador"),
+        (status = 404, description = "Usuario no encontrado"),
+        (status = 409, description = "El cambio dejaría al sistema sin administradores"),
+        (status = 422, description = "El rol requiere datos adicionales")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn change_role(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(role_data): Json<ChangeRoleRequest>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    repository::update_role(&state.pool, &id, role_data.role, role_data.class.as_deref())
+        .await
+        .map_err(|error| match error {
+            repository::UpdateRoleError::LastAdministrator => StatusCode::CONFLICT,
+            repository::UpdateRoleError::StudentNeedsClass => StatusCode::UNPROCESSABLE_ENTITY,
+            repository::UpdateRoleError::UserNotFound => StatusCode::NOT_FOUND,
+            repository::UpdateRoleError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        })?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_user))
         .routes(routes!(get_users))
+        .routes(routes!(get_user))
+        .routes(routes!(update_user))
+        .routes(routes!(change_password))
+        .routes(routes!(change_role))
 }

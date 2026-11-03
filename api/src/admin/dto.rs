@@ -19,13 +19,42 @@ pub struct NewUserRequest {
     pub foto: Option<Vec<u8>>,
 }
 
-#[serde_as]
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct GetUsersResponse {
     pub id: String,
     pub username: String,
     pub role: crate::auth::UserRole,
+    pub class: Option<String>,
+}
+
+#[serde_as]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+pub struct GetUserResponse {
+    pub id: String,
+    pub username: String,
+    pub role: crate::auth::UserRole,
+    pub class: Option<String>,
     #[serde_as(as = "Option<Base64>")]
     pub foto: Option<Vec<u8>>,
+}
+
+#[serde_as]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct UpdateUserRequest {
+    pub username: Option<String>,
+    pub class: Option<String>,
+    #[serde_as(as = "Option<Base64>")]
+    pub foto: Option<Vec<u8>>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct ChangePasswordRequest {
+    pub current_password: Option<String>,
+    pub new_password: String,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct ChangeRoleRequest {
+    pub role: crate::auth::UserRole,
     pub class: Option<String>,
 }

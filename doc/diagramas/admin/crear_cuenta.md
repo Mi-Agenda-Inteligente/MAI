@@ -10,7 +10,7 @@ sequenceDiagram
     participant Password as "auth::password"
     participant AdminRepo as "db::admin"
 
-    Client->>Layer: GET /admin/create_user
+    Client->>Layer: POST /users
     Note over Client,Layer: Authorization: Bearer token<br/>Body: NewUserRequest
     activate Client
 
