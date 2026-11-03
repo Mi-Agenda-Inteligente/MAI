@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 
+// Listado de usuarios para la administradora (HU-56).
+// Estilo "SIBW": buscador arriba y lista de tarjetas debajo.
 class UsersListScreen extends StatefulWidget {
   const UsersListScreen({super.key});
 
@@ -12,48 +15,30 @@ class UsersListScreen extends StatefulWidget {
 }
 
 class _UsersListScreenState extends State<UsersListScreen> {
-  static const _allFilters = [
-    'Alumno',
-    'Tutor',
-    'Familiar',
-    'Profesor',
-    'Motriz',
-    'Visual',
-    'Auditiva',
-  ];
+  // region Estado
 
-  // TODO: cargar de la API cuando exista el endpoint de usuarios.
-  // No es const para poder quitar usuarios de la lista de ejemplo.
-  final List<AppUser> _users = [
-    const AppUser(
-      id: 1,
-      name: 'Lucía Pérez',
-      role: UserRole.student,
-      tags: ['Motriz'],
-    ),
-    const AppUser(
-      id: 2,
-      name: 'Pablo Ruiz',
-      role: UserRole.student,
-      tags: ['Visual'],
-    ),
-    const AppUser(id: 3, name: 'Marta Gil', role: UserRole.student),
-    const AppUser(
-      id: 4,
-      name: 'Ana Pérez',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.family,
-    ),
-    const AppUser(
-      id: 5,
-      name: 'Carlos Soto',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.teacher,
-    ),
-  ];
+  // Usuarios cargados de la API.
+  List<AppUser> _users = [];
 
+  // Mientras carga se muestra una ruedecita.
+  bool _loading = true;
+
+  // Mensaje de error si falla la carga (null = sin error).
+  String? _error;
+
+  // Texto del buscador y filtros elegidos (se muestran como chips).
   final _search = TextEditingController();
   final Set<String> _selected = {};
+
+  // endregion
+
+  // region Ciclo de vida
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   @override
   void dispose() {
@@ -61,43 +46,62 @@ class _UsersListScreenState extends State<UsersListScreen> {
     super.dispose();
   }
 
+  // endregion
+
+  // region Carga de datos
+
+  // Pide los usuarios a GET /users.
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final api = context.read<Session>().api;
+      final data = await api.getUsers();
+      if (!mounted) return;
+      setState(() => _users = data.map(AppUser.fromJson).toList());
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) context.read<Session>().logout();
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  // endregion
+
+  // region Filtrado
+
+  // Filtros que se ofrecen: los roles y las clases que existen.
+  List<String> get _allFilters {
+    final classes = _users
+        .map((u) => u.className)
+        .whereType<String>()
+        .where((c) => c.isNotEmpty)
+        .toSet();
+    return [
+      ...UserRole.values.map((r) => r.label),
+      'Tutor',
+      ...classes,
+    ];
+  }
+
+  // Usuarios que cumplen el buscador y TODOS los filtros elegidos.
   List<AppUser> get _filtered {
     final query = _search.text.trim().toLowerCase();
     return _users.where((u) {
-      final matchesName = u.name.toLowerCase().contains(query);
-      // Deben cumplirse todos los filtros elegidos.
+      final matchesName = u.username.toLowerCase().contains(query);
       final matchesFilters = _selected.every(u.filterKeys.contains);
       return matchesName && matchesFilters;
     }).toList();
   }
 
-  /// Pide confirmación y, si se acepta, quita al usuario de la lista.
-  Future<void> _confirmDelete(AppUser user) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('¿Seguro que quieres eliminar a este usuario?'),
-        content: Text(user.name),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
-    );
-
-    if (ok == true) {
-      // TODO: eliminar con la API cuando exista el endpoint.
-      // TODO: confirmar con el grupo qué HU cubre esto (HU-53 / HU-02).
-      setState(() => _users.removeWhere((u) => u.id == user.id));
-    }
-  }
-
+  // Abre la lista de filtros desde abajo. Trabaja sobre una copia
+  // y solo la aplica al pulsar "Aplicar".
   Future<void> _openFilters() async {
     final temp = {..._selected};
     final result = await showModalBottomSheet<Set<String>>(
@@ -138,11 +142,13 @@ class _UsersListScreenState extends State<UsersListScreen> {
     }
   }
 
+  // endregion
+
+  // region Interfaz
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
-    final theme = Theme.of(context);
-    final users = _filtered;
 
     return Scaffold(
       appBar: AppBar(
@@ -151,84 +157,26 @@ class _UsersListScreenState extends State<UsersListScreen> {
           TextButton(onPressed: session.logout, child: const Text('Salir')),
         ],
       ),
-      // Solo la administradora da de alta usuarios (HU-38).
-      floatingActionButton: session.isAdmin
-          ? FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           // TODO: pantalla de alta de usuario (HU-38).
         },
         icon: const Icon(Icons.add),
         label: const Text('Nuevo usuario'),
-      )
-          : null,
+      ),
       body: SafeArea(
+        // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
-          alignment: Alignment.topLeft, // regla general: tutor/admin a la izquierda
+          alignment: Alignment.topLeft,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _search,
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            hintText: 'Nombre...',
-                            prefixIcon: Icon(Icons.search),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      OutlinedButton.icon(
-                        onPressed: _openFilters,
-                        icon: const Icon(Icons.filter_list),
-                        label: const Text('Filtros'),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_selected.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final f in _selected)
-                          InputChip(
-                            label: Text(f),
-                            deleteButtonTooltipMessage: 'Quitar filtro $f',
-                            onDeleted: () =>
-                                setState(() => _selected.remove(f)),
-                          ),
-                      ],
-                    ),
-                  ),
+                _buildSearchBar(),
+                _buildChips(),
                 const SizedBox(height: 8),
-                Expanded(
-                  child: users.isEmpty
-                      ? Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No hay usuarios que coincidan.',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  )
-                      : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 96),
-                    itemCount: users.length,
-                    separatorBuilder: (_, __) =>
-                    const SizedBox(height: 4),
-                    itemBuilder: (_, i) => _UserCard(
-                      user: users[i],
-                      onDelete: () => _confirmDelete(users[i]),
-                    ),
-                  ),
-                ),
+                Expanded(child: _buildBody()),
               ],
             ),
           ),
@@ -236,151 +184,175 @@ class _UsersListScreenState extends State<UsersListScreen> {
       ),
     );
   }
+
+  // Buscador y botón de filtros.
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                hintText: 'Usuario...',
+                prefixIcon: Icon(Icons.search),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          OutlinedButton.icon(
+            onPressed: _openFilters,
+            icon: const Icon(Icons.filter_list),
+            label: const Text('Filtros'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Filtros elegidos, con una X para quitar cada uno.
+  Widget _buildChips() {
+    if (_selected.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          for (final f in _selected)
+            InputChip(
+              label: Text(f),
+              deleteButtonTooltipMessage: 'Quitar filtro $f',
+              onDeleted: () => setState(() => _selected.remove(f)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // Contenido principal: cargando, error, vacío o la lista.
+  Widget _buildBody() {
+    final theme = Theme.of(context);
+
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(_error!, style: theme.textTheme.titleMedium),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _load, child: const Text('Reintentar')),
+          ],
+        ),
+      );
+    }
+
+    final users = _filtered;
+    if (users.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          'No hay usuarios que coincidan.',
+          style: theme.textTheme.titleMedium,
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      itemCount: users.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (_, i) => _UserCard(user: users[i]),
+    );
+  }
+
+// endregion
 }
 
+// region Tarjeta de usuario
+
+// Una tarjeta del listado: datos a la izquierda y botones a la derecha.
 class _UserCard extends StatelessWidget {
   final AppUser user;
-  final VoidCallback onDelete;
-  const _UserCard({required this.user, required this.onDelete});
+  const _UserCard({required this.user});
 
   @override
   Widget build(BuildContext context) {
-    final session = context.watch<Session>();
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final isStudent = user.role == UserRole.student;
 
-    // Permisos: lápiz y X solo admin; persona, admin o tutor asociado.
-    final canEdit = session.isAdmin;
-    final canDelete = session.isAdmin;
-    final canManageTutors = isStudent && session.canManageTutorsOf(user.id);
-
-    // Tamaño cómodo para tocar (≥ 56 dp).
-    const iconButtonSize = BoxConstraints(minWidth: 56, minHeight: 56);
-
-    final card = Container(
-      // Si hay X en la esquina, se deja más aire arriba para no tapar nada.
-      padding: EdgeInsets.fromLTRB(16, canDelete ? 28 : 16, 16, 16),
+    return Container(
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
+        // Pastel y sin contorno.
         color: scheme.primaryContainer.withAlpha(110),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Izquierda: datos del usuario.
+          // Datos del usuario.
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Nombre: ${user.name}', style: text.titleMedium),
+                Text('Usuario: ${user.username}', style: text.titleMedium),
                 const SizedBox(height: 4),
                 Text('Rol: ${user.roleLabel}', style: text.bodyLarge),
                 const SizedBox(height: 4),
                 Text(
-                  user.tags.isEmpty
-                      ? 'Etiquetas: ninguna'
-                      : 'Etiquetas: ${user.tags.join(', ')}',
+                  'Clase: ${user.className ?? 'ninguna'}',
                   style: text.bodyLarge,
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          // Derecha: botón "Tareas" y, a su lado, lápiz y persona
-          // apilados en vertical.
-          if (isStudent) ...[
-            FilledButton.tonal(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
-              onPressed: () => context.go(
-                '/admin/users/${user.id}/activities',
-                extra: user.name,
+          // Botones de acción.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              // "Tareas" y "Tutores" solo tienen sentido para alumnos.
+              if (isStudent)
+                FilledButton.tonal(
+                  onPressed: () => context.go(
+                    '/admin/users/${user.id}/activities',
+                    extra: user.username,
+                  ),
+                  child: const Text('Tareas'),
+                ),
+              IconButton.filledTonal(
+                tooltip: 'Editar a ${user.username}',
+                onPressed: () {
+                  // TODO: pantalla de edición (HU-40).
+                },
+                icon: const Icon(Icons.edit),
               ),
-              child: const Text('Tareas'),
-            ),
-            const SizedBox(width: 12),
-          ],
-          if (canEdit || canManageTutors)
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (canEdit)
-                  IconButton.filledTonal(
-                    tooltip: 'Editar a ${user.name}',
-                    iconSize: 28,
-                    constraints: iconButtonSize,
-                    onPressed: () {
-                      // TODO: pantalla de edición (HU-40).
-                    },
-                    icon: const Icon(Icons.edit),
-                  ),
-                if (canEdit && canManageTutors) const SizedBox(height: 8),
-                if (canManageTutors)
-                  IconButton.filledTonal(
-                    tooltip: 'Ver tutores de ${user.name}',
-                    iconSize: 28,
-                    constraints: iconButtonSize,
-                    onPressed: () => context.go(
-                      '/admin/users/${user.id}/tutors',
-                      extra: user.name,
-                    ),
-                    icon: const Icon(Icons.person),
-                  ),
-              ],
-            ),
+              if (isStudent)
+                IconButton.filledTonal(
+                  tooltip: 'Ver tutores de ${user.username}',
+                  onPressed: () {
+                    // TODO: pantalla de tutores (HU-43).
+                  },
+                  icon: const Icon(Icons.person),
+                ),
+            ],
+          ),
         ],
       ),
     );
-
-    if (!canDelete) return card;
-
-    // La X va en la esquina superior derecha, medio fuera de la tarjeta.
-    // Se deja un margen alrededor de la tarjeta para que la X quede dentro
-    // del área del Stack y se pueda pulsar (Flutter no detecta toques
-    // fuera de los límites del widget padre).
-    return Stack(
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 20, right: 20),
-          child: card,
-        ),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: Semantics(
-            button: true,
-            label: 'Eliminar a ${user.name}',
-            excludeSemantics: true,
-            child: Tooltip(
-              message: 'Eliminar a ${user.name}',
-              child: InkResponse(
-                onTap: onDelete,
-                radius: 28,
-                // Zona táctil de 56 dp aunque el círculo se vea pequeño.
-                child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: Center(
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: scheme.secondaryContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.close,
-                        size: 20,
-                        color: scheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
   }
 }
+
+// endregion

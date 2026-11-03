@@ -1,78 +1,73 @@
 import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
+import '../models/app_user.dart';
 
+// Guarda quién ha iniciado sesión y avisa a la app cuando cambia.
+// El router la vigila: al cambiar, redirige a la pantalla que toque.
 class Session extends ChangeNotifier {
   final ApiClient api;
   Session(this.api);
 
-  bool _loggedIn = false;
-  bool _isStaff = false;
-  bool _isAdmin = false;
-  int? _userId;
-  String? _displayName;
+  // region Estado
 
-  bool get loggedIn => _loggedIn;
+  // Usuario que ha entrado (null si no hay sesión).
+  AppUser? _user;
 
-  /// Tutor o administradora (todo el que no es alumno).
-  bool get isStaff => _isStaff;
+  // Hay sesión iniciada.
+  bool get loggedIn => _user != null;
 
-  /// Solo la administradora.
-  bool get isAdmin => _isAdmin;
+  // Es administradora.
+  bool get isAdmin => _user?.role == UserRole.admin;
 
-  /// Id del usuario que ha entrado (null si aún no se conoce).
-  int? get userId => _userId;
+  // Es tutor (profesor o familiar).
+  bool get isTutor => _user?.role.isTutor ?? false;
 
-  String get displayName => _displayName ?? '';
+  // Es personal (administradora o tutor): usa el menú de lista a la izquierda.
+  bool get isStaff => isAdmin || isTutor;
 
-  /// Tutor o administradora (HU-57).
-  Future<void> loginStaff(String username, String password) async {
-    final data = await api.login(username, password);
-    _loggedIn = true;
-    _isStaff = true;
+  // Nombre para mostrar en pantalla (la API solo tiene "username").
+  String get displayName => _user?.username ?? '';
 
-    // TODO: confirmar con la API el nombre real del campo `role` y sus
-    // valores. Mientras no venga en la respuesta, se trata como
-    // administradora para poder probar con admin / 123456.
-    final role = (data['role'] as String?)?.toLowerCase();
-    _isAdmin = role == null ||
-        role == 'admin' ||
-        role == 'administrator' ||
-        role == 'administradora';
+  // Usuario completo, por si una pantalla necesita su id o su rol.
+  AppUser? get user => _user;
 
-    // TODO: confirmar el nombre real del campo del id en la API.
-    _userId = data['id'] as int?;
-    _displayName = data['name'] as String? ?? username;
+  // endregion
+
+  // region Iniciar sesión
+
+  // Login de personal (HU-57) y, más adelante, también del alumno.
+  // Lanza ApiException con un mensaje amable si algo falla.
+  Future<void> login(String username, String password) async {
+    // 1. Pide el token (la API lo guarda dentro de ApiClient).
+    await api.login(username, password);
+
+    try {
+      // 2. Pregunta quién es: devuelve id, username e isAdmin.
+      final me = await api.me();
+
+      // 3. Pide sus datos completos para conocer el rol real.
+      final data = await api.getUser(me['id'] as String);
+      _user = AppUser.fromJson(data);
+
+      // Avisa al router para que redirija.
+      notifyListeners();
+    } catch (_) {
+      // Si falla a mitad, no dejamos un token suelto sin usuario.
+      api.clearToken();
+      rethrow;
+    }
+  }
+
+  // endregion
+
+  // region Cerrar sesión
+
+  // Avisa a la API, borra el token y limpia el usuario.
+  Future<void> logout() async {
+    await api.logout();
+    _user = null;
     notifyListeners();
   }
 
-  /// Alumno (HU-58). TODO: sustituir por llamada real a la API
-  /// cuando se decida cómo entra el alumno (sin clave, PIN, pictograma...).
-  void enterAsStudent(String name) {
-    _loggedIn = true;
-    _isStaff = false;
-    _isAdmin = false;
-    _userId = null;
-    _displayName = name;
-    notifyListeners();
-  }
-
-  /// ¿Puede esta persona gestionar los tutores de ese alumno (HU-43)?
-  /// La administradora siempre; un tutor, solo si está asociado al alumno.
-  bool canManageTutorsOf(int studentId) {
-    if (_isAdmin) return true;
-    if (!_isStaff) return false;
-    // TODO: comprobar con la API que este tutor está asociado al alumno.
-    // Provisional: se permite a cualquier tutor para poder probar la UI.
-    return true;
-  }
-
-  void logout() {
-    api.clearToken();
-    _loggedIn = false;
-    _isStaff = false;
-    _isAdmin = false;
-    _userId = null;
-    _displayName = null;
-    notifyListeners();
-  }
+// endregion
 }

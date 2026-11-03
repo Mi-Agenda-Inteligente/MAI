@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../models/app_user.dart';
 
-/// HU-43: tutores asociados a un alumno.
+// HU-43: tutores asociados a un alumno (vista de administradora).
 class StudentTutorsScreen extends StatefulWidget {
   final String studentName;
   const StudentTutorsScreen({super.key, required this.studentName});
@@ -12,76 +12,47 @@ class StudentTutorsScreen extends StatefulWidget {
 }
 
 class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
+  // region Datos de ejemplo
+
   // TODO: cargar de la API cuando exista el endpoint de tutores.
   // El segundo valor de cada pareja es el nº de actividades asociadas.
   final List<(AppUser, int)> _tutors = [
     (
-    const AppUser(
-      id: 4,
-      name: 'Ana Pérez',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.family,
-    ),
+    const AppUser(id: '4', username: 'ana.perez', role: UserRole.family),
     3,
     ),
     (
-    const AppUser(
-      id: 5,
-      name: 'Carlos Soto',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.teacher,
-    ),
+    const AppUser(id: '5', username: 'carlos.soto', role: UserRole.teacher),
     1,
     ),
   ];
 
-  // TODO: cargar de la API todos los tutores existentes.
+  // TODO: cargar de la API todos los tutores existentes (GET /users).
   static const _allTutors = [
-    AppUser(
-      id: 4,
-      name: 'Ana Pérez',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.family,
-    ),
-    AppUser(
-      id: 5,
-      name: 'Carlos Soto',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.teacher,
-    ),
-    AppUser(
-      id: 6,
-      name: 'Laura Gómez',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.family,
-    ),
-    AppUser(
-      id: 7,
-      name: 'Javier Ortiz',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.teacher,
-    ),
-    AppUser(
-      id: 8,
-      name: 'Rosa Martín',
-      role: UserRole.tutor,
-      tutorKind: TutorKind.family,
-    ),
+    AppUser(id: '4', username: 'ana.perez', role: UserRole.family),
+    AppUser(id: '5', username: 'carlos.soto', role: UserRole.teacher),
+    AppUser(id: '6', username: 'laura.gomez', role: UserRole.family),
+    AppUser(id: '7', username: 'javier.ortiz', role: UserRole.teacher),
+    AppUser(id: '8', username: 'rosa.martin', role: UserRole.family),
   ];
 
-  /// Tutores que todavía no están asociados a este alumno.
+  // endregion
+
+  // region Lógica
+
+  // Tutores que todavía no están asociados a este alumno.
   List<AppUser> get _candidates {
     final linked = _tutors.map((t) => t.$1.id).toSet();
     return _allTutors.where((t) => !linked.contains(t.id)).toList();
   }
 
-  /// Pide confirmación y, si se acepta, quita al tutor de la lista.
+  // Pide confirmación y, si se acepta, quita al tutor de la lista.
   Future<void> _confirmRemove(AppUser tutor) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Seguro que quieres desasociar a este tutor?'),
-        content: Text(tutor.name),
+        content: Text(tutor.username),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -101,9 +72,9 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
     }
   }
 
-  /// Abre la hoja inferior para elegir un tutor y asociarlo.
-  /// PROVISIONAL: el boceto no dibuja este paso; cambiar cuando el
-  /// grupo lo diseñe.
+  // Abre la hoja inferior para elegir un tutor y asociarlo.
+  // PROVISIONAL: el boceto no dibuja este paso; cambiar cuando el
+  // grupo lo diseñe.
   Future<void> _openAddSheet() async {
     final chosen = await showModalBottomSheet<AppUser>(
       context: context,
@@ -116,6 +87,10 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
       setState(() => _tutors.add((chosen, 0)));
     }
   }
+
+  // endregion
+
+  // region Interfaz
 
   @override
   Widget build(BuildContext context) {
@@ -133,8 +108,9 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
         ),
       ),
       body: SafeArea(
+        // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
-          alignment: Alignment.topLeft, // regla general: tutor/admin a la izquierda
+          alignment: Alignment.topLeft,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
             child: ListView(
@@ -186,9 +162,13 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
       ),
     );
   }
+
+// endregion
 }
 
-/// Hoja inferior con buscador y lista de tutores que se pueden añadir.
+// region Hoja para añadir tutor
+
+// Hoja inferior con buscador y lista de tutores que se pueden añadir.
 class _AddTutorSheet extends StatefulWidget {
   final List<AppUser> candidates;
   const _AddTutorSheet({required this.candidates});
@@ -206,10 +186,11 @@ class _AddTutorSheetState extends State<_AddTutorSheet> {
     super.dispose();
   }
 
+  // Candidatos cuyo usuario contiene lo escrito en el buscador.
   List<AppUser> get _filtered {
     final query = _search.text.trim().toLowerCase();
     return widget.candidates
-        .where((t) => t.name.toLowerCase().contains(query))
+        .where((t) => t.username.toLowerCase().contains(query))
         .toList();
   }
 
@@ -241,7 +222,7 @@ class _AddTutorSheetState extends State<_AddTutorSheet> {
                 controller: _search,
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
-                  hintText: 'Nombre...',
+                  hintText: 'Usuario...',
                   prefixIcon: Icon(Icons.search),
                 ),
               ),
@@ -263,12 +244,8 @@ class _AddTutorSheetState extends State<_AddTutorSheet> {
                         ListTile(
                           minTileHeight: 56,
                           leading: const Icon(Icons.person),
-                          title: Text(t.name),
-                          subtitle: Text(
-                            t.tutorKind == TutorKind.teacher
-                                ? 'Profesor'
-                                : 'Familiar',
-                          ),
+                          title: Text(t.username),
+                          subtitle: Text(t.roleLabel),
                           onTap: () => Navigator.pop(context, t),
                         ),
                     ],
@@ -282,6 +259,11 @@ class _AddTutorSheetState extends State<_AddTutorSheet> {
   }
 }
 
+// endregion
+
+// region Tarjeta de tutor
+
+// Tarjeta de un tutor: foto, usuario, rol, actividades y botones.
 class _TutorCard extends StatelessWidget {
   final AppUser tutor;
   final int activities;
@@ -300,9 +282,6 @@ class _TutorCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    // Etiqueta corta, como en el boceto ("Profesor").
-    final kindLabel =
-    tutor.tutorKind == TutorKind.teacher ? 'Profesor' : 'Familiar';
     final activitiesLabel = activities == 1
         ? '1 actividad asociada'
         : '$activities actividades asociadas';
@@ -310,16 +289,18 @@ class _TutorCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
+        // Pastel y sin contorno.
         color: scheme.primaryContainer.withAlpha(110),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Fila superior: foto, datos y botón de desasociar (X).
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // TODO: sustituir por la foto real del tutor.
+              // TODO: sustituir por la foto real del tutor (campo "foto").
               Container(
                 width: 64,
                 height: 64,
@@ -334,14 +315,15 @@ class _TutorCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tutor.name, style: text.titleMedium),
+                    Text(tutor.username, style: text.titleMedium),
                     const SizedBox(height: 4),
-                    Text(kindLabel, style: text.bodyLarge),
+                    // "Profesor" o "Familiar", como en el boceto.
+                    Text(tutor.roleLabel, style: text.bodyLarge),
                   ],
                 ),
               ),
               IconButton.filledTonal(
-                tooltip: 'Desasociar a ${tutor.name}',
+                tooltip: 'Desasociar a ${tutor.username}',
                 iconSize: 28,
                 constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
                 onPressed: onRemove,
@@ -350,11 +332,13 @@ class _TutorCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+
+          // Fila inferior: nº de actividades y flecha para entrar.
           Row(
             children: [
               Expanded(child: Text(activitiesLabel, style: text.bodyLarge)),
               IconButton.filledTonal(
-                tooltip: 'Ver actividades de ${tutor.name}',
+                tooltip: 'Ver actividades de ${tutor.username}',
                 iconSize: 28,
                 constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
                 onPressed: onOpenActivities,
@@ -367,3 +351,5 @@ class _TutorCard extends StatelessWidget {
     );
   }
 }
+
+// endregion

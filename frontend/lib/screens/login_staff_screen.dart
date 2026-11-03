@@ -34,7 +34,7 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
     });
 
     try {
-      await context.read<Session>().loginStaff(
+      await context.read<Session>().login(
         _username.text.trim(),
         _password.text,
       );
