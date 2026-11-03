@@ -11,8 +11,8 @@
 
 ## Listado de usuarios
 
-`GET /users` requiere autenticación de administrador. Admite los siguientes
-parámetros opcionales:
+`GET /users` requiere autenticación de administrador. El nombre de usuario y
+el rol se envían como parámetros opcionales del *query string*:
 
 | Parámetro | Descripción |
 | --- | --- |
