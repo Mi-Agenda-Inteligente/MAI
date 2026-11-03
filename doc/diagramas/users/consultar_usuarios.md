@@ -1,8 +1,9 @@
 ## Consulta de usuarios
 
-El endpoint `GET /users` solo está disponible para administradores. Los
-parámetros `username` y `role` son opcionales y se aplican conjuntamente
-cuando se envían. `username` busca coincidencias parciales y `role` exige una
+El endpoint `GET /users` solo está disponible para administradores. El nombre
+de usuario (`username`) y el rol (`role`) se envían como parámetros del
+*query string*. Ambos son opcionales y se aplican conjuntamente cuando se
+envían. `username` busca coincidencias parciales y `role` exige una
 coincidencia exacta con `Admin`, `Alumno`, `Profesor` o `Familiar`.
 
 ```mermaid

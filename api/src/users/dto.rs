@@ -28,6 +28,7 @@ pub struct GetUsersResponse {
 }
 
 #[derive(Debug, Clone, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct GetUsersQuery {
     /// Filtra por coincidencia parcial del nombre de usuario.
     pub username: Option<String>,
