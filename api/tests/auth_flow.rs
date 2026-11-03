@@ -2,7 +2,7 @@ use api::{
     admin::dto::GetUsersResponse,
     auth::{dto::LoginResponse, password::hash_password},
     build_app_with_key,
-    crypto::EncryptionKey,
+    crypto::{EncryptionKey, encrypt},
 };
 use axum::{
     body::{Body, to_bytes},
@@ -38,15 +38,37 @@ async fn app() -> axum::Router {
         .execute(&pool)
         .await
         .expect("tutor should be inserted");
+    let key =
+        EncryptionKey::from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+            .expect("encryption key should be valid");
+    let encrypted_photo = encrypt(b"admin-photo", &key).expect("photo should be encrypted");
+    sqlx::query("UPDATE Usuario SET foto = ? WHERE uuid = ?")
+        .bind(encrypted_photo)
+        .bind(admin_id)
+        .execute(&pool)
+        .await
+        .expect("photo should be stored");
     sqlx::query("INSERT INTO Administrador (idTutor) VALUES (?)")
         .bind(admin_id)
         .execute(&pool)
         .await
         .expect("administrator should be inserted");
+    let student_hash = hash_password("student-secret").expect("password should be hashed");
+    sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
+        .bind("student-user")
+        .bind("student")
+        .bind(student_hash)
+        .execute(&pool)
+        .await
+        .expect("student should be inserted");
+    sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+        .bind("student-user")
+        .bind("1")
+        .bind("student")
+        .execute(&pool)
+        .await
+        .expect("student role should be inserted");
 
-    let key =
-        EncryptionKey::from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
-            .expect("encryption key should be valid");
     build_app_with_key(pool, key)
         .await
         .expect("application should be built")
@@ -62,7 +84,7 @@ async fn response_text(response: axum::response::Response) -> String {
     .expect("response body should be UTF-8")
 }
 
-async fn admin_token(app: &axum::Router) -> String {
+async fn login_token(app: &axum::Router, username: &str, password: &str) -> String {
     let login = app
         .clone()
         .oneshot(
@@ -70,7 +92,9 @@ async fn admin_token(app: &axum::Router) -> String {
                 .method("POST")
                 .uri("/auth/login")
                 .header("content-type", "application/json")
-                .body(Body::from(r#"{"username":"admin","password":"secret"}"#))
+                .body(Body::from(format!(
+                    r#"{{"username":"{username}","password":"{password}"}}"#
+                )))
                 .expect("login request should be valid"),
         )
         .await
@@ -81,28 +105,28 @@ async fn admin_token(app: &axum::Router) -> String {
         .token
 }
 
+async fn admin_token(app: &axum::Router) -> String {
+    login_token(app, "admin", "secret").await
+}
+
 #[tokio::test]
-async fn admin_routes_use_admin_prefix_and_require_authentication() {
+async fn user_routes_require_authentication() {
     let app = app().await;
 
-    for uri in ["/admin/get_users", "/admin/create_user"] {
-        let mut request = Request::builder().uri(uri);
-        if uri.ends_with("create_user") {
-            request = request
-                .header("content-type", "application/json")
-                .method("POST");
-        }
+    for (method, body) in [
+        ("GET", Body::empty()),
+        (
+            "POST",
+            Body::from(r#"{"username":"created","password":"secret","role":"Alumno"}"#),
+        ),
+    ] {
+        let request = Request::builder()
+            .method(method)
+            .uri("/users")
+            .header("content-type", "application/json");
         let response = app
             .clone()
-            .oneshot(
-                request
-                    .body(if uri.ends_with("create_user") {
-                        Body::from(r#"{"username":"created","password":"secret","role":"Alumno"}"#)
-                    } else {
-                        Body::empty()
-                    })
-                    .expect("request should be valid"),
-            )
+            .oneshot(request.body(body).expect("request should be valid"))
             .await
             .expect("request should succeed");
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -132,7 +156,7 @@ async fn admin_get_users_and_create_user_routes_work() {
         .clone()
         .oneshot(
             Request::builder()
-                .uri("/admin/get_users")
+                .uri("/users")
                 .header("authorization", format!("Bearer {token}"))
                 .body(Body::empty())
                 .expect("get users request should be valid"),
@@ -142,14 +166,59 @@ async fn admin_get_users_and_create_user_routes_work() {
     assert_eq!(users.status(), StatusCode::OK);
     let users: Vec<GetUsersResponse> =
         serde_json::from_str(&response_text(users).await).expect("users response should be valid");
-    assert_eq!(users.len(), 1);
+    assert_eq!(users.len(), 2);
     assert_eq!(users[0].username, "admin");
+
+    let user = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users/admin-user")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .expect("get user request should be valid"),
+        )
+        .await
+        .expect("get user request should succeed");
+    assert_eq!(user.status(), StatusCode::OK);
+    let user: serde_json::Value =
+        serde_json::from_str(&response_text(user).await).expect("user response should be valid");
+    assert_eq!(user["id"], "admin-user");
+    assert_eq!(user["username"], "admin");
+    assert_eq!(user["foto"], "YWRtaW4tcGhvdG8=");
+
+    let student_token = login_token(&app, "student", "student-secret").await;
+    let own_user = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users/student-user")
+                .header("authorization", format!("Bearer {student_token}"))
+                .body(Body::empty())
+                .expect("own user request should be valid"),
+        )
+        .await
+        .expect("own user request should succeed");
+    assert_eq!(own_user.status(), StatusCode::OK);
+
+    let other_user = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users/admin-user")
+                .header("authorization", format!("Bearer {student_token}"))
+                .body(Body::empty())
+                .expect("other user request should be valid"),
+        )
+        .await
+        .expect("other user request should succeed");
+    assert_eq!(other_user.status(), StatusCode::FORBIDDEN);
 
     let created = app
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/admin/create_user")
+                .uri("/users")
                 .header("authorization", format!("Bearer {token}"))
                 .header("content-type", "application/json")
                 .body(Body::from(

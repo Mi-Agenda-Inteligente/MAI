@@ -26,3 +26,14 @@ pub struct GetUsersResponse {
     pub role: crate::auth::UserRole,
     pub class: Option<String>,
 }
+
+#[serde_as]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+pub struct GetUserResponse {
+    pub id: String,
+    pub username: String,
+    pub role: crate::auth::UserRole,
+    pub class: Option<String>,
+    #[serde_as(as = "Option<Base64>")]
+    pub foto: Option<Vec<u8>>,
+}

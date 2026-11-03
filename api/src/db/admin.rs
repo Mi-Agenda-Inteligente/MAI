@@ -13,6 +13,15 @@ pub struct UserRecord {
     pub class: Option<String>,
 }
 
+#[derive(Debug)]
+pub struct UserDetailRecord {
+    pub id: String,
+    pub username: String,
+    pub role: UserRole,
+    pub foto: Option<Vec<u8>>,
+    pub class: Option<String>,
+}
+
 pub async fn create_user(
     pool: &SqlitePool,
     username: &str,
@@ -127,6 +136,68 @@ pub async fn get_users(pool: &SqlitePool) -> Result<Vec<UserRecord>> {
             })
         })
         .collect()
+}
+
+pub async fn get_user(pool: &SqlitePool, id: &str) -> Result<Option<UserDetailRecord>> {
+    let row = sqlx::query_as::<
+        _,
+        (
+            String,
+            String,
+            Option<Vec<u8>>,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
+        "SELECT
+            u.uuid,
+            u.Usuario,
+            u.foto,
+            CASE
+                WHEN ad.idTutor IS NOT NULL THEN 'Admin'
+                WHEN p.idTutor IS NOT NULL THEN 'Profesor'
+                WHEN f.idTutor IS NOT NULL THEN 'Familiar'
+                WHEN al.idAlum IS NOT NULL THEN 'Alumno'
+                ELSE NULL
+            END,
+            CASE
+                WHEN al.idAlum IS NOT NULL THEN (
+                    SELECT nombre FROM Clase WHERE idClase = al.idClase
+                )
+                WHEN p.idTutor IS NOT NULL THEN (
+                    SELECT nombre FROM Clase WHERE idClase = p.idClase
+                )
+            END
+         FROM Usuario u
+         LEFT JOIN Alumno al ON al.idAlum = u.uuid
+         LEFT JOIN Profesor p ON p.idTutor = u.uuid
+         LEFT JOIN Familiar f ON f.idTutor = u.uuid
+         LEFT JOIN Administrador ad ON ad.idTutor = u.uuid
+         WHERE u.uuid = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .context("no se pudo obtener el usuario")?;
+
+    row.map(|(id, username, foto, role, class)| {
+        let role = match role.as_deref() {
+            Some("Admin") => UserRole::Admin,
+            Some("Profesor") => UserRole::Profesor,
+            Some("Familiar") => UserRole::Familiar,
+            Some("Alumno") => UserRole::Alumno,
+            None => bail!("rol desconocido para el usuario {id}"),
+            Some(role) => bail!("rol desconocido para el usuario {id}: {role}"),
+        };
+        Ok(UserDetailRecord {
+            id,
+            username,
+            role,
+            foto,
+            class,
+        })
+    })
+    .transpose()
 }
 
 #[cfg(test)]
