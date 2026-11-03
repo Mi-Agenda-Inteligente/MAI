@@ -52,6 +52,21 @@ classDiagram
         +Option~String~ class
     }
 
+    class ActivityRequest {
+        +String fecha
+        +String hora_inicio
+        +String hora_final
+        +Option~String~ descripcion
+    }
+
+    class ActivityResponse {
+        +i64 id
+        +String fecha
+        +String hora_inicio
+        +String hora_final
+        +Option~String~ descripcion
+    }
+
     class UserRole {
         <<enumeration>>
         Admin
@@ -83,6 +98,19 @@ classDiagram
         +update_user(...) Result
         +update_password(...) Result
         +update_role(...) Result
+    }
+
+    class AlumRepository {
+        +get_students(String) Result
+        +assign_student(String, String) Result
+        +is_tutor_of(String, String) bool
+    }
+
+    class ActivityRepository {
+        +list(String) Result
+        +create(String, ActivityRequest) Result
+        +get(String, i64) Result
+        +update(String, i64, ActivityRequest) Result
     }
 
     NewUserRequest --> UserRole

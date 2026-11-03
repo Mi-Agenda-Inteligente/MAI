@@ -1,0 +1,98 @@
+use sqlx::SqlitePool;
+use thiserror::Error;
+
+use super::users::UserRecord;
+use crate::auth::UserRole;
+
+#[derive(Debug, Error)]
+pub enum AlumDbError {
+    #[error("error de base de datos")]
+    Database(#[from] sqlx::Error),
+    #[error("el tutor no existe")]
+    TutorNotFound,
+    #[error("el alumno no existe")]
+    StudentNotFound,
+    #[error("rol desconocido para el usuario {user_id}")]
+    UnknownRole { user_id: String },
+}
+
+pub async fn get_students(
+    pool: &SqlitePool,
+    tutor_id: &str,
+) -> Result<Vec<UserRecord>, AlumDbError> {
+    let rows = sqlx::query_as::<_, (String, String, Option<String>)>(
+        "SELECT u.uuid, u.Usuario, (
+            SELECT c.nombre
+            FROM Clase c
+            JOIN Clase_Tiene_Alumno ca ON ca.idClase = c.idClase
+            WHERE ca.idAlum = a.idAlum
+        )
+         FROM Tutoria t
+         JOIN Alumno a ON a.idAlum = t.idAlum
+         JOIN Usuario u ON u.uuid = a.idAlum
+         WHERE t.idTutor = ?
+         ORDER BY u.Usuario",
+    )
+    .bind(tutor_id)
+    .fetch_all(pool)
+    .await?;
+
+    rows.into_iter()
+        .map(|(id, username, class)| {
+            Ok(UserRecord {
+                id,
+                username,
+                role: UserRole::Alumno,
+                class,
+            })
+        })
+        .collect()
+}
+
+pub async fn assign_student(
+    pool: &SqlitePool,
+    tutor_id: &str,
+    student_id: &str,
+) -> Result<(), AlumDbError> {
+    let tutor_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Tutor WHERE idTutor = ?)")
+            .bind(tutor_id)
+            .fetch_one(pool)
+            .await?;
+    if !tutor_exists {
+        return Err(AlumDbError::TutorNotFound);
+    }
+
+    let student_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
+            .bind(student_id)
+            .fetch_one(pool)
+            .await?;
+    if !student_exists {
+        return Err(AlumDbError::StudentNotFound);
+    }
+
+    sqlx::query("INSERT OR IGNORE INTO Tutoria (idTutor, idAlum) VALUES (?, ?)")
+        .bind(tutor_id)
+        .bind(student_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn is_tutor_of(
+    pool: &SqlitePool,
+    tutor_id: &str,
+    student_id: &str,
+) -> Result<bool, AlumDbError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(
+            SELECT 1 FROM Tutoria
+            WHERE idTutor = ? AND idAlum = ?
+        )",
+    )
+    .bind(tutor_id)
+    .bind(student_id)
+    .fetch_one(pool)
+    .await?)
+}
