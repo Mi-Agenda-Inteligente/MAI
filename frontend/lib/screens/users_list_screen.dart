@@ -74,6 +74,17 @@ class _UsersListScreenState extends State<UsersListScreen> {
 
   // endregion
 
+  // region Navegación
+
+  // HU-38: abre el formulario de alta. Si se creó un usuario, la pantalla
+  // del formulario devuelve true y aquí se recarga la lista.
+  Future<void> _newUser() async {
+    final created = await context.push<bool>('/admin/users/new');
+    if (created == true && mounted) _load();
+  }
+
+  // endregion
+
   // region Filtrado
 
   // Filtros que se ofrecen: los roles y las clases que existen.
@@ -157,10 +168,9 @@ class _UsersListScreenState extends State<UsersListScreen> {
           TextButton(onPressed: session.logout, child: const Text('Salir')),
         ],
       ),
+      // HU-38: botón para dar de alta un usuario nuevo.
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          // TODO: pantalla de alta de usuario (HU-38).
-        },
+        onPressed: _newUser,
         icon: const Icon(Icons.add),
         label: const Text('Nuevo usuario'),
       ),
@@ -270,7 +280,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       itemCount: users.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, i) => _UserCard(user: users[i]),
     );
   }
@@ -280,7 +290,9 @@ class _UsersListScreenState extends State<UsersListScreen> {
 
 // region Tarjeta de usuario
 
-// Una tarjeta del listado: datos a la izquierda y botones a la derecha.
+// Una tarjeta del listado: datos a la izquierda, botón "Tareas" en medio
+// y, a la derecha, lápiz (editar) y persona (tutores). La X de eliminar
+// sobresale de la esquina superior derecha de la tarjeta.
 class _UserCard extends StatelessWidget {
   final AppUser user;
   const _UserCard({required this.user});
@@ -291,66 +303,121 @@ class _UserCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final isStudent = user.role == UserRole.student;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        // Pastel y sin contorno.
-        color: scheme.primaryContainer.withAlpha(110),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Datos del usuario.
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    // Tamaño de los botones redondos grandes (lápiz y persona).
+    final bigButton = IconButton.styleFrom(
+      minimumSize: const Size(56, 56),
+    );
+
+    // El Stack apila la X encima de la tarjeta.
+    return Stack(
+      children: [
+        // region Tarjeta
+        // El margen de arriba y de la derecha deja sitio a la X para que
+        // sobresalga de la esquina sin salirse del Stack (así se puede pulsar).
+        Padding(
+          padding: const EdgeInsets.only(top: 10, right: 10),
+          child: Container(
+            width: double.infinity,
+            // Más relleno arriba para que el lápiz no choque con la X.
+            padding: const EdgeInsets.fromLTRB(16, 36, 16, 16),
+            decoration: BoxDecoration(
+              // Pastel y sin contorno.
+              color: scheme.primaryContainer.withAlpha(110),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text('Usuario: ${user.username}', style: text.titleMedium),
-                const SizedBox(height: 4),
-                Text('Rol: ${user.roleLabel}', style: text.bodyLarge),
-                const SizedBox(height: 4),
-                Text(
-                  'Clase: ${user.className ?? 'ninguna'}',
-                  style: text.bodyLarge,
+                // region Datos del usuario
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Usuario: ${user.username}',
+                        style: text.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text('Rol: ${user.roleLabel}', style: text.bodyLarge),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Clase: ${user.className ?? 'ninguna'}',
+                        style: text.bodyLarge,
+                      ),
+                    ],
+                  ),
                 ),
+                // endregion
+
+                // region Botón "Tareas" (solo alumnos)
+                if (isStudent) ...[
+                  const SizedBox(width: 12),
+                  FilledButton.tonal(
+                    onPressed: () => context.go(
+                      '/admin/users/${user.id}/activities',
+                      extra: user.username,
+                    ),
+                    child: const Text('Tareas'),
+                  ),
+                ],
+                // endregion
+
+                // region Columna de iconos: lápiz y persona
+                const SizedBox(width: 12),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Editar usuario.
+                    IconButton.filledTonal(
+                      tooltip: 'Editar a ${user.username}',
+                      style: bigButton,
+                      onPressed: () {
+                        // TODO: pantalla de edición (HU-40).
+                      },
+                      icon: const Icon(Icons.edit),
+                    ),
+                    // Tutores del alumno (solo alumnos).
+                    if (isStudent) ...[
+                      const SizedBox(height: 8),
+                      IconButton.filledTonal(
+                        tooltip: 'Ver tutores de ${user.username}',
+                        style: bigButton,
+                        // HU-43: abre los tutores del alumno (nombre en
+                        // `extra`).
+                        // TODO: la pantalla usa datos de ejemplo hasta que
+                        // la API tenga endpoints de tutoría.
+                        onPressed: () => context.go(
+                          '/admin/users/${user.id}/tutors',
+                          extra: user.username,
+                        ),
+                        icon: const Icon(Icons.person),
+                      ),
+                    ],
+                  ],
+                ),
+                // endregion
               ],
             ),
           ),
-          // Botones de acción.
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              // "Tareas" y "Tutores" solo tienen sentido para alumnos.
-              if (isStudent)
-                FilledButton.tonal(
-                  onPressed: () => context.go(
-                    '/admin/users/${user.id}/activities',
-                    extra: user.username,
-                  ),
-                  child: const Text('Tareas'),
-                ),
-              IconButton.filledTonal(
-                tooltip: 'Editar a ${user.username}',
-                onPressed: () {
-                  // TODO: pantalla de edición (HU-40).
-                },
-                icon: const Icon(Icons.edit),
-              ),
-              if (isStudent)
-                IconButton.filledTonal(
-                  tooltip: 'Ver tutores de ${user.username}',
-                  onPressed: () {
-                    // TODO: pantalla de tutores (HU-43).
-                  },
-                  icon: const Icon(Icons.person),
-                ),
-            ],
+        ),
+        // endregion
+
+        // region Botón X (eliminar usuario)
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IconButton.filledTonal(
+            tooltip: 'Eliminar a ${user.username}',
+            visualDensity: VisualDensity.compact,
+            onPressed: () {
+              // TODO: eliminar usuario. La API aún no tiene endpoint
+              // para borrar usuarios; de momento el botón no hace nada.
+            },
+            icon: const Icon(Icons.close),
           ),
-        ],
-      ),
+        ),
+        // endregion
+      ],
     );
   }
 }

@@ -3,10 +3,16 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+// region Errores
+
 /// Error con un mensaje ya listo para mostrar al usuario.
 class ApiException implements Exception {
+  /// Texto amable que se puede enseñar tal cual en pantalla.
   final String message;
+
+  /// Código HTTP de la respuesta (null si no llegó a haber respuesta).
   final int? statusCode;
+
   ApiException(this.message, {this.statusCode});
 
   /// La sesión ya no vale (token caducado o inválido).
@@ -16,20 +22,29 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+// endregion
+
 class ApiClient {
+  // region Configuración
+
   // Emulador Android: http://10.0.2.2:3000
   // Móvil físico: http://IP-DE-TU-PC:3000
   // Escritorio, iOS simulator y web: http://localhost:3000
   static const baseUrl = 'http://localhost:3000';
 
+  /// Token de la sesión actual. Solo vive en memoria: al cerrar la app se pierde.
   String? _token;
 
+  /// Indica si hay un token guardado.
   bool get hasToken => _token != null;
 
+  /// Cabeceras comunes. Si hay token, se envía como Bearer en cada petición.
   Map<String, String> get _headers => {
     'Content-Type': 'application/json',
     if (_token != null) 'Authorization': 'Bearer $_token',
   };
+
+  // endregion
 
   // region Autenticación
 
@@ -43,11 +58,13 @@ class ApiClient {
       ),
     );
 
+    // Login correcto: guardamos el token para las siguientes peticiones.
     if (res.statusCode == 200) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       _token = data['token'] as String?;
       return data;
     }
+    // Credenciales incorrectas.
     if (res.statusCode == 401) {
       throw ApiException(
         'Revisa tu usuario y tu contraseña e inténtalo otra vez.',
@@ -73,17 +90,29 @@ class ApiClient {
     }
   }
 
+  /// Borra el token sin avisar a la API (por ejemplo, si el login falla a medias).
   void clearToken() => _token = null;
 
   // endregion
 
   // region Usuarios
 
-  /// GET /users (solo administradora).
-  Future<List<Map<String, dynamic>>> getUsers() async {
-    final res = await _send(
-          () => http.get(Uri.parse('$baseUrl/users'), headers: _headers),
-    );
+  /// GET /users. Filtros opcionales por nombre de usuario y rol.
+  /// `role` debe ser 'Admin', 'Alumno', 'Profesor' o 'Familiar'.
+  Future<List<Map<String, dynamic>>> getUsers({
+    String? username,
+    String? role,
+  }) async {
+    // Solo añadimos a la URL los filtros que realmente se hayan rellenado.
+    final params = {
+      if (username != null && username.isNotEmpty) 'username': username,
+      if (role != null) 'role': role,
+    };
+    final uri = Uri.parse(
+      '$baseUrl/users',
+    ).replace(queryParameters: params.isEmpty ? null : params);
+
+    final res = await _send(() => http.get(uri, headers: _headers));
     _check(res);
     final list = jsonDecode(res.body) as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
@@ -92,10 +121,120 @@ class ApiClient {
   /// GET /users/{id} -> { id, username, role, class, foto }
   Future<Map<String, dynamic>> getUser(String id) => _getJson('/users/$id');
 
+  /// POST /users. Crea un usuario.
+  /// `className` es la clase (obligatoria en la práctica para los alumnos).
+  Future<void> createUser({
+    required String username,
+    required String password,
+    required String role,
+    String? className,
+    List<int>? foto,
+  }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/users'),
+        headers: _headers,
+        body: jsonEncode({
+          'username': username,
+          'password': password,
+          'role': role,
+          // Los campos opcionales solo se envían si tienen valor.
+          if (className != null && className.isNotEmpty) 'class': className,
+          if (foto != null) 'foto': foto,
+        }),
+      ),
+    );
+    // La API no documenta este caso: comprobar con una prueba real.
+    if (res.statusCode == 409) {
+      throw ApiException(
+        'Ya existe un usuario con ese nombre.',
+        statusCode: 409,
+      );
+    }
+    _check(res);
+  }
+
+  /// POST /users/{id}/role. Cambia el rol de un usuario.
+  Future<void> changeRole(String id, String role, {String? className}) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/users/$id/role'),
+        headers: _headers,
+        body: jsonEncode({
+          'role': role,
+          if (className != null && className.isNotEmpty) 'class': className,
+        }),
+      ),
+    );
+    // 409: la API no deja quitar al último administrador.
+    if (res.statusCode == 409) {
+      throw ApiException(
+        'No se puede cambiar el rol del último administrador.',
+        statusCode: 409,
+      );
+    }
+    // 422: los datos no son válidos para ese rol (por ejemplo, falta la clase).
+    if (res.statusCode == 422) {
+      throw ApiException(
+        'Esos datos no valen para ese rol. Revisa la clase.',
+        statusCode: 422,
+      );
+    }
+    _check(res);
+  }
+
+  /// POST /users/{id}. Modifica nombre, clase o foto (solo lo que envíes).
+  Future<void> updateUser(
+      String id, {
+        String? username,
+        String? className,
+        List<int>? foto,
+      }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/users/$id'),
+        headers: _headers,
+        body: jsonEncode({
+          if (username != null) 'username': username,
+          if (className != null) 'class': className,
+          if (foto != null) 'foto': foto,
+        }),
+      ),
+    );
+    _check(res);
+  }
+
+  /// POST /users/{id}/password. `currentPassword` solo si la API lo pide.
+  Future<void> changePassword(
+      String id, {
+        required String newPassword,
+        String? currentPassword,
+      }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/users/$id/password'),
+        headers: _headers,
+        body: jsonEncode({
+          'new_password': newPassword,
+          if (currentPassword != null) 'current_password': currentPassword,
+        }),
+      ),
+    );
+    // 400: normalmente, la contraseña actual no coincide.
+    if (res.statusCode == 400) {
+      throw ApiException(
+        'No se ha podido cambiar la contraseña. Revisa la contraseña actual.',
+        statusCode: 400,
+      );
+    }
+    _check(res);
+  }
+
   // endregion
 
   // region Utilidades internas
 
+  /// GET que devuelve un objeto JSON. Lo usan los métodos de una sola consulta.
   Future<Map<String, dynamic>> _getJson(String path) async {
     final res = await _send(
           () => http.get(Uri.parse('$baseUrl$path'), headers: _headers),
@@ -104,6 +243,7 @@ class ApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Comprueba el código de respuesta y lanza un ApiException si no es 2xx.
   void _check(http.Response res) {
     if (res.statusCode >= 200 && res.statusCode < 300) return;
     if (res.statusCode == 401) {
@@ -113,14 +253,15 @@ class ApiClient {
       );
     }
     if (res.statusCode == 403) {
-      throw ApiException(
-        'No tienes permiso para hacer esto.',
-        statusCode: 403,
-      );
+      throw ApiException('No tienes permiso para hacer esto.', statusCode: 403);
+    }
+    if (res.statusCode == 404) {
+      throw ApiException('No se ha encontrado lo que buscas.', statusCode: 404);
     }
     throw _genericError(res);
   }
 
+  /// Error genérico: el detalle técnico va a la consola, no al usuario.
   ApiException _genericError(http.Response res) {
     debugPrint('Error ${res.statusCode}: ${res.body}');
     return ApiException(
@@ -129,6 +270,7 @@ class ApiClient {
     );
   }
 
+  /// Ejecuta una petición con tiempo máximo de 10 s y traduce los fallos de red.
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     try {
       return await request().timeout(const Duration(seconds: 10));

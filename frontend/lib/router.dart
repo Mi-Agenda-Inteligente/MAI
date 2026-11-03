@@ -5,8 +5,12 @@ import 'screens/login_staff_screen.dart';
 import 'screens/login_student_screen.dart';
 import 'screens/login_username_screen.dart';
 import 'screens/student_tutors_screen.dart';
+import 'screens/tutor_home_screen.dart';
+import 'screens/user_form_screen.dart';
 import 'screens/users_list_screen.dart';
 import 'state/session.dart';
+
+// region Rutas públicas
 
 // Pantallas a las que se puede entrar sin haber iniciado sesión.
 const _publicRoutes = {
@@ -16,45 +20,123 @@ const _publicRoutes = {
   '/login/pictograms',
 };
 
+// endregion
+
 GoRouter buildRouter(Session session) {
   return GoRouter(
     initialLocation: '/login',
+    // El router se reevalúa cada vez que la sesión cambia (login o logout).
     refreshListenable: session,
+
+    // region Redirecciones según sesión y rol
     redirect: (context, state) {
-      final isPublic = _publicRoutes.contains(state.matchedLocation);
+      final loc = state.matchedLocation;
+      final isPublic = _publicRoutes.contains(loc);
+
+      // Sin sesión: solo se puede estar en las pantallas de login.
       if (!session.loggedIn && !isPublic) return '/login';
+
+      // Con sesión: no tiene sentido volver al login, vamos a su pantalla.
+      // Administración -> lista de usuarios; tutores -> su inicio;
+      // alumnos -> actividades.
       if (session.loggedIn && isPublic) {
-        return session.isStaff ? '/admin' : '/activities';
+        if (session.isAdmin) return '/admin';
+        if (session.isTutor) return '/tutor';
+        return '/activities';
       }
+
+      // Un alumno no entra en la zona de personal.
+      if (session.loggedIn &&
+          !session.isStaff &&
+          (loc.startsWith('/admin') || loc.startsWith('/tutor'))) {
+        return '/activities';
+      }
+
+      // La lista de usuarios (GET /users) es solo de administración.
+      // Un tutor que llegue a /admin va a su pantalla de inicio.
+      if (session.loggedIn && !session.isAdmin && loc == '/admin') {
+        return '/tutor';
+      }
+
+      // Crear y editar usuarios: solo administración.
+      if (session.loggedIn &&
+          !session.isAdmin &&
+          (loc == '/admin/users/new' || loc.endsWith('/edit'))) {
+        return '/tutor';
+      }
+
+      // Sin redirección: se muestra la ruta pedida.
       return null;
     },
+
+    // endregion
+
+    // region Rutas
     routes: [
+      // region Login
+
+      // Login (por defecto, el del alumno) y sus variantes.
       GoRoute(
         path: '/login',
-        builder: (_, __) => const LoginStudentScreen(),
+        builder: (_, _) => const LoginStudentScreen(),
         routes: [
+          // HU-57: login del personal.
           GoRoute(
             path: 'staff',
-            builder: (_, __) => const LoginStaffScreen(),
+            builder: (_, _) => const LoginStaffScreen(),
           ),
+          // HU-58: login del alumno con usuario y contraseña.
           GoRoute(
             path: 'username',
-            builder: (_, __) => const LoginUsernameScreen(),
+            builder: (_, _) => const LoginUsernameScreen(),
           ),
+          // Login del alumno con pictogramas (placeholder, sin API).
           GoRoute(
             path: 'pictograms',
-            builder: (_, __) => const LoginPictogramsScreen(),
+            builder: (_, _) => const LoginPictogramsScreen(),
           ),
         ],
       ),
+
+      // endregion
+
+      // region Alumno
+
+      // Pantalla del alumno: sus actividades.
       GoRoute(
         path: '/activities',
-        builder: (_, __) => const ActivitiesScreen(),
+        builder: (_, _) => const ActivitiesScreen(),
       ),
+
+      // endregion
+
+      // region Tutor (profesor o familiar)
+
+      // Inicio del tutor.
+      GoRoute(
+        path: '/tutor',
+        builder: (_, _) => const TutorHomeScreen(),
+      ),
+
+      // endregion
+
+      // region Zona de personal
+
+      // Lista de usuarios (solo administración) y lo que cuelga de ella.
+      // Las subrutas siguen abiertas a los tutores, porque desde ellas
+      // el profesor gestionará las actividades de un alumno (HU-31).
       GoRoute(
         path: '/admin',
-        builder: (_, __) => const UsersListScreen(),
+        builder: (_, _) => const UsersListScreen(),
         routes: [
+          // HU-38: alta de usuario (solo administración, lo vigila el
+          // redirect de arriba). Devuelve true al volver si se creó alguien,
+          // para que la lista se recargue.
+          GoRoute(
+            path: 'users/new',
+            builder: (_, _) => const UserFormScreen(),
+          ),
+          // Actividades de un alumno concreto. El nombre llega en `extra`.
           GoRoute(
             path: 'users/:id/activities',
             builder: (_, state) =>
@@ -69,9 +151,13 @@ GoRouter buildRouter(Session session) {
               studentName: (state.extra as String?) ?? 'este alumno',
             ),
           ),
-          // TODO: users/new (HU-38), users/:id/edit (HU-40)
+          // TODO: users/:id/edit (HU-40)
         ],
       ),
+
+      // endregion
     ],
+
+    // endregion
   );
 }

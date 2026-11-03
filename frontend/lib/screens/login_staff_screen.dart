@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../state/session.dart';
 
+// Login del personal: administración, profesores y familiares (HU-57).
 class LoginStaffScreen extends StatefulWidget {
   const LoginStaffScreen({super.key});
 
@@ -12,12 +13,24 @@ class LoginStaffScreen extends StatefulWidget {
 }
 
 class _LoginStaffScreenState extends State<LoginStaffScreen> {
+  // region Estado
+
   final _formKey = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
+
+  // true mientras se espera a la API.
   bool _loading = false;
+
+  // Contraseña oculta o visible.
   bool _hidePassword = true;
+
+  // Mensaje amable si algo falla (null = sin error).
   String? _error;
+
+  // endregion
+
+  // region Ciclo de vida
 
   @override
   void dispose() {
@@ -26,7 +39,13 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
     super.dispose();
   }
 
+  // endregion
+
+  // region Iniciar sesión
+
+  // Valida el formulario y llama a Session.login (POST /auth/login).
   Future<void> _submit() async {
+    // Si algún campo no es válido, se muestran sus errores y se para.
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
@@ -46,12 +65,17 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
     }
   }
 
+  // endregion
+
+  // region Interfaz
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
+        // Flecha para volver a la pantalla inicial de login.
         leading: IconButton(
           tooltip: 'Volver',
           icon: const Icon(Icons.arrow_back),
@@ -69,6 +93,7 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Título.
                     Semantics(
                       header: true,
                       child: Text(
@@ -78,6 +103,8 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
                       ),
                     ),
                     const SizedBox(height: 32),
+
+                    // Campo de usuario.
                     Text('Usuario:', style: theme.textTheme.titleMedium),
                     const SizedBox(height: 8),
                     TextFormField(
@@ -89,6 +116,8 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
                           : null,
                     ),
                     const SizedBox(height: 24),
+
+                    // Campo de contraseña, con ojo para mostrarla u ocultarla.
                     Text('Contraseña:', style: theme.textTheme.titleMedium),
                     const SizedBox(height: 8),
                     TextFormField(
@@ -104,14 +133,18 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
                           tooltip: _hidePassword
                               ? 'Mostrar contraseña'
                               : 'Ocultar contraseña',
-                          icon: Icon(_hidePassword
-                              ? Icons.visibility
-                              : Icons.visibility_off),
+                          icon: Icon(
+                            _hidePassword
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+                          ),
                           onPressed: () =>
                               setState(() => _hidePassword = !_hidePassword),
                         ),
                       ),
                     ),
+
+                    // Enlace de recuperar contraseña (aún sin pantalla).
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
@@ -127,19 +160,24 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
                         ),
                       ),
                     ),
+
+                    // Mensaje de error (el lector de pantalla lo anuncia).
                     if (_error != null) ...[
                       const SizedBox(height: 8),
                       Semantics(
                         liveRegion: true,
                         child: Text(
                           _error!,
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(color: theme.colorScheme.error),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ),
                     ],
                     const SizedBox(height: 24),
+
+                    // Botón: se desactiva y muestra ruedecita al cargar.
                     FilledButton(
                       onPressed: _loading ? null : _submit,
                       child: _loading
@@ -159,4 +197,6 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
       ),
     );
   }
+
+// endregion
 }

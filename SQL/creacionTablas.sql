@@ -12,7 +12,6 @@ CREATE TABLE Alumno (
     idAlum TEXT PRIMARY KEY,
     foto BLOB,
     alias TEXT,
-    idClase TEXT NOT NULL,
     Usuario TEXT UNIQUE NOT NULL,
     FOREIGN KEY (idAlum) REFERENCES Usuario(uuid)
 );
