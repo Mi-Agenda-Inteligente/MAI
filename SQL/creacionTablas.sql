@@ -104,8 +104,8 @@ CREATE TABLE Alumno_Completa_Actividad (
     evaluacion TEXT,
     completa BOOLEAN NOT NULL,
     PRIMARY KEY (idAlum, idActividad),
-    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
-    FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad)
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE,
+    FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad) ON DELETE CASCADE
 );
 
 

@@ -24,3 +24,12 @@ sequenceDiagram
 
 Un tutor también puede consultar `GET /users/{id}` cuando existe una fila
 correspondiente en `Tutoria` para ese alumno.
+
+Las actividades se gestionan con estas rutas:
+
+- `GET /alum/{id}/act`: lista las actividades del alumno.
+- `POST /alum/{id}/act`: crea una actividad para el alumno.
+- `GET /alum/{id}/act/{idAct}`: obtiene el detalle de una actividad.
+- `POST /alum/{id}/act/{idAct}`: modifica una actividad existente.
+
+Estas rutas solo son accesibles por el propio alumno o por sus tutores.
