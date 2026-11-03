@@ -1,4 +1,4 @@
-## Diagrama de clases y componentes: creación de cuentas
+## Diagrama de clases y componentes de usuarios
 
 ```mermaid
 classDiagram
@@ -19,7 +19,6 @@ classDiagram
     class UserRole {
         <<enumeration>>
         Admin
-        Tutor
         Alumno
         Profesor
         Familiar
@@ -37,32 +36,36 @@ classDiagram
         +get_user(String) Option~User~
     }
 
-    class CreateUserHandler {
-        +create_user(AuthSession, AppState, NewUserRequest) Result
+    class UserHandlers {
+        +create_user(...) Result
+        +get_users(...) Result
+        +get_user(...) Result
+        +update_user(...) Result
+        +change_password(...) Result
+        +change_role(...) Result
     }
 
     class AuthRepository {
         +has_role(String, UserRole) bool
     }
 
-    class AdminRepository {
+    class UsersRepository {
         +create_user(String, String, Bytes, UserRole, String) Result
     }
 
     NewUserRequest --> UserRole
-    CreateUserHandler --> AppState
-    CreateUserHandler --> NewUserRequest
-    CreateUserHandler --> Backend
-    CreateUserHandler --> AuthRepository
-    CreateUserHandler --> AdminRepository
+    UserHandlers --> AppState
+    UserHandlers --> NewUserRequest
+    UserHandlers --> Backend
+    UserHandlers --> AuthRepository
+    UserHandlers --> UsersRepository
     Backend --> User
 ```
 
-`NewUserRequest` es el DTO recibido por el endpoint administrativo. La foto
-llega como Base64 y se convierte a bytes antes de entrar en el handler.
-`CreateUserHandler` autentica la sesión, comprueba el rol y coordina el hash
-de la contraseña y la persistencia.
+`UserHandlers` contiene las operaciones HTTP de usuarios. Las operaciones
+administrativas comprueban el rol mediante `db::auth`; el cambio de contraseña
+usa Argon2 y el cambio de rol se ejecuta en una transacción.
 
 Los repositorios se representan como componentes porque son módulos con
-funciones, no clases. `AdminRepository` crea la cuenta y la fila asociada al
-rol (`Alumno`, `Tutor`, `Administrador`, `Profesor` o `Familiar`).
+funciones, no clases. `UsersRepository` coordina `Usuario` y las tablas asociadas al rol
+(`Alumno`, `Administrador`, `Profesor` o `Familiar`).

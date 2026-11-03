@@ -1,8 +1,8 @@
 use api::{
-    admin::dto::GetUsersResponse,
     auth::{dto::LoginResponse, password::hash_password},
     build_app_with_key,
     crypto::{EncryptionKey, encrypt},
+    users::dto::GetUsersResponse,
 };
 use axum::{
     body::{Body, to_bytes},

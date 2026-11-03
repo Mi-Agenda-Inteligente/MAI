@@ -6,11 +6,11 @@
 //! El servidor se inicia con el binario del crate. Para construir la
 //! aplicación en pruebas o integraciones se puede usar [`build_app`].
 
-pub mod admin;
 pub mod auth;
 mod cors;
 pub mod crypto;
 pub mod db;
+pub mod users;
 
 use axum::Router;
 use axum_login::tower_sessions::Expiry;
@@ -91,7 +91,7 @@ pub async fn build_app_with_key(
 
     let (router, mut openapi) = OpenApiRouter::<AppState>::new()
         .merge(auth::router())
-        .merge(admin::handlers::router())
+        .merge(users::handlers::router())
         .split_for_parts();
 
     auth::add_security_scheme(&mut openapi);
