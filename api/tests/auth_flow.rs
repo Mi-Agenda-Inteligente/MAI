@@ -568,6 +568,24 @@ async fn admin_can_change_roles_without_removing_last_admin() {
         .expect("role request should succeed");
     assert_eq!(promoted.status(), StatusCode::NO_CONTENT);
 
+    let promoted_user = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users/student-user")
+                .header("authorization", bearer(&admin_token))
+                .body(Body::empty())
+                .expect("promoted user request should be valid"),
+        )
+        .await
+        .expect("promoted user request should succeed");
+    assert_eq!(promoted_user.status(), StatusCode::OK);
+    let promoted_user: serde_json::Value =
+        serde_json::from_str(&response_text(promoted_user).await)
+            .expect("promoted user response should be valid");
+    assert_eq!(promoted_user["role"], "Profesor");
+    assert!(promoted_user["class"].is_null());
+
     let demoted = app
         .clone()
         .oneshot(

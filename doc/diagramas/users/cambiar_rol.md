@@ -25,7 +25,7 @@ sequenceDiagram
         alt Actor no administrador
             Handler-->>Client: 403 Forbidden
         else Administrador
-            Handler->>UsersRepo: update_role(&state.pool, id, role, class)
+            Handler->>UsersRepo: update_role(&state.pool, id, role)
             activate UsersRepo
             UsersRepo->>UsersRepo: Inicia transacción
             UsersRepo->>UsersRepo: Comprueba usuario y administradores restantes
@@ -36,7 +36,8 @@ sequenceDiagram
                 UsersRepo-->>Handler: Err(LastAdministrator)
                 Handler-->>Client: 409 Conflict
             else Cambio válido
-                UsersRepo->>UsersRepo: Reemplaza las relaciones del rol
+                UsersRepo->>UsersRepo: Elimina las relaciones de clase del rol anterior
+                UsersRepo->>UsersRepo: Crea el nuevo rol sin asignar ninguna clase
                 UsersRepo-->>Handler: Ok(())
                 Handler-->>Client: 204 No Content
             end
