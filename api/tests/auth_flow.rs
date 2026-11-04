@@ -586,6 +586,39 @@ async fn admin_can_change_roles_without_removing_last_admin() {
     assert_eq!(promoted_user["role"], "Profesor");
     assert!(promoted_user["class"].is_null());
 
+    let converted_to_student = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user/role")
+                .header("authorization", bearer(&admin_token))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"role":"Alumno"}"#))
+                .expect("role request should be valid"),
+        )
+        .await
+        .expect("role request should succeed");
+    assert_eq!(converted_to_student.status(), StatusCode::NO_CONTENT);
+
+    let converted_student = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users/student-user")
+                .header("authorization", bearer(&admin_token))
+                .body(Body::empty())
+                .expect("converted student request should be valid"),
+        )
+        .await
+        .expect("converted student request should succeed");
+    assert_eq!(converted_student.status(), StatusCode::OK);
+    let converted_student: serde_json::Value =
+        serde_json::from_str(&response_text(converted_student).await)
+            .expect("converted student response should be valid");
+    assert_eq!(converted_student["role"], "Alumno");
+    assert!(converted_student["class"].is_null());
+
     let demoted = app
         .clone()
         .oneshot(
