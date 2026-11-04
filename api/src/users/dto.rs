@@ -16,6 +16,7 @@ pub struct NewUserRequest {
     pub class: Option<String>,
 
     #[serde_as(as = "Option<Base64>")]
+    #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
 }
 
@@ -44,6 +45,7 @@ pub struct GetUserResponse {
     pub role: crate::auth::UserRole,
     pub class: Option<String>,
     #[serde_as(as = "Option<Base64>")]
+    #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
 }
 
@@ -53,6 +55,7 @@ pub struct UpdateUserRequest {
     pub username: Option<String>,
     pub class: Option<String>,
     #[serde_as(as = "Option<Base64>")]
+    #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
 }
 
