@@ -35,10 +35,65 @@ class _Picto {
   // usará para formar el usuario y la contraseña.
   final String text;
 
-  // Icono provisional (la API no tiene endpoint de pictogramas).
-  final IconData icon;
+  //Id que hace referencia a un pictograma en su JSON
+  // Picto provisional (la API no tiene endpoint de pictogramas).
+  final int id;
+  //Cambiamos picto por el id
+  const _Picto(this.label, this.text, this.id);
+  //Llamada a la API que sustituira el id , por el id correspondiente según el símbolo
+  String get url => 'https://api.arasaac.org/v1/pictograms/$id?download=false';
+}
 
-  const _Picto(this.label, this.text, this.icon);
+
+// Dibuja el pictograma de ARASAAC. Si tarda en cargar muestra una ruedecita
+// y si falla (sin internet, CORS...) un icono de "no disponible".
+//Formada por un objeto picto con sus elementos y un tamanio para poder directamente poner en la representación
+class _PictoImage extends StatelessWidget {
+  // Qué pictograma hay que dibujar.
+  final _Picto picto;
+
+  // Lado del cuadrado donde se dibuja (ancho = alto).
+  final double size;
+
+  const _PictoImage(this.picto, {required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    // Color principal del tema; solo se usa para el icono de error.
+    final color = Theme.of(context).colorScheme.primary;
+
+    // Descarga la imagen de internet usando la dirección del pictograma.
+    return Image.network(
+      picto.url,
+      width: size,
+      height: size,
+      // Encoge la imagen para que quepa entera, sin deformarla ni recortarla.
+      fit: BoxFit.contain,
+      // Texto que leen los lectores de pantalla.
+      semanticLabel: picto.label,
+      // Se ejecuta mientras la imagen se descarga.
+      loadingBuilder: (context, child, progress) {
+        // progress == null significa que ya ha cargado: se muestra la imagen.
+        if (progress == null) return child;
+        // Si no, se muestra una ruedecita en un cuadrado del mismo tamaño,
+        // para que la pantalla no "salte" al terminar de cargar.
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Center(
+            child: SizedBox(
+              width: size / 2,
+              height: size / 2,
+              child: const CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      },
+      // Se ejecuta solo si falla la descarga (sin internet, URL mala, CORS...).
+      errorBuilder: (context, error, stackTrace) =>
+          Icon(Icons.image_not_supported, size: size, color: color),
+    );
+  }
 }
 
 // endregion
@@ -63,16 +118,17 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
 
   // TODO: sustituir por los pictogramas reales.
   static const _pictos = [
-    _Picto('Sol', 'sol', Icons.wb_sunny),
-    _Picto('Luna', 'luna', Icons.nightlight),
-    _Picto('Estrella', 'estrella', Icons.star),
-    _Picto('Corazón', 'corazon', Icons.favorite),
-    _Picto('Flor', 'flor', Icons.local_florist),
-    _Picto('Casa', 'casa', Icons.home),
-    _Picto('Pelota', 'pelota', Icons.sports_soccer),
-    _Picto('Coche', 'coche', Icons.directions_car),
-    _Picto('Gato', 'gato', Icons.pets),
+    _Picto('Sol', 'sol', 7252),
+    _Picto('Luna', 'luna', 2933),
+    _Picto('Estrella', 'estrella', 2752),
+    _Picto('Corazón', 'corazon', 4613),
+    _Picto('Flor', 'flor', 7104),
+    _Picto('Casa', 'casa', 6964),
+    _Picto('Pelota', 'pelota', 3241),
+    _Picto('Coche', 'coche', 2339),
+    _Picto('Gato', 'gato', 7114),
   ];
+
 
   // endregion
 
@@ -301,7 +357,7 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(picto.icon, size: 36, color: scheme.primary),
+                _PictoImage(picto, size: 36), //Cambiado por objeto picto image con tam 36
                 Text(
                   picto.label,
                   style: Theme.of(context).textTheme.labelMedium,
@@ -332,7 +388,7 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(_pictos[i].icon, size: 48, color: scheme.primary),
+                _PictoImage(_pictos[i], size: 48), //Cambiamos por objeto picto con tam 48
                 const SizedBox(height: 8),
                 Text(_pictos[i].label, style: theme.textTheme.titleMedium),
               ],

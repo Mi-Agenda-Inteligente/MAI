@@ -158,9 +158,36 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            '¡Bien hecho!',
-            style: Theme.of(context).textTheme.titleLarge,
+          backgroundColor: const Color(0xFF004D5E), // azul petróleo oscuro
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          duration: const Duration(seconds: 4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Color(0xFFFFD54F), width: 2),
+          ),
+          content: Semantics(
+            liveRegion: true, // los lectores de pantalla lo anuncian solos
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Color(0xFFFFD54F), // amarillo suave
+                  size: 36,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    '¡Bien hecho!',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
