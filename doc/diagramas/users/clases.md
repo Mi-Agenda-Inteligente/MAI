@@ -67,6 +67,11 @@ classDiagram
         +Option~String~ descripcion
     }
 
+    class AssignStudentRequest {
+        +String student_id
+        +String tutor_id
+    }
+
     class UserRole {
         <<enumeration>>
         Admin

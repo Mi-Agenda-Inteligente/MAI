@@ -17,6 +17,8 @@ use super::dto::AssignStudentRequest;
 #[utoipa::path(
     get,
     path = "/alum",
+    summary = "Lista los alumnos asignados al tutor autenticado",
+    description = "Devuelve los alumnos relacionados con el tutor autenticado mediante Tutoria. El usuario debe tener un rol de tutor.",
     responses(
         (status = 200, body = [GetUsersResponse]),
         (status = 401, description = "Token ausente, inválido o caducado"),
@@ -50,11 +52,13 @@ pub async fn get_alum(
 #[utoipa::path(
     post,
     path = "/alum",
+    summary = "Asigna un alumno a un tutor",
+    description = "Permite a un administrador crear una relación de tutoría entre el alumno indicado por student_id y el tutor indicado por tutor_id.",
     request_body = AssignStudentRequest,
     responses(
         (status = 204),
         (status = 401, description = "Token ausente, inválido o caducado"),
-        (status = 403, description = "El usuario no es tutor"),
+        (status = 403, description = "El usuario no puede asignar alumnos a ese tutor"),
         (status = 404, description = "El tutor o el alumno no existe")
     ),
     security(("bearerAuth" = [])),
@@ -65,9 +69,15 @@ pub async fn assign_alum(
     State(state): State<AppState>,
     Json(request): Json<AssignStudentRequest>,
 ) -> Result<StatusCode, StatusCode> {
-    let tutor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_tutor(&state, &tutor.id).await?;
-    alum::assign_student(&state.pool, &tutor.id, &request.student_id)
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let is_admin = crate::db::auth::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    ensure_tutor(&state, &request.tutor_id).await?;
+    alum::assign_student(&state.pool, &request.tutor_id, &request.student_id)
         .await
         .map_err(map_error)?;
     Ok(StatusCode::NO_CONTENT)
@@ -76,6 +86,8 @@ pub async fn assign_alum(
 #[utoipa::path(
     get,
     path = "/alum/{id}/act",
+    summary = "Lista las actividades de un alumno",
+    description = "Devuelve todas las actividades asociadas al alumno indicado. Solo puede acceder el propio alumno o uno de sus tutores.",
     params(("id" = String, Path, description = "Identificador del alumno")),
     responses(
         (status = 200, body = [ActivityResponse]),
@@ -103,6 +115,8 @@ pub async fn get_activities(
 #[utoipa::path(
     post,
     path = "/alum/{id}/act",
+    summary = "Crea una actividad para un alumno",
+    description = "Crea y asocia una nueva actividad al alumno indicado. Solo puede hacerlo el propio alumno o uno de sus tutores.",
     params(("id" = String, Path, description = "Identificador del alumno")),
     request_body = ActivityRequest,
     responses(
@@ -131,6 +145,8 @@ pub async fn create_activity(
 #[utoipa::path(
     get,
     path = "/alum/{id}/act/{idAct}",
+    summary = "Obtiene el detalle de una actividad",
+    description = "Devuelve los datos de la actividad indicada si pertenece al alumno. Solo puede acceder el propio alumno o uno de sus tutores.",
     params(
         ("id" = String, Path, description = "Identificador del alumno"),
         ("idAct" = i64, Path, description = "Identificador de la actividad")
@@ -161,6 +177,8 @@ pub async fn get_activity(
 #[utoipa::path(
     post,
     path = "/alum/{id}/act/{idAct}",
+    summary = "Modifica una actividad",
+    description = "Actualiza los datos de una actividad del alumno indicado. Solo puede modificarla el propio alumno o uno de sus tutores.",
     params(
         ("id" = String, Path, description = "Identificador del alumno"),
         ("idAct" = i64, Path, description = "Identificador de la actividad")
