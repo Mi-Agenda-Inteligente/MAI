@@ -68,7 +68,11 @@ pub async fn create_user(
         user_data.class.as_deref(),
     )
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(|error| match error {
+        repository::AdminDbError::Database(_) | repository::AdminDbError::UnknownRole { .. } => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+    })?;
 
     Ok(())
 }

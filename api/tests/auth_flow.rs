@@ -252,6 +252,24 @@ async fn admin_get_users_and_create_user_routes_work() {
         .await
         .expect("tutor creation request should succeed");
     assert_eq!(tutor_created.status(), StatusCode::OK);
+
+    let student_without_class = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users")
+                .header("authorization", bearer(&token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"username":"without-class","password":"secret","role":"Alumno"}"#,
+                ))
+                .expect("student request without class should be valid"),
+        )
+        .await
+        .expect("student request without class should succeed");
+    assert_eq!(student_without_class.status(), StatusCode::OK);
+
     let tutor_token = login_token(&app, "familiar", "secret").await;
     let forbidden_assignment = app
         .clone()
