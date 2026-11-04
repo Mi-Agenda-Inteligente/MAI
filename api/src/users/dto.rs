@@ -12,7 +12,7 @@ pub struct NewUserRequest {
     pub password: String,
     /// Rol del usuario que se va a crear.
     pub role: crate::auth::UserRole,
-    /// Identificador de la clase para alumnos y profesores.
+    /// Identificador opcional de la clase para alumnos y profesores.
     pub class: Option<String>,
 
     #[serde_as(as = "Option<Base64>")]

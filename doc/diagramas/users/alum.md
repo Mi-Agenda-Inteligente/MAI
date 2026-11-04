@@ -1,7 +1,9 @@
 ## Gestión de alumnos tutorizados
 
 `GET /alum` y `POST /alum` requieren una sesión cuyo usuario exista en
-`Tutor`. El `POST` recibe `student_id` en el cuerpo JSON. Repetir la
+`Tutor`. El `POST` recibe `student_id` y `tutor_id` en el cuerpo JSON. Un
+administrador puede asignar el alumno a cualquier tutor. Por ahora, los
+tutores no administradores no pueden realizar asignaciones. Repetir la
 asignación no genera una relación duplicada.
 
 ```mermaid

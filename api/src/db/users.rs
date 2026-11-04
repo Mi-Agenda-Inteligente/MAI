@@ -26,8 +26,6 @@ pub struct UserDetailRecord {
 pub enum AdminDbError {
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
-    #[error("el alumno necesita una clase")]
-    StudentNeedsClass,
     #[error("rol desconocido para el usuario {user_id}")]
     UnknownRole { user_id: String },
 }
@@ -64,17 +62,18 @@ pub async fn create_user(
 
     match role {
         UserRole::Alumno => {
-            let class = class.ok_or(AdminDbError::StudentNeedsClass)?;
             sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES (?, ?)")
                 .bind(&user_id)
                 .bind(username)
                 .execute(&mut *transaction)
                 .await?;
-            sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
-                .bind(class)
-                .bind(&user_id)
-                .execute(&mut *transaction)
-                .await?;
+            if let Some(class) = class {
+                sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
+                    .bind(class)
+                    .bind(&user_id)
+                    .execute(&mut *transaction)
+                    .await?;
+            }
         }
         UserRole::Admin | UserRole::Profesor | UserRole::Familiar => {
             sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")
