@@ -68,5 +68,4 @@ pub struct ChangePasswordRequest {
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ChangeRoleRequest {
     pub role: crate::auth::UserRole,
-    pub class: Option<String>,
 }

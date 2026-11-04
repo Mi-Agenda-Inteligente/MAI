@@ -49,7 +49,6 @@ classDiagram
 
     class ChangeRoleRequest {
         +UserRole role
-        +Option~String~ class
     }
 
     class ActivityRequest {

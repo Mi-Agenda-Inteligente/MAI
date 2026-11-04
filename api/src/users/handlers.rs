@@ -295,8 +295,9 @@ pub async fn change_password(
 
 /// Cambio de rol
 ///
-/// Solo un administrador puede cambiar el rol y la operación conserva al
-/// menos un administrador en el sistema.
+/// Solo un administrador puede cambiar el rol. El cambio elimina las
+/// relaciones de clase del rol anterior y crea únicamente la relación del
+/// nuevo rol, sin asignar ninguna clase.
 #[utoipa::path(
     post,
     path = "/users/{id}/role",
@@ -308,7 +309,6 @@ pub async fn change_password(
         (status = 403, description = "El usuario no es administrador"),
         (status = 404, description = "Usuario no encontrado"),
         (status = 409, description = "El cambio dejaría al sistema sin administradores"),
-        (status = 422, description = "El rol requiere datos adicionales")
     ),
     security(("bearerAuth" = [])),
     tag = "users"
@@ -327,11 +327,10 @@ pub async fn change_role(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    repository::update_role(&state.pool, &id, role_data.role, role_data.class.as_deref())
+    repository::update_role(&state.pool, &id, role_data.role)
         .await
         .map_err(|error| match error {
             repository::UpdateRoleError::LastAdministrator => StatusCode::CONFLICT,
-            repository::UpdateRoleError::StudentNeedsClass => StatusCode::UNPROCESSABLE_ENTITY,
             repository::UpdateRoleError::UserNotFound => StatusCode::NOT_FOUND,
             repository::UpdateRoleError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
         })?;
