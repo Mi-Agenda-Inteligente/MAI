@@ -246,15 +246,16 @@ class ApiClient {
   }
 
   /// POST /alum. Asigna un alumno a un tutor (HU-43).
-  /// OJO: el cuerpo solo lleva `student_id`, y la API da 403 si quien llama
-  /// no es tutor. Pendiente de aclarar con el backend cómo lo hace la
-  /// administradora.
-  Future<void> assignStudent(String studentId) async {
+  /// Solo la administradora puede asignar a otro tutor (403 si no).
+  Future<void> assignStudent({
+    required String studentId,
+    required String tutorId,
+  }) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/alum'),
         headers: _headers,
-        body: jsonEncode({'student_id': studentId}),
+        body: jsonEncode({'student_id': studentId, 'tutor_id': tutorId}),
       ),
     );
     // 404: el tutor o el alumno no existe.
@@ -401,7 +402,9 @@ class ApiClient {
 
   /// Error genérico: el detalle técnico va a la consola, no al usuario.
   ApiException _genericError(http.Response res) {
-    debugPrint('Error ${res.statusCode}: ${res.body}');
+    debugPrint(
+      'Error ${res.statusCode} en ${res.request?.method} ${res.request?.url}: ${res.body}',
+    );
     return ApiException(
       'Algo no ha ido bien. Inténtalo de nuevo en un momento.',
       statusCode: res.statusCode,
