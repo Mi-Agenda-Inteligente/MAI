@@ -20,6 +20,7 @@ import '../state/session.dart';
 
 // Alta de usuario para la administradora (HU-38).
 // Solo tiene los campos que admite la API: usuario, contraseña, rol y clase.
+// La clase es opcional para alumnos y profesores (así lo indica ya la API).
 // Al crear el usuario se cierra devolviendo `true`, para que el listado se recargue.
 class UserFormScreen extends StatefulWidget {
   const UserFormScreen({super.key});
@@ -97,6 +98,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
         return;
       }
 
+      // Si la clase está vacía, `createUser` no la envía.
       await api.createUser(
         username: username,
         password: _password.text,
@@ -227,21 +229,15 @@ class _UserFormScreenState extends State<UserFormScreen> {
     );
   }
 
-  // Clase: obligatoria para alumnos, opcional para profesores.
+  // Clase: opcional para alumnos y para profesores. Antes la API daba un 500
+  // si faltaba en un alumno; ahora su documentación dice que es opcional.
+  // TODO: decidir qué es `class` (la tabla Clase está vacía y el listado
+  //  mostrará "ninguna" aunque se rellene).
   Widget _buildClassField() {
-    final isStudent = _role == UserRole.student;
     return TextFormField(
       controller: _className,
       enabled: !_saving,
-      decoration: InputDecoration(
-        labelText: isStudent ? 'Clase' : 'Clase (opcional)',
-      ),
-      // La API da un 500 si falta la clase de un alumno, por eso se valida aquí.
-      // TODO: decidir qué es `class` (la tabla Clase está vacía y el listado
-      //  mostrará "ninguna" aunque se rellene).
-      validator: (v) => (isStudent && (v == null || v.trim().isEmpty))
-          ? 'Los alumnos necesitan una clase.'
-          : null,
+      decoration: const InputDecoration(labelText: 'Clase (opcional)'),
     );
   }
 
