@@ -232,6 +232,144 @@ class ApiClient {
 
   // endregion
 
+  // region Alumnos
+
+  /// GET /alum. Alumnos del tutor que ha iniciado sesión (mismo formato que
+  /// GET /users). Da 403 si quien pregunta no es tutor.
+  Future<List<Map<String, dynamic>>> getStudents() async {
+    final res = await _send(
+          () => http.get(Uri.parse('$baseUrl/alum'), headers: _headers),
+    );
+    _check(res);
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  /// POST /alum. Asigna un alumno a un tutor (HU-43).
+  /// OJO: el cuerpo solo lleva `student_id`, y la API da 403 si quien llama
+  /// no es tutor. Pendiente de aclarar con el backend cómo lo hace la
+  /// administradora.
+  Future<void> assignStudent(String studentId) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/alum'),
+        headers: _headers,
+        body: jsonEncode({'student_id': studentId}),
+      ),
+    );
+    // 404: el tutor o el alumno no existe.
+    if (res.statusCode == 404) {
+      throw ApiException(
+        'No se ha encontrado al alumno o al tutor.',
+        statusCode: 404,
+      );
+    }
+    _check(res);
+  }
+
+  // endregion
+
+  // region Actividades
+
+  // Formato que se envía a la API. La API solo dice "string", así que esto
+  // está por confirmar con el backend. Si cambia, solo hay que tocar estos
+  // dos métodos.
+
+  /// Fecha como la espera la API: "04/11/26" (DD/MM/AA).
+  static String formatDate(DateTime date) {
+    final d = date.day.toString().padLeft(2, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final y = (date.year % 100).toString().padLeft(2, '0');
+    return '$d/$m/$y';
+  }
+
+  /// Hora como la espera la API: "08:30".
+  static String formatTime(int hour, int minute) {
+    return '${hour.toString().padLeft(2, '0')}:'
+        '${minute.toString().padLeft(2, '0')}';
+  }
+
+  /// GET /alum/{id}/act. Actividades de un alumno.
+  Future<List<Map<String, dynamic>>> getActivities(String studentId) async {
+    final res = await _send(
+          () => http.get(
+        Uri.parse('$baseUrl/alum/$studentId/act'),
+        headers: _headers,
+      ),
+    );
+    _check(res);
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  /// GET /alum/{id}/act/{idAct} -> { id, fecha, hora_inicio, hora_final,
+  /// descripcion }
+  Future<Map<String, dynamic>> getActivity(String studentId, int activityId) {
+    return _getJson('/alum/$studentId/act/$activityId');
+  }
+
+  /// POST /alum/{id}/act. Crea una actividad (HU-31 y HU-25) y devuelve la
+  /// actividad creada. `date`, `start` y `end` ya van con el formato de la
+  /// API (ver formatDate y formatTime).
+  Future<Map<String, dynamic>> createActivity(
+      String studentId, {
+        required String date,
+        required String start,
+        required String end,
+        String? description,
+      }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/alum/$studentId/act'),
+        headers: _headers,
+        body: jsonEncode(_activityBody(date, start, end, description)),
+      ),
+    );
+    _check(res);
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// POST /alum/{id}/act/{idAct}. Modifica una actividad y devuelve la
+  /// actividad ya actualizada.
+  Future<Map<String, dynamic>> updateActivity(
+      String studentId,
+      int activityId, {
+        required String date,
+        required String start,
+        required String end,
+        String? description,
+      }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/alum/$studentId/act/$activityId'),
+        headers: _headers,
+        body: jsonEncode(_activityBody(date, start, end, description)),
+      ),
+    );
+    _check(res);
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Cuerpo común de crear y modificar (ActivityRequest). Los nombres de los
+  /// campos son los de la API, en español.
+  Map<String, dynamic> _activityBody(
+      String date,
+      String start,
+      String end,
+      String? description,
+      ) {
+    return {
+      'fecha': date,
+      'hora_inicio': start,
+      'hora_final': end,
+      // La descripción es opcional: solo se envía si tiene texto.
+      if (description != null && description.isNotEmpty)
+        'descripcion': description,
+    };
+  }
+
+  // endregion
+
   // region Utilidades internas
 
   /// GET que devuelve un objeto JSON. Lo usan los métodos de una sola consulta.

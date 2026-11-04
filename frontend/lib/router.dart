@@ -1,11 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'screens/activities_screen.dart';
+import 'screens/activity_form_screen.dart';
 import 'screens/login_pictograms_screen.dart';
 import 'screens/login_staff_screen.dart';
 import 'screens/login_student_screen.dart';
 import 'screens/login_username_screen.dart';
 import 'screens/student_tutors_screen.dart';
 import 'screens/tutor_home_screen.dart';
+import 'screens/user_edit_screen.dart';
 import 'screens/user_form_screen.dart';
 import 'screens/users_list_screen.dart';
 import 'state/session.dart';
@@ -106,16 +108,52 @@ GoRouter buildRouter(Session session) {
       GoRoute(
         path: '/activities',
         builder: (_, _) => const ActivitiesScreen(),
+        routes: [
+          // HU-31 y HU-25: formulario para crear (o editar) una actividad.
+          // Lo pueden abrir alumnos, tutores y administración. Los datos
+          // (alumno y, si se edita, la actividad) llegan en `extra`.
+          GoRoute(
+            path: 'form',
+            // Si se recarga la página (web), `extra` se pierde y no se sabe
+            // de qué alumno es: se vuelve al inicio de cada rol.
+            redirect: (_, state) {
+              if (state.extra is ActivityFormArgs) return null;
+              if (session.isAdmin) return '/admin';
+              if (session.isTutor) return '/tutor';
+              return '/activities';
+            },
+            builder: (_, state) {
+              final args = state.extra as ActivityFormArgs;
+              return ActivityFormScreen(
+                studentId: args.studentId,
+                activity: args.activity,
+              );
+            },
+          ),
+        ],
       ),
 
       // endregion
 
       // region Tutor (profesor o familiar)
 
-      // Inicio del tutor.
+      // Inicio del tutor: lista de sus alumnos.
       GoRoute(
         path: '/tutor',
         builder: (_, _) => const TutorHomeScreen(),
+        routes: [
+          // HU-31: actividades de un alumno del tutor. El id va en la ruta
+          // y el nombre llega en `extra`.
+          GoRoute(
+            path: 'students/:id/activities',
+            builder: (_, state) => ActivitiesScreen(
+              studentId: state.pathParameters['id'],
+              // Si se recarga la página (web), `extra` se pierde.
+              // TODO: pedir el nombre a la API con el :id.
+              studentName: (state.extra as String?) ?? 'este alumno',
+            ),
+          ),
+        ],
       ),
 
       // endregion
@@ -123,8 +161,6 @@ GoRouter buildRouter(Session session) {
       // region Zona de personal
 
       // Lista de usuarios (solo administración) y lo que cuelga de ella.
-      // Las subrutas siguen abiertas a los tutores, porque desde ellas
-      // el profesor gestionará las actividades de un alumno (HU-31).
       GoRoute(
         path: '/admin',
         builder: (_, _) => const UsersListScreen(),
@@ -136,11 +172,14 @@ GoRouter buildRouter(Session session) {
             path: 'users/new',
             builder: (_, _) => const UserFormScreen(),
           ),
-          // Actividades de un alumno concreto. El nombre llega en `extra`.
+          // Actividades de un alumno concreto. El id va en la ruta y el
+          // nombre llega en `extra`.
           GoRoute(
             path: 'users/:id/activities',
-            builder: (_, state) =>
-                ActivitiesScreen(studentName: state.extra as String?),
+            builder: (_, state) => ActivitiesScreen(
+              studentId: state.pathParameters['id'],
+              studentName: state.extra as String?,
+            ),
           ),
           // HU-43: tutores de un alumno. El nombre llega en `extra`.
           GoRoute(
@@ -151,7 +190,14 @@ GoRouter buildRouter(Session session) {
               studentName: (state.extra as String?) ?? 'este alumno',
             ),
           ),
-          // TODO: users/:id/edit (HU-40)
+          // HU-40 y HU-56: editar un usuario (nombre, rol y clase). Solo
+          // administración, lo vigila el redirect de arriba. Devuelve true
+          // al volver si se guardó algo, para que la lista se recargue.
+          GoRoute(
+            path: 'users/:id/edit',
+            builder: (_, state) =>
+                UserEditScreen(userId: state.pathParameters['id']!),
+          ),
         ],
       ),
 

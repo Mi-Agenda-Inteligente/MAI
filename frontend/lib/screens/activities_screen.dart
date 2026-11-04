@@ -1,40 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
+import 'activity_form_screen.dart';
 
+// Actividades de un alumno. La ve el propio alumno (sin parámetros) o un
+// tutor/administradora (con el id y el nombre del alumno).
 class ActivitiesScreen extends StatefulWidget {
+  /// Alumno del que se muestran las actividades. Si no viene, se usa el
+  /// usuario que ha iniciado sesión (vista del alumno).
+  final String? studentId;
+
   /// Si viene, es la vista de tutor/administradora (alineada a la izquierda).
   final String? studentName;
-  const ActivitiesScreen({super.key, this.studentName});
+
+  const ActivitiesScreen({super.key, this.studentId, this.studentName});
 
   @override
   State<ActivitiesScreen> createState() => _ActivitiesScreenState();
 }
 
 class _ActivitiesScreenState extends State<ActivitiesScreen> {
-  // TODO: cargar de la API cuando exista el endpoint de actividades.
-  final List<Activity> _activities = const [
-    Activity(
-      id: 1,
-      title: 'Lavarse los dientes',
-      description: 'Después del desayuno',
-      time: '08:30',
-    ),
-    Activity(
-      id: 2,
-      title: 'Ir al colegio',
-      description: 'Coger la mochila',
-      time: '09:00',
-    ),
-    Activity(
-      id: 3,
-      title: 'Hacer los deberes',
-      description: 'Matemáticas y lengua',
-      time: '17:00',
-    ),
-  ].toList();
+  // region Estado
+
+  // Actividades cargadas de la API, ordenadas por fecha y hora.
+  List<Activity> _activities = [];
+
+  // Mientras carga se muestra una ruedecita.
+  bool _loading = true;
+
+  // Mensaje de error si falla la carga (null = sin error).
+  String? _error;
 
   final _scroll = ScrollController();
 
@@ -44,10 +42,20 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   /// ¿Queda contenido por ver más abajo? Controla el aviso de "más actividades".
   bool _moreBelow = false;
 
+  // Alumno del que se piden las actividades: el de la ruta o, si no hay,
+  // el usuario que ha entrado.
+  String? get _studentId =>
+      widget.studentId ?? context.read<Session>().user?.id;
+
+  // endregion
+
+  // region Ciclo de vida
+
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_updateMoreBelow);
+    _load();
     // Comprueba el estado inicial, cuando ya se ha dibujado la pantalla.
     _updateMoreBelow();
   }
@@ -57,6 +65,55 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     _scroll.dispose();
     super.dispose();
   }
+
+  // endregion
+
+  // region Carga de datos
+
+  // Pide las actividades a GET /alum/{id}/act y las ordena por fecha y hora.
+  Future<void> _load() async {
+    final id = _studentId;
+    if (id == null) {
+      setState(() {
+        _loading = false;
+        _error = 'No se ha podido saber de quién son las actividades.';
+      });
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final api = context.read<Session>().api;
+      final data = await api.getActivities(id);
+      if (!mounted) return;
+      // Activity sabe compararse: fecha primero y luego hora de inicio.
+      setState(() => _activities = data.map(Activity.fromJson).toList()..sort());
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) context.read<Session>().logout();
+    } catch (e) {
+      // Datos que no tienen el formato esperado (por ejemplo, una fecha rara).
+      debugPrint('Actividades con formato inesperado: $e');
+      if (!mounted) return;
+      setState(() => _error = 'No he podido leer las actividades.');
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+        // Al cambiar el contenido hay que volver a mirar si hay más abajo.
+        _updateMoreBelow();
+      }
+    }
+  }
+
+  // endregion
+
+  // region Scroll
 
   /// Mira si falta contenido por ver. Se llama al hacer scroll y cuando
   /// cambia el tamaño del contenido (por ejemplo, al borrar una actividad).
@@ -85,12 +142,18 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     );
   }
 
+  // endregion
+
+  // region Acciones
+
+  // Marca la actividad como hecha. Solo en la app: la API no tiene dónde
+  // guardarlo, así que al recargar la pantalla se pierde.
   void _markDone(Activity activity) {
     setState(() {
       final i = _activities.indexWhere((a) => a.id == activity.id);
       _activities[i] = activity.copyWith(done: true);
     });
-    // TODO: avisar a la API.
+    // TODO: avisar a la API cuando exista un endpoint para "hecha".
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -103,6 +166,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       );
   }
 
+  // Pide confirmación y quita la actividad de la lista. Solo en la app:
+  // la API no tiene endpoint para borrar, así que reaparece al recargar.
   Future<void> _confirmDelete(Activity activity) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -124,13 +189,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
     if (ok == true && mounted) {
       setState(() => _activities.removeWhere((a) => a.id == activity.id));
-      // TODO: borrar en la API.
+      // TODO: borrar en la API cuando exista el endpoint.
     }
   }
 
-  void _addActivity() {
-    // TODO: pantalla de alta de actividad.
+  // Abre el formulario de alta (HU-31 y HU-25). Si se guardó una actividad,
+  // el formulario devuelve true y aquí se recarga la lista.
+  Future<void> _addActivity() async {
+    final id = _studentId;
+    if (id == null) return;
+    final saved = await context.push<bool>(
+      '/activities/form',
+      extra: ActivityFormArgs(studentId: id),
+    );
+    if (saved == true && mounted) _load();
   }
+
+  // endregion
+
+  // region Interfaz
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +223,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             ? IconButton(
           tooltip: 'Volver',
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/admin'),
+          // El tutor vuelve a su inicio; la administradora, al listado.
+          onPressed: () => context.go(session.isTutor ? '/tutor' : '/admin'),
         )
             : null,
         actions: [
@@ -190,17 +268,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                           ),
                         ),
                         const SizedBox(height: 56),
-                        for (final activity in _activities) ...[
-                          ActivityCard(
-                            key: activity.id == _activities.first.id
-                                ? _firstCardKey
-                                : null,
-                            activity: activity,
-                            onDone: () => _markDone(activity),
-                            onDelete: () => _confirmDelete(activity),
-                          ),
-                          const SizedBox(height: 36),
-                        ],
+                        // Cargando, error, vacío o las tarjetas.
+                        ..._buildActivityList(staffView),
                         const SizedBox(height: 16),
                         Align(
                           alignment: staffView
@@ -265,8 +334,68 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       ),
     );
   }
+
+  // Contenido entre el título y el botón "Añadir": cargando, error,
+  // vacío o la lista de tarjetas. El botón "Añadir" sale siempre, también
+  // sin actividades, para poder crear la primera.
+  List<Widget> _buildActivityList(bool staffView) {
+    final theme = Theme.of(context);
+    final align = staffView ? TextAlign.start : TextAlign.center;
+
+    if (_loading) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+
+    if (_error != null) {
+      return [
+        Semantics(
+          liveRegion: true,
+          child: Text(_error!, style: theme.textTheme.titleMedium, textAlign: align),
+        ),
+        const SizedBox(height: 16),
+        Align(
+          alignment: staffView ? Alignment.centerLeft : Alignment.center,
+          child: FilledButton(onPressed: _load, child: const Text('Reintentar')),
+        ),
+        const SizedBox(height: 36),
+      ];
+    }
+
+    if (_activities.isEmpty) {
+      return [
+        Text(
+          'Todavía no hay actividades.',
+          style: theme.textTheme.titleMedium,
+          textAlign: align,
+        ),
+        const SizedBox(height: 36),
+      ];
+    }
+
+    return [
+      for (final activity in _activities) ...[
+        ActivityCard(
+          key: activity.id == _activities.first.id ? _firstCardKey : null,
+          activity: activity,
+          onDone: () => _markDone(activity),
+          onDelete: () => _confirmDelete(activity),
+        ),
+        const SizedBox(height: 36),
+      ],
+    ];
+  }
+
+// endregion
 }
 
+// region Tarjeta de actividad
+
+// Una actividad: pictograma, texto, fecha, horas y los botones ✓ y ✗.
 class ActivityCard extends StatelessWidget {
   final Activity activity;
   final VoidCallback onDone;
@@ -316,13 +445,11 @@ class ActivityCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Sin límite de líneas: el texto nunca se corta.
                     Text(activity.title, style: text.titleLarge),
                     const SizedBox(height: 8),
-                    // Sin límite de líneas: el texto nunca se corta.
-                    Text(
-                      activity.description,
-                      style: text.bodyLarge,
-                    ),
+                    // Día de la actividad, porque se muestran todas.
+                    Text(activity.dateLabel, style: text.bodyLarge),
                   ],
                 ),
               ),
@@ -331,7 +458,7 @@ class ActivityCard extends StatelessWidget {
           const SizedBox(height: 28),
           Row(
             children: [
-              // Hora en recuadro pastel, sin contorno (como en el boceto).
+              // Horas en recuadro pastel, sin contorno (como en el boceto).
               Container(
                 padding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -340,7 +467,7 @@ class ActivityCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  activity.time,
+                  activity.timeRange,
                   style: text.titleLarge?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -405,3 +532,5 @@ class ActivityCard extends StatelessWidget {
     );
   }
 }
+
+// endregion
