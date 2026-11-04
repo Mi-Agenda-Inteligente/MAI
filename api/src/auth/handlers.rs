@@ -33,7 +33,10 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(me))
 }
 
-/// Inicia sesión.
+/// Inicio de sesión
+///
+/// Autentica las credenciales recibidas y devuelve un token Bearer para las
+/// siguientes peticiones.
 ///
 /// # Errores
 ///
@@ -77,7 +80,9 @@ pub async fn login(
     }))
 }
 
-/// Cierra la sesión del token enviado.
+/// Cierre de sesión
+///
+/// Invalida la sesión asociada al token autenticado.
 ///
 /// # Errores
 ///
@@ -99,7 +104,9 @@ pub async fn logout(mut auth_session: AuthSession<Backend>) -> Result<StatusCode
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Devuelve el usuario autenticado asociado al token.
+/// Usuario autenticado
+///
+/// Devuelve la identidad del usuario y si tiene permisos de administrador.
 ///
 /// # Errores
 ///

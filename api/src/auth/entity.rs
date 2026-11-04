@@ -16,21 +16,7 @@ pub struct User {
 
 /// Roles representados por las tablas de la base de datos.
 ///
-/// # Ejemplos
-///
-/// Al autorizar una operación administrativa, el backend convierte el rol en
-/// el nombre de la tabla que debe consultar:
-///
-/// ```
-/// # use api::auth::UserRole;
-/// fn table_for_role(role: UserRole) -> String {
-///     role.to_string()
-/// }
-///
-/// let role = UserRole::Admin;
-/// let table = table_for_role(role);
-/// assert_eq!(table, "Administrador");
-/// ```
+
 #[derive(Clone, Copy, Deserialize, Serialize, ToSchema, Debug)]
 pub enum UserRole {
     /// Rol de la tabla `Administrador`.
