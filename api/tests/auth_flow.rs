@@ -546,7 +546,7 @@ async fn admin_can_change_roles_without_removing_last_admin() {
                 .uri("/users/student-user/role")
                 .header("authorization", format!("Bearer {student_token}"))
                 .header("content-type", "application/json")
-                .body(Body::from(r#"{"role":"Admin"}"#))
+                .body(Body::from(r#"{"role":"Profesor"}"#))
                 .expect("role request should be valid"),
         )
         .await
@@ -561,7 +561,7 @@ async fn admin_can_change_roles_without_removing_last_admin() {
                 .uri("/users/student-user/role")
                 .header("authorization", format!("Bearer {admin_token}"))
                 .header("content-type", "application/json")
-                .body(Body::from(r#"{"role":"Admin"}"#))
+                .body(Body::from(r#"{"role":"Profesor"}"#))
                 .expect("role request should be valid"),
         )
         .await
