@@ -21,12 +21,11 @@ use super::dto::{
 };
 use crate::db::{auth as auth_repository, users as repository};
 
-/// Añade un usuario a la base de datos.
+/// Creación de usuarios
 ///
-/// # Errores
-///
-/// Devuelve `401` si no hay una sesión válida y `500` si falla la consulta del
-/// rol.
+/// Permite a un administrador crear un usuario con su rol, clase y foto
+/// opcionales según corresponda.
+
 #[utoipa::path(
     post,
     path = "/users",
@@ -77,7 +76,10 @@ pub async fn create_user(
     Ok(())
 }
 
-/// Devuelve los usuarios disponibles para la administración.
+/// Listado de usuarios
+///
+/// Lista los usuarios y permite filtrar el resultado por nombre de usuario y
+/// rol. Solo pueden acceder los administradores.
 #[utoipa::path(
     get,
     path = "/users",
@@ -121,7 +123,10 @@ pub async fn get_users(
     Ok(Json(users))
 }
 
-/// Devuelve un usuario, incluyendo su foto descifrada si existe.
+/// Consulta de un usuario
+///
+/// El propio usuario, un administrador o un tutor del alumno pueden consultar
+/// sus datos.
 #[utoipa::path(
     get,
     path = "/users/{id}",
@@ -174,7 +179,10 @@ pub async fn get_user(
     }))
 }
 
-/// Modifica los datos de un usuario.
+/// Actualización de datos de un usuario
+///
+/// Actualiza el nombre de usuario, la clase o la foto según los datos
+/// proporcionados y los permisos del solicitante.
 #[utoipa::path(
     post,
     path = "/users/{id}",
@@ -229,7 +237,10 @@ pub async fn update_user(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Modifica la contraseña de un usuario.
+/// Cambio de contraseña
+///
+/// El propio usuario debe indicar su contraseña actual; un administrador puede
+/// cambiarla sin proporcionarla.
 #[utoipa::path(
     post,
     path = "/users/{id}/password",
@@ -282,7 +293,10 @@ pub async fn change_password(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Modifica el rol de un usuario sin permitir eliminar al último administrador.
+/// Cambio de rol
+///
+/// Solo un administrador puede cambiar el rol y la operación conserva al
+/// menos un administrador en el sistema.
 #[utoipa::path(
     post,
     path = "/users/{id}/role",
