@@ -85,6 +85,84 @@ class _UsersListScreenState extends State<UsersListScreen> {
 
   // endregion
 
+  // region Edición de rol
+
+  // HU-40: cambia el rol de un usuario con POST /users/{id}/role.
+  // Pasos: 1) elegir el rol, 2) pedir la clase si hace falta, 3) guardar.
+  Future<void> _editRole(AppUser user) async {
+    // 1) Diálogo con los roles. Devuelve el elegido, o null si se cancela.
+    final newRole = await showDialog<UserRole>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Rol de ${user.username}'),
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Una fila por cada rol; el actual sale marcado con un check.
+            for (final r in UserRole.values)
+              ListTile(
+                title: Text(r.label),
+                selected: r == user.role,
+                trailing: r == user.role ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, r),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+
+    // Cancelado o sin cambios: no se hace nada.
+    if (newRole == null || newRole == user.role) return;
+    if (!mounted) return;
+
+    // 2) Alumnos y profesores necesitan clase. Si el usuario ya tiene una
+    // se reutiliza; si no, se pregunta (la API respondería 422 sin ella).
+    String? className = user.className;
+    final needsClass =
+        newRole == UserRole.student || newRole == UserRole.teacher;
+    if (needsClass && (className == null || className.isEmpty)) {
+      className = await showDialog<String>(
+        context: context,
+        builder: (context) => _ClassDialog(role: newRole),
+      );
+      // Si cancela la clase, se cancela todo el cambio.
+      if (className == null) return;
+      if (!mounted) return;
+    }
+
+    // 3) Guardar en la API. Los textos de error (409, 422...) ya vienen
+    // listos para mostrar desde ApiClient.changeRole.
+    try {
+      await context.read<Session>().api.changeRole(
+        user.id,
+        newRole.apiName,
+        className: className,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${user.username} ahora es ${newRole.label}')),
+      );
+      // Se recarga para que la tarjeta muestre el rol nuevo.
+      _load();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) context.read<Session>().logout();
+    }
+  }
+
+  // endregion
+
   // region Filtrado
 
   // Filtros que se ofrecen: los roles y las clases que existen.
@@ -281,12 +359,67 @@ class _UsersListScreenState extends State<UsersListScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       itemCount: users.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (_, i) => _UserCard(user: users[i]),
+      // HU-40: al pulsar el lápiz de una tarjeta se edita el rol de ese usuario.
+      itemBuilder: (_, i) => _UserCard(
+        user: users[i],
+        onEdit: () => _editRole(users[i]),
+      ),
     );
   }
 
 // endregion
 }
+
+// region Diálogo de clase
+
+// Pide la clase cuando el nuevo rol la necesita (alumno o profesor) y el
+// usuario no tiene ninguna. Devuelve el texto escrito, o null si se cancela.
+// Es un widget aparte para que el controlador se libere solo al cerrarse.
+class _ClassDialog extends StatefulWidget {
+  final UserRole role;
+  const _ClassDialog({required this.role});
+
+  @override
+  State<_ClassDialog> createState() => _ClassDialogState();
+}
+
+class _ClassDialogState extends State<_ClassDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // Devuelve la clase escrita; si está vacía no hace nada.
+  void _accept() {
+    final value = _controller.text.trim();
+    if (value.isNotEmpty) Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Clase del ${widget.role.label.toLowerCase()}'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(hintText: 'Clase...'),
+        onSubmitted: (_) => _accept(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _accept, child: const Text('Aceptar')),
+      ],
+    );
+  }
+}
+
+// endregion
 
 // region Tarjeta de usuario
 
@@ -295,7 +428,11 @@ class _UsersListScreenState extends State<UsersListScreen> {
 // sobresale de la esquina superior derecha de la tarjeta.
 class _UserCard extends StatelessWidget {
   final AppUser user;
-  const _UserCard({required this.user});
+
+  // Se llama al pulsar el lápiz (la pantalla decide qué hacer).
+  final VoidCallback onEdit;
+
+  const _UserCard({required this.user, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -367,13 +504,11 @@ class _UserCard extends StatelessWidget {
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Editar usuario.
+                    // Editar usuario (HU-40): de momento, cambiar su rol.
                     IconButton.filledTonal(
                       tooltip: 'Editar a ${user.username}',
                       style: bigButton,
-                      onPressed: () {
-                        // TODO: pantalla de edición (HU-40).
-                      },
+                      onPressed: onEdit,
                       icon: const Icon(Icons.edit),
                     ),
                     // Tutores del alumno (solo alumnos).

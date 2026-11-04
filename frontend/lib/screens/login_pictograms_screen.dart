@@ -1,3 +1,16 @@
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║                                                                  ║
+// ║               P R O V I S I O N A L                              ║
+// ║                                                                  ║
+// ║   Esta pantalla NO está prototipada ni diseñada.                 ║
+// ║   Es solo un marcador de sitio para que el router tenga          ║
+// ║   un destino válido cuando entra un tutor (profesor/familiar).   ║
+// ║                                                                  ║
+// ║   TODO: sustituir por el diseño real cuando el grupo lo defina   ║
+// ║         y la API tenga un endpoint de "mis alumnos".             ║
+// ║                                                                  ║
+// ╚══════════════════════════════════════════════════════════════════╝
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
