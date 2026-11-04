@@ -8,6 +8,7 @@
 - [`actualizar_usuario.md`](actualizar_usuario.md): modificación de datos.
 - [`cambiar_contrasena.md`](cambiar_contrasena.md): cambio de contraseña.
 - [`cambiar_rol.md`](cambiar_rol.md): cambio administrativo de rol.
+- [`alum.md`](alum.md): gestión de alumnos asignados a un tutor.
 
 ## Listado de usuarios
 

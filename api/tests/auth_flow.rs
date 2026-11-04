@@ -61,13 +61,24 @@ async fn app() -> axum::Router {
         .execute(&pool)
         .await
         .expect("student should be inserted");
-    sqlx::query("INSERT INTO Alumno (idAlum, idClase, Usuario) VALUES (?, ?, ?)")
+    sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES (?, ?)")
         .bind("student-user")
-        .bind("1")
         .bind("student")
         .execute(&pool)
         .await
         .expect("student role should be inserted");
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (?, ?)")
+        .bind(1)
+        .bind("Primero")
+        .execute(&pool)
+        .await
+        .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
+        .bind(1)
+        .bind("student-user")
+        .execute(&pool)
+        .await
+        .expect("student class should be inserted");
 
     build_app_with_key(pool, key)
         .await
@@ -108,6 +119,10 @@ async fn login_token(app: &axum::Router, username: &str, password: &str) -> Stri
 
 async fn admin_token(app: &axum::Router) -> String {
     login_token(app, "admin", "secret").await
+}
+
+fn bearer(token: &str) -> String {
+    format!("Bearer {token}")
 }
 
 #[tokio::test]
@@ -186,6 +201,156 @@ async fn admin_get_users_and_create_user_routes_work() {
         .expect("filtered users response should be valid");
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].username, "student");
+
+    let tutor_created = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users")
+                .header("authorization", bearer(&token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"username":"familiar","password":"secret","role":"Familiar"}"#,
+                ))
+                .expect("tutor creation request should be valid"),
+        )
+        .await
+        .expect("tutor creation request should succeed");
+    assert_eq!(tutor_created.status(), StatusCode::OK);
+    let tutor_token = login_token(&app, "familiar", "secret").await;
+
+    let assigned = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/alum")
+                .header("authorization", bearer(&tutor_token))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"student_id":"student-user"}"#))
+                .expect("student assignment request should be valid"),
+        )
+        .await
+        .expect("student assignment request should succeed");
+    assert_eq!(assigned.status(), StatusCode::NO_CONTENT);
+
+    let assigned_again = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/alum")
+                .header("authorization", bearer(&tutor_token))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"student_id":"student-user"}"#))
+                .expect("repeated student assignment request should be valid"),
+        )
+        .await
+        .expect("repeated student assignment request should succeed");
+    assert_eq!(assigned_again.status(), StatusCode::NO_CONTENT);
+
+    let activity = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/alum/student-user/act")
+                .header("authorization", bearer(&tutor_token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"fecha":"2026-11-03","hora_inicio":"10:00","hora_final":"11:00","descripcion":"Actividad inicial"}"#,
+                ))
+                .expect("activity creation request should be valid"),
+        )
+        .await
+        .expect("activity creation request should succeed");
+    assert_eq!(activity.status(), StatusCode::CREATED);
+    let activity: serde_json::Value =
+        serde_json::from_str(&response_text(activity).await).expect("activity should be valid");
+    let activity_id = activity["id"]
+        .as_i64()
+        .expect("activity id should be present");
+
+    let activities = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/alum/student-user/act")
+                .header("authorization", bearer(&tutor_token))
+                .body(Body::empty())
+                .expect("activities request should be valid"),
+        )
+        .await
+        .expect("activities request should succeed");
+    assert_eq!(activities.status(), StatusCode::OK);
+    assert_eq!(
+        serde_json::from_str::<Vec<serde_json::Value>>(&response_text(activities).await)
+            .expect("activities should be valid")
+            .len(),
+        1
+    );
+
+    let updated_activity = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/alum/student-user/act/{activity_id}"))
+                .header("authorization", bearer(&tutor_token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"fecha":"2026-11-04","hora_inicio":"12:00","hora_final":"13:00","descripcion":"Actividad modificada"}"#,
+                ))
+                .expect("activity update request should be valid"),
+        )
+        .await
+        .expect("activity update request should succeed");
+    assert_eq!(updated_activity.status(), StatusCode::OK);
+
+    let activity_student_token = login_token(&app, "student", "student-secret").await;
+    let activity_details = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/alum/student-user/act/{activity_id}"))
+                .header("authorization", bearer(&activity_student_token))
+                .body(Body::empty())
+                .expect("activity details request should be valid"),
+        )
+        .await
+        .expect("activity details request should succeed");
+    assert_eq!(activity_details.status(), StatusCode::OK);
+
+    let tutor_students = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/alum")
+                .header("authorization", bearer(&tutor_token))
+                .body(Body::empty())
+                .expect("student list request should be valid"),
+        )
+        .await
+        .expect("student list request should succeed");
+    assert_eq!(tutor_students.status(), StatusCode::OK);
+    let tutor_students: Vec<GetUsersResponse> =
+        serde_json::from_str(&response_text(tutor_students).await)
+            .expect("student list response should be valid");
+    assert_eq!(tutor_students[0].id, "student-user");
+
+    let tutor_user = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users/student-user")
+                .header("authorization", bearer(&tutor_token))
+                .body(Body::empty())
+                .expect("tutor user request should be valid"),
+        )
+        .await
+        .expect("tutor user request should succeed");
+    assert_eq!(tutor_user.status(), StatusCode::OK);
 
     let user = app
         .clone()

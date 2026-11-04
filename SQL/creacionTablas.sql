@@ -42,7 +42,6 @@ CREATE TABLE Tutor (
 
 CREATE TABLE Profesor (
     idTutor TEXT PRIMARY KEY,
-    idClase TEXT,
     FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor)
 );
 
@@ -61,8 +60,8 @@ CREATE TABLE Tutoria (
     idTutor TEXT,
     idAlum TEXT,
     PRIMARY KEY (idTutor, idAlum),
-    FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor),
-    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum)
+    FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor) ON DELETE CASCADE,
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE
 );
 
 
@@ -77,7 +76,7 @@ CREATE TABLE Clase_Tiene_Profesor (
     idProfesor TEXT,
     PRIMARY KEY (idClase, idProfesor),
     FOREIGN KEY (idClase) REFERENCES Clase(idClase),
-    FOREIGN KEY (idProfesor) REFERENCES Profesor(idTutor)
+    FOREIGN KEY (idProfesor) REFERENCES Profesor(idTutor) ON DELETE CASCADE
 );
 
 
@@ -86,7 +85,7 @@ CREATE TABLE Clase_Tiene_Alumno (
     idAlum TEXT,
     PRIMARY KEY (idClase, idAlum),
     FOREIGN KEY (idClase) REFERENCES Clase(idClase),
-    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum)
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE
 );
 
 
@@ -105,8 +104,8 @@ CREATE TABLE Alumno_Completa_Actividad (
     evaluacion TEXT,
     completa BOOLEAN NOT NULL,
     PRIMARY KEY (idAlum, idActividad),
-    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
-    FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad)
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE,
+    FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad) ON DELETE CASCADE
 );
 
 

@@ -1,0 +1,141 @@
+use sqlx::SqlitePool;
+use thiserror::Error;
+
+use crate::alum::activity::{ActivityRequest, ActivityResponse};
+
+#[derive(Debug, Error)]
+pub enum ActivityDbError {
+    #[error("error de base de datos")]
+    Database(#[from] sqlx::Error),
+    #[error("alumno no encontrado")]
+    StudentNotFound,
+    #[error("actividad no encontrada")]
+    ActivityNotFound,
+}
+
+pub async fn list(
+    pool: &SqlitePool,
+    student_id: &str,
+) -> Result<Vec<ActivityResponse>, ActivityDbError> {
+    let rows = sqlx::query_as::<_, (i64, String, String, String, Option<String>)>(
+        "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion
+         FROM Actividad a
+         JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
+         WHERE ca.idAlum = ?
+         ORDER BY a.Fecha, a.HoraInicio, a.idActividad",
+    )
+    .bind(student_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(id, fecha, hora_inicio, hora_final, descripcion)| ActivityResponse {
+                id,
+                fecha,
+                hora_inicio,
+                hora_final,
+                descripcion,
+            },
+        )
+        .collect())
+}
+
+pub async fn create(
+    pool: &SqlitePool,
+    student_id: &str,
+    activity: &ActivityRequest,
+) -> Result<ActivityResponse, ActivityDbError> {
+    let mut transaction = pool.begin().await?;
+    let student_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
+            .bind(student_id)
+            .fetch_one(&mut *transaction)
+            .await?;
+    if !student_exists {
+        return Err(ActivityDbError::StudentNotFound);
+    }
+
+    let result = sqlx::query(
+        "INSERT INTO Actividad (Fecha, HoraInicio, HoraFinal, Descripcion)
+         VALUES (?, ?, ?, ?)",
+    )
+    .bind(&activity.fecha)
+    .bind(&activity.hora_inicio)
+    .bind(&activity.hora_final)
+    .bind(&activity.descripcion)
+    .execute(&mut *transaction)
+    .await?;
+    let id = result.last_insert_rowid();
+    sqlx::query(
+        "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
+         VALUES (?, ?, FALSE)",
+    )
+    .bind(student_id)
+    .bind(id)
+    .execute(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    Ok(ActivityResponse {
+        id,
+        fecha: activity.fecha.clone(),
+        hora_inicio: activity.hora_inicio.clone(),
+        hora_final: activity.hora_final.clone(),
+        descripcion: activity.descripcion.clone(),
+    })
+}
+
+pub async fn get(
+    pool: &SqlitePool,
+    student_id: &str,
+    activity_id: i64,
+) -> Result<ActivityResponse, ActivityDbError> {
+    sqlx::query_as::<_, (i64, String, String, String, Option<String>)>(
+        "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion
+         FROM Actividad a
+         JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
+         WHERE ca.idAlum = ? AND a.idActividad = ?",
+    )
+    .bind(student_id)
+    .bind(activity_id)
+    .fetch_optional(pool)
+    .await?
+    .map(
+        |(id, fecha, hora_inicio, hora_final, descripcion)| ActivityResponse {
+            id,
+            fecha,
+            hora_inicio,
+            hora_final,
+            descripcion,
+        },
+    )
+    .ok_or(ActivityDbError::ActivityNotFound)
+}
+
+pub async fn update(
+    pool: &SqlitePool,
+    student_id: &str,
+    activity_id: i64,
+    activity: &ActivityRequest,
+) -> Result<ActivityResponse, ActivityDbError> {
+    get(pool, student_id, activity_id).await?;
+    sqlx::query(
+        "UPDATE Actividad
+         SET Fecha = ?, HoraInicio = ?, HoraFinal = ?, Descripcion = ?
+         WHERE idActividad = ?",
+    )
+    .bind(&activity.fecha)
+    .bind(&activity.hora_inicio)
+    .bind(&activity.hora_final)
+    .bind(&activity.descripcion)
+    .bind(activity_id)
+    .execute(pool)
+    .await?;
+    Ok(ActivityResponse {
+        id: activity_id,
+        fecha: activity.fecha.clone(),
+        hora_inicio: activity.hora_inicio.clone(),
+        hora_final: activity.hora_final.clone(),
+        descripcion: activity.descripcion.clone(),
+    })
+}
