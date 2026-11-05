@@ -220,6 +220,39 @@ pub async fn update_activity(
     ))
 }
 
+/// Eliminación de una actividad de un alumno
+///
+/// Elimina la actividad del alumno indicado. Solo puede hacerlo el propio
+/// alumno o uno de sus tutores.
+#[utoipa::path(
+    delete,
+    path = "/alum/{id}/act/{idAct}",
+    params(
+        ("id" = String, Path, description = "Identificador del alumno"),
+        ("idAct" = i64, Path, description = "Identificador de la actividad")
+    ),
+    responses(
+        (status = 204),
+        (status = 401),
+        (status = 403),
+        (status = 404)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn delete_activity(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path((id, id_act)): Path<(String, i64)>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_can_access_student(&state, &actor.id, &id).await?;
+    activity::delete(&state.pool, &id, id_act)
+        .await
+        .map_err(map_activity_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn ensure_tutor(state: &AppState, id: &str) -> Result<(), StatusCode> {
     let is_tutor: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Tutor WHERE idTutor = ?)")
         .bind(id)
@@ -291,4 +324,5 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(create_activity))
         .routes(routes!(get_activity))
         .routes(routes!(update_activity))
+        .routes(routes!(delete_activity))
 }

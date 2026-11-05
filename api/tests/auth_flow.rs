@@ -360,6 +360,47 @@ async fn admin_get_users_and_create_user_routes_work() {
         .expect("activity details request should succeed");
     assert_eq!(activity_details.status(), StatusCode::OK);
 
+    let forbidden_activity_deletion = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/alum/student-user/act/{activity_id}"))
+                .header("authorization", bearer(&tutor_token))
+                .body(Body::empty())
+                .expect("activity deletion request should be valid"),
+        )
+        .await
+        .expect("activity deletion request should succeed");
+    assert_eq!(forbidden_activity_deletion.status(), StatusCode::FORBIDDEN);
+
+    let deleted_activity = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/alum/student-user/act/{activity_id}"))
+                .header("authorization", bearer(&token))
+                .body(Body::empty())
+                .expect("activity deletion request should be valid"),
+        )
+        .await
+        .expect("activity deletion request should succeed");
+    assert_eq!(deleted_activity.status(), StatusCode::NO_CONTENT);
+
+    let missing_activity = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/alum/student-user/act/{activity_id}"))
+                .header("authorization", bearer(&token))
+                .body(Body::empty())
+                .expect("activity details request should be valid"),
+        )
+        .await
+        .expect("activity details request should succeed");
+    assert_eq!(missing_activity.status(), StatusCode::NOT_FOUND);
+
     let tutor_students = app
         .clone()
         .oneshot(

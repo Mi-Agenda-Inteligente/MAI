@@ -139,3 +139,55 @@ pub async fn update(
         descripcion: activity.descripcion.clone(),
     })
 }
+
+pub async fn delete(
+    pool: &SqlitePool,
+    student_id: &str,
+    activity_id: i64,
+) -> Result<(), ActivityDbError> {
+    let mut transaction = pool.begin().await?;
+    let activity_exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS(
+            SELECT 1
+            FROM Alumno_Completa_Actividad
+            WHERE idAlum = ? AND idActividad = ?
+        )",
+    )
+    .bind(student_id)
+    .bind(activity_id)
+    .fetch_one(&mut *transaction)
+    .await?;
+    if !activity_exists {
+        return Err(ActivityDbError::ActivityNotFound);
+    }
+
+    sqlx::query("DELETE FROM Alumno_Completa_Actividad WHERE idAlum = ? AND idActividad = ?")
+        .bind(student_id)
+        .bind(activity_id)
+        .execute(&mut *transaction)
+        .await?;
+
+    let has_other_students: bool = sqlx::query_scalar(
+        "SELECT EXISTS(
+            SELECT 1
+            FROM Alumno_Completa_Actividad
+            WHERE idActividad = ?
+        )",
+    )
+    .bind(activity_id)
+    .fetch_one(&mut *transaction)
+    .await?;
+    if !has_other_students {
+        sqlx::query("DELETE FROM Actividad_Tiene_Picto WHERE idActividad = ?")
+            .bind(activity_id)
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query("DELETE FROM Actividad WHERE idActividad = ?")
+            .bind(activity_id)
+            .execute(&mut *transaction)
+            .await?;
+    }
+
+    transaction.commit().await?;
+    Ok(())
+}
