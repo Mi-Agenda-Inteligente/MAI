@@ -67,6 +67,14 @@ GoRouter buildRouter(Session session) {
         return '/tutor';
       }
 
+      // Crear alumnos desde el inicio del tutor: solo profesores. La
+      // administradora va a su listado y los familiares, a su inicio.
+      if (session.loggedIn &&
+          !session.isTeacher &&
+          loc == '/tutor/users/new') {
+        return session.isAdmin ? '/admin' : '/tutor';
+      }
+
       // Sin redirección: se muestra la ruta pedida.
       return null;
     },
@@ -152,6 +160,14 @@ GoRouter buildRouter(Session session) {
               // TODO: pedir el nombre a la API con el :id.
               studentName: (state.extra as String?) ?? 'este alumno',
             ),
+          ),
+
+          // HU-59: alta de alumnos por parte del profesor. Reutiliza el
+          // formulario de la administradora, pero en modo "solo alumnos".
+          // Devuelve true al volver si se creó la cuenta.
+          GoRoute(
+            path: 'users/new',
+            builder: (_, _) => const UserFormScreen(studentOnly: true),
           ),
         ],
       ),

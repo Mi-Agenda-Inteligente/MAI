@@ -22,6 +22,9 @@ class Session extends ChangeNotifier {
   // Es tutor (profesor o familiar).
   bool get isTutor => _user?.role.isTutor ?? false;
 
+  // Es profesor (un tutor que no es familiar). Puede crear cuentas de alumnos.
+  bool get isTeacher => _user?.role == UserRole.teacher;
+
   // Es personal (administradora o tutor): usa el menú de lista a la izquierda.
   bool get isStaff => isAdmin || isTutor;
 
