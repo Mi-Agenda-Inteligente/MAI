@@ -75,6 +75,28 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     }
   }
 
+  // Abre el formulario de alta de alumnos (HU-59). Si se creó la cuenta,
+  // el formulario devuelve true y se avisa de que falta la asignación.
+  Future<void> _addStudent() async {
+    final created = await context.push<bool>('/tutor/users/new');
+    if (created == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 6),
+            content: Semantics(
+              liveRegion: true,
+              child: const Text(
+                'Cuenta creada. La administradora tiene que asignártelo '
+                    'para que lo veas en tu lista.',
+              ),
+            ),
+          ),
+        );
+    }
+  }
+
   // endregion
 
   // region Interfaz
@@ -97,26 +119,36 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
           alignment: Alignment.topLeft,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'Hola, ${session.displayName}',
-                      style: text.headlineMedium,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Hola, ${session.displayName}',
+                        style: text.headlineMedium,
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                  child: Text('Tus alumnos', style: text.titleMedium),
-                ),
-                Expanded(child: _buildBody()),
-              ],
-            ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                    child: Text('Tus alumnos', style: text.titleMedium),
+                  ),
+                  // Solo los profesores pueden crear cuentas de alumnos (HU-59).
+                  if (session.isTeacher)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      child: FilledButton.icon(
+                        onPressed: _addStudent,
+                        icon: const Icon(Icons.person_add),
+                        label: const Text('Añadir alumno'),
+                      ),
+                    ),
+                  Expanded(child: _buildBody()),
+                ],
+              ),
           ),
         ),
       ),

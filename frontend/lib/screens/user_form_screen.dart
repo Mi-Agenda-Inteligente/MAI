@@ -23,7 +23,11 @@ import '../state/session.dart';
 // La clase es opcional para alumnos y profesores (así lo indica ya la API).
 // Al crear el usuario se cierra devolviendo `true`, para que el listado se recargue.
 class UserFormScreen extends StatefulWidget {
-  const UserFormScreen({super.key});
+  // Si es true (profesor), solo se pueden crear alumnos: el rol va fijado
+  // y no se muestra el selector de rol.
+  final bool studentOnly;
+
+  const UserFormScreen({super.key, this.studentOnly = false});
 
   @override
   State<UserFormScreen> createState() => _UserFormScreenState();
@@ -57,6 +61,17 @@ class _UserFormScreenState extends State<UserFormScreen> {
 
   // region Ciclo de vida
 
+  // Se ejecuta una sola vez, al crear la pantalla.
+  // En modo profesor (studentOnly) el rol ya va elegido: Alumno. Si no se
+  // hiciera aquí, el selector de rol está oculto y _role se quedaría en null.
+  //Osea aqui digo, lo que se va a crear es rol alumno si o si
+  @override
+  void initState() {
+    super.initState();
+    // Modo profesor: el rol ya viene elegido.
+    if (widget.studentOnly) _role = UserRole.student;
+  }
+
   @override
   void dispose() {
     _username.dispose();
@@ -85,17 +100,24 @@ class _UserFormScreenState extends State<UserFormScreen> {
       final api = session.api;
 
       // La API da un 500 si el nombre ya existe, así que lo comprobamos antes
-      // para poder avisar con un mensaje amable.
-      final existing = await api.getUsers(username: username);
-      final taken = existing.any(
-            (u) => (u['username'] as String).toLowerCase() == username.toLowerCase(),
-      );
-      if (taken) {
-        if (!mounted) return;
-        setState(
-              () => _error = 'Ya existe un usuario con ese nombre. Prueba con otro.',
+      // para poder avisar con un mensaje amable. El profesor no puede consultar
+      // GET /users, así que se lo salta: si el nombre existe, la API contestará
+      // 409 y createUser ya lo traduce.
+      if (!widget.studentOnly) {
+        final existing = await api.getUsers(username: username);
+        final taken = existing.any(
+              (u) =>
+          (u['username'] as String).toLowerCase() ==
+              username.toLowerCase(),
         );
-        return;
+        if (taken) {
+          if (!mounted) return;
+          setState(
+                () => _error =
+            'Ya existe un usuario con ese nombre. Prueba con otro.',
+          );
+          return;
+        }
       }
 
       // Si la clase está vacía, `createUser` no la envía.
@@ -127,7 +149,11 @@ class _UserFormScreenState extends State<UserFormScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo usuario')),
+      //Ahora el título pasa de ser un texto fijo a uno que depende del modo.
+      //Por qué: si el profesor abre una pantalla que dice “Nuevo usuario”, puede pensar que puede crear cualquier tipo de usuario.
+      appBar: AppBar(
+        title: Text(widget.studentOnly ? 'Nuevo alumno' : 'Nuevo usuario'),
+      ),
       body: SafeArea(
         // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
@@ -141,8 +167,12 @@ class _UserFormScreenState extends State<UserFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildRoleField(),
-                    const SizedBox(height: 16),
+                    //Si el desplegable siguiera visible, el profesor podría cambiarlo a “Administradora”, y aunque la API
+                    // lo rechazaría, la pantalla estaría ofreciendo algo que no puede hacer.
+                    if (!widget.studentOnly) ...[
+                      _buildRoleField(),
+                      const SizedBox(height: 16),
+                    ],
                     _buildUsernameField(),
                     const SizedBox(height: 16),
                     _buildPasswordField(),
@@ -253,8 +283,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
             width: 20,
             height: 20,
             child: CircularProgressIndicator(strokeWidth: 2),
+            //El botón debe decir lo que de verdad va a hacer. Y por la misma razón que antes, se quita el const.
           )
-              : const Text('Crear usuario'),
+              : Text(widget.studentOnly ? 'Crear alumno' : 'Crear usuario'),
         ),
         const SizedBox(width: 12),
         TextButton(
