@@ -270,6 +270,97 @@ async fn admin_get_users_and_create_user_routes_work() {
         .expect("student request without class should succeed");
     assert_eq!(student_without_class.status(), StatusCode::OK);
 
+    let admin_students = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/alum")
+                .header("authorization", bearer(&token))
+                .body(Body::empty())
+                .expect("admin student list request should be valid"),
+        )
+        .await
+        .expect("admin student list request should succeed");
+    assert_eq!(admin_students.status(), StatusCode::OK);
+    let admin_students: Vec<GetUsersResponse> =
+        serde_json::from_str(&response_text(admin_students).await)
+            .expect("admin student list response should be valid");
+    assert!(
+        admin_students
+            .iter()
+            .all(|student| student.username != "without-class")
+    );
+
+    let professor_created = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users")
+                .header("authorization", bearer(&token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"username":"professor","password":"secret","role":"Profesor"}"#,
+                ))
+                .expect("professor creation request should be valid"),
+        )
+        .await
+        .expect("professor creation request should succeed");
+    assert_eq!(professor_created.status(), StatusCode::OK);
+    let professor_token = login_token(&app, "professor", "secret").await;
+
+    let forbidden_non_student = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users")
+                .header("authorization", bearer(&professor_token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"username":"forbidden-user","password":"secret","role":"Familiar"}"#,
+                ))
+                .expect("professor user creation request should be valid"),
+        )
+        .await
+        .expect("professor user creation request should succeed");
+    assert_eq!(forbidden_non_student.status(), StatusCode::FORBIDDEN);
+
+    let created_student = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users")
+                .header("authorization", bearer(&professor_token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"username":"professor-student","password":"secret"}"#,
+                ))
+                .expect("student creation request should be valid"),
+        )
+        .await
+        .expect("student creation request should succeed");
+    assert_eq!(created_student.status(), StatusCode::OK);
+
+    let professor_students = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/alum")
+                .header("authorization", bearer(&professor_token))
+                .body(Body::empty())
+                .expect("professor student list request should be valid"),
+        )
+        .await
+        .expect("professor student list request should succeed");
+    assert_eq!(professor_students.status(), StatusCode::OK);
+    let professor_students: Vec<GetUsersResponse> =
+        serde_json::from_str(&response_text(professor_students).await)
+            .expect("professor student list response should be valid");
+    assert_eq!(professor_students.len(), 1);
+    assert_eq!(professor_students[0].username, "professor-student");
+
     let tutor_token = login_token(&app, "familiar", "secret").await;
     let forbidden_assignment = app
         .clone()

@@ -1,4 +1,4 @@
-## Creación administrativa de una cuenta
+## Creación de cuentas
 
 ```mermaid
 sequenceDiagram
@@ -23,20 +23,21 @@ sequenceDiagram
         Layer->>Handler: create_user(AuthSession, State<AppState>, Json<NewUserRequest>)
         activate Handler
         deactivate Layer
-        Handler->>AuthRepo: has_role(&state.pool, &user.id, UserRole::Admin)
+        Handler->>AuthRepo: Comprueba roles Admin y Profesor
         activate AuthRepo
-        AuthRepo-->>Handler: Result<bool>
+        AuthRepo-->>Handler: (is_admin, is_professor)
         deactivate AuthRepo
 
-        alt El usuario no es administrador
+        alt No es administrador ni profesor, o profesor con rol distinto de Alumno
             Handler-->>Client: Err(StatusCode::FORBIDDEN)
-        else Usuario administrador
+        else Administrador o profesor creando un alumno
             Handler->>Password: hash_password(&user_data.password)
             activate Password
             Password-->>Handler: Result<String>
             deactivate Password
 
-            Handler->>UsersRepo: create_user(&state.pool, username, password_hash, foto, role, class)
+            Handler->>UsersRepo: create_user(..., class, tutor_id)
+            Note right of UsersRepo: tutor_id solo se proporciona para profesores
             activate UsersRepo
             UsersRepo-->>Handler: Result<()>
             deactivate UsersRepo
@@ -48,4 +49,7 @@ sequenceDiagram
 ```
 
 La contraseña nunca se cifra: se almacena únicamente su hash Argon2. Los
-detalles de persistencia quedan fuera de este diagrama.
+detalles de persistencia quedan fuera de este diagrama. Los administradores
+pueden crear usuarios con cualquier rol. Los profesores solo pueden crear
+alumnos, que quedan asignados automáticamente a su tutoría.
+Si se omite `role` en la solicitud, se crea un alumno.

@@ -10,8 +10,8 @@ pub struct NewUserRequest {
     pub username: String,
     /// Contraseña en texto recibida por HTTPS.
     pub password: String,
-    /// Rol del usuario que se va a crear.
-    pub role: crate::auth::UserRole,
+    /// Rol del usuario que se va a crear. Si se omite, se usa `Alumno`.
+    pub role: Option<crate::auth::UserRole>,
     /// Identificador opcional de la clase para alumnos y profesores.
     pub class: Option<String>,
 
