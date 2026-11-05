@@ -33,5 +33,6 @@ Las actividades se gestionan con estas rutas:
 - `POST /alum/{id}/act`: crea una actividad para el alumno.
 - `GET /alum/{id}/act/{idAct}`: obtiene el detalle de una actividad.
 - `POST /alum/{id}/act/{idAct}`: modifica una actividad existente.
+- `DELETE /alum/{id}/act/{idAct}`: elimina la actividad del alumno.
 
 Estas rutas solo son accesibles por el propio alumno o por sus tutores.
