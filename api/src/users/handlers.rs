@@ -23,8 +23,8 @@ use crate::db::{auth as auth_repository, users as repository};
 
 /// Creación de usuarios
 ///
-/// Permite a un administrador crear un usuario con su rol, clase y foto
-/// opcionales según corresponda.
+/// Los administradores pueden crear usuarios con cualquier rol. Los profesores
+/// solo pueden crear alumnos, que se asignan automáticamente a su tutoría.
 
 #[utoipa::path(
     post,
@@ -32,7 +32,8 @@ use crate::db::{auth as auth_repository, users as repository};
     request_body = NewUserRequest,
     responses(
         (status = 200),
-        (status = 401, description = "Token ausente, inválido o caducado")
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no puede crear usuarios con ese rol")
     ),
     security(("bearerAuth" = [])),
     tag = "users"
@@ -46,10 +47,16 @@ pub async fn create_user(
     let is_admin = auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let is_professor =
+        auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Profesor)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let role = user_data.role.unwrap_or(crate::auth::UserRole::Alumno);
 
-    if !is_admin {
+    if !is_admin && (!is_professor || !matches!(role, crate::auth::UserRole::Alumno)) {
         return Err(StatusCode::FORBIDDEN);
     }
+    let tutor_id = (is_professor && !is_admin).then_some(user.id.as_str());
 
     user_data.password = hash_password(&user_data.password).map_err(|_| StatusCode::BAD_REQUEST)?;
     let encrypted_photo = user_data
@@ -63,8 +70,9 @@ pub async fn create_user(
         &user_data.username,
         &user_data.password,
         encrypted_photo,
-        user_data.role,
+        role,
         user_data.class.as_deref(),
+        tutor_id,
     )
     .await
     .map_err(|error| match error {
