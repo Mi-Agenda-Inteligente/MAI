@@ -125,3 +125,5 @@ app.*.symbols
 .env.*
 !.env.example
 .idea/
+.idea/*
+.idea/workspace.xml
