@@ -80,16 +80,28 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
   Future<void> _addStudent() async {
     final created = await context.push<bool>('/tutor/users/new');
     if (created == true && mounted) {
+      _load();
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
+            backgroundColor: Colors.green.shade700,
             duration: const Duration(seconds: 6),
             content: Semantics(
               liveRegion: true,
-              child: const Text(
-                'Cuenta creada. La administradora tiene que asignártelo '
-                    'para que lo veas en tu lista.',
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_outline,
+                    color: Colors.white,
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Alumno creado correctamente. Se te ha asignado automáticamente',
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -228,6 +228,46 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       if (!mounted) return;
       // La API ya la ha borrado: ahora sí se quita de la lista.
       setState(() => _activities.removeWhere((a) => a.id == activity.id));
+
+      // Aviso grande y visible de que se ha eliminado (rojo con letras
+      // negras: el rojo claro da un contraste de 6:1 con el negro).
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFEF5350), // rojo claro
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            duration: const Duration(seconds: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Colors.black, width: 2),
+            ),
+            content: Semantics(
+              liveRegion: true, // los lectores de pantalla lo anuncian solos
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.delete_rounded,
+                    color: Colors.black,
+                    size: 36,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      'Actividad eliminada',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
     } on ApiException catch (e) {
       if (!mounted) return;
       // La actividad se queda en la lista y se avisa del motivo.
@@ -251,6 +291,18 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     final saved = await context.push<bool>(
       '/activities/form',
       extra: ActivityFormArgs(studentId: id),
+    );
+    if (saved == true && mounted) _load();
+  }
+
+  // Abre el formulario con la actividad ya rellena para modificarla. Si se
+  // guardó, el formulario devuelve true y aquí se recarga la lista.
+  Future<void> _editActivity(Activity activity) async {
+    final id = _studentId;
+    if (id == null) return;
+    final saved = await context.push<bool>(
+      '/activities/form',
+      extra: ActivityFormArgs(studentId: id, activity: activity),
     );
     if (saved == true && mounted) _load();
   }
@@ -433,6 +485,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           key: activity.id == _activities.first.id ? _firstCardKey : null,
           activity: activity,
           onDone: () => _markDone(activity),
+          onEdit: () => _editActivity(activity),
           onDelete: () => _confirmDelete(activity),
         ),
         const SizedBox(height: 36),
@@ -449,12 +502,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 class ActivityCard extends StatelessWidget {
   final Activity activity;
   final VoidCallback onDone;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const ActivityCard({
     super.key,
     required this.activity,
     required this.onDone,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -502,6 +557,18 @@ class ActivityCard extends StatelessWidget {
                     Text(activity.dateLabel, style: text.bodyLarge),
                   ],
                 ),
+              ),
+              const SizedBox(width: 12),
+              // Pincel: abre el formulario para modificar la actividad.
+              IconButton.filledTonal(
+                tooltip: 'Editar "${activity.title}"',
+                iconSize: 28,
+                constraints: const BoxConstraints(
+                  minWidth: 56,
+                  minHeight: 56,
+                ),
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit),
               ),
             ],
           ),
