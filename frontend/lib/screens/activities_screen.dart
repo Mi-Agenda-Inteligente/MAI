@@ -228,6 +228,46 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       if (!mounted) return;
       // La API ya la ha borrado: ahora sí se quita de la lista.
       setState(() => _activities.removeWhere((a) => a.id == activity.id));
+
+      // Aviso grande y visible de que se ha eliminado (rojo con letras
+      // negras: el rojo claro da un contraste de 6:1 con el negro).
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFEF5350), // rojo claro
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            duration: const Duration(seconds: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Colors.black, width: 2),
+            ),
+            content: Semantics(
+              liveRegion: true, // los lectores de pantalla lo anuncian solos
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.delete_rounded,
+                    color: Colors.black,
+                    size: 36,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      'Actividad eliminada',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
     } on ApiException catch (e) {
       if (!mounted) return;
       // La actividad se queda en la lista y se avisa del motivo.
