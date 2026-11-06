@@ -23,6 +23,12 @@ CREATE TABLE Alumno (
 -- );
 --
 --
+CREATE TABLE Opciones_Accesibilidad (
+     idOpc INTEGER PRIMARY KEY AUTOINCREMENT,
+     independencia BOOLEAN
+);
+
+
 -- CREATE TABLE Alumno_Tiene_Opciones (
 --     idAlum INTEGER,
 --     idOpc INTEGER,
@@ -109,19 +115,11 @@ CREATE TABLE Alumno_Completa_Actividad (
 );
 
 
-CREATE TABLE Pictogramas_Disponibles (
-    idPict INTEGER PRIMARY KEY AUTOINCREMENT,
-    Imagen BLOB NOT NULL,
-    Descripcion TEXT NOT NULL
-);
-
-
 CREATE TABLE Actividad_Tiene_Picto (
     idPict INTEGER,
     idActividad INTEGER,
     Orden INTEGER NOT NULL,
     PRIMARY KEY (idPict, idActividad),
-    FOREIGN KEY (idPict) REFERENCES Pictogramas_Disponibles(idPict),
     FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad)
 );
 
@@ -154,6 +152,5 @@ CREATE TABLE Actividad_Tiene_Picto (
 --     idPicto INTEGER,
 --     orden INTEGER NOT NULL,
 --     PRIMARY KEY (idPlan, idPicto),
---     FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan),
---     FOREIGN KEY (idPicto) REFERENCES Pictogramas_Disponibles(idPict)
+--     FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan)
 -- );
