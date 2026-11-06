@@ -195,6 +195,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
   // Pide confirmación y quita la actividad de la lista. Solo en la app:
   // la API no tiene endpoint para borrar, así que reaparece al recargar.
+  // Pide confirmación y borra la actividad en la API (DELETE). La tarjeta
+  // solo desaparece de la lista si la API confirma el borrado.
   Future<void> _confirmDelete(Activity activity) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -214,9 +216,30 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       ),
     );
 
-    if (ok == true && mounted) {
+    if (ok != true || !mounted) return;
+
+    final studentId = _studentId;
+    if (studentId == null) return;
+    // Se guarda la sesión antes del await para no usar el context después.
+    final session = context.read<Session>();
+
+    try {
+      await session.api.deleteActivity(studentId, activity.id);
+      if (!mounted) return;
+      // La API ya la ha borrado: ahora sí se quita de la lista.
       setState(() => _activities.removeWhere((a) => a.id == activity.id));
-      // TODO: borrar en la API cuando exista el endpoint.
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // La actividad se queda en la lista y se avisa del motivo.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Semantics(liveRegion: true, child: Text(e.message)),
+          ),
+        );
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) session.logout();
     }
   }
 

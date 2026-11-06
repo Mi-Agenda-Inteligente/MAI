@@ -351,6 +351,18 @@ class ApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// DELETE /alum/{id}/act/{idAct}. Borra una actividad. Responde 204, sin
+  /// cuerpo, así que no hay nada que leer: solo se comprueba que no falle.
+  Future<void> deleteActivity(String studentId, int activityId) async {
+    final res = await _send(
+          () => http.delete(
+        Uri.parse('$baseUrl/alum/$studentId/act/$activityId'),
+        headers: _headers,
+      ),
+    );
+    _check(res);
+  }
+
   /// Cuerpo común de crear y modificar (ActivityRequest). Los nombres de los
   /// campos son los de la API, en español.
   Map<String, dynamic> _activityBody(
