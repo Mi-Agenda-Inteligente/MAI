@@ -295,6 +295,18 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     if (saved == true && mounted) _load();
   }
 
+  // Abre el formulario con la actividad ya rellena para modificarla. Si se
+  // guardó, el formulario devuelve true y aquí se recarga la lista.
+  Future<void> _editActivity(Activity activity) async {
+    final id = _studentId;
+    if (id == null) return;
+    final saved = await context.push<bool>(
+      '/activities/form',
+      extra: ActivityFormArgs(studentId: id, activity: activity),
+    );
+    if (saved == true && mounted) _load();
+  }
+
   // endregion
 
   // region Interfaz
@@ -473,6 +485,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           key: activity.id == _activities.first.id ? _firstCardKey : null,
           activity: activity,
           onDone: () => _markDone(activity),
+          onEdit: () => _editActivity(activity),
           onDelete: () => _confirmDelete(activity),
         ),
         const SizedBox(height: 36),
@@ -489,12 +502,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 class ActivityCard extends StatelessWidget {
   final Activity activity;
   final VoidCallback onDone;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const ActivityCard({
     super.key,
     required this.activity,
     required this.onDone,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -542,6 +557,18 @@ class ActivityCard extends StatelessWidget {
                     Text(activity.dateLabel, style: text.bodyLarge),
                   ],
                 ),
+              ),
+              const SizedBox(width: 12),
+              // Pincel: abre el formulario para modificar la actividad.
+              IconButton.filledTonal(
+                tooltip: 'Editar "${activity.title}"',
+                iconSize: 28,
+                constraints: const BoxConstraints(
+                  minWidth: 56,
+                  minHeight: 56,
+                ),
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit),
               ),
             ],
           ),
