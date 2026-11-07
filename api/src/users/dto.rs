@@ -12,9 +12,6 @@ pub struct NewUserRequest {
     pub password: String,
     /// Rol del usuario que se va a crear. Si se omite, se usa `Alumno`.
     pub role: Option<crate::auth::UserRole>,
-    /// Identificador opcional de la clase para alumnos y profesores.
-    pub class: Option<String>,
-
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,

@@ -46,7 +46,6 @@ pub async fn create_user(
     password_hash: &str,
     encrypted_photo: Option<Vec<u8>>,
     role: UserRole,
-    class: Option<&str>,
     tutor_id: Option<&str>,
 ) -> std::result::Result<(), AdminDbError> {
     let user_id = Uuid::new_v4().to_string();
@@ -66,13 +65,6 @@ pub async fn create_user(
                 .bind(username)
                 .execute(&mut *transaction)
                 .await?;
-            if let Some(class) = class {
-                sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
-                    .bind(class)
-                    .bind(&user_id)
-                    .execute(&mut *transaction)
-                    .await?;
-            }
             if let Some(tutor_id) = tutor_id {
                 sqlx::query("INSERT INTO Tutoria (idTutor, idAlum) VALUES (?, ?)")
                     .bind(tutor_id)
@@ -100,15 +92,6 @@ pub async fn create_user(
                         .bind(&user_id)
                         .execute(&mut *transaction)
                         .await?;
-                    if let Some(class) = class {
-                        sqlx::query(
-                            "INSERT INTO Clase_Tiene_Profesor (idClase, idProfesor) VALUES (?, ?)",
-                        )
-                        .bind(class)
-                        .bind(&user_id)
-                        .execute(&mut *transaction)
-                        .await?;
-                    }
                 }
                 UserRole::Familiar => {
                     sqlx::query("INSERT INTO Familiar (idTutor) VALUES (?)")
@@ -551,7 +534,6 @@ mod tests {
             "password-hash",
             Some(vec![1, 2, 3]),
             UserRole::Admin,
-            None,
             None,
         )
         .await

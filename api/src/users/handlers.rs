@@ -71,7 +71,6 @@ pub async fn create_user(
         &user_data.password,
         encrypted_photo,
         role,
-        user_data.class.as_deref(),
         tutor_id,
     )
     .await
