@@ -88,7 +88,6 @@ async fn setup_debug() -> Result<api::crypto::EncryptionKey, StartupError> {
 
     let regenerate = Confirm::new()
         .with_prompt("¿Quieres regenerar la base de datos? Esto eliminará los datos existentes.")
-        .default(false)
         .interact()?;
     if regenerate {
         let make_backup = Confirm::new()
