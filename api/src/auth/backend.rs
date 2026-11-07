@@ -19,7 +19,7 @@ impl Backend {
     /// Durante el arranque, el backend se crea con el pool que comparte la
     /// aplicación y se entrega a la capa de autenticación:
     ///
-    /// ```no_run
+    /// ```text
     /// # async fn run() -> Result<(), api::db::DbError> {
     /// let pool = api::db::connect().await?;
     /// let backend = api::auth::backend::Backend::new(pool);
@@ -67,102 +67,5 @@ impl AuthnBackend for Backend {
         repository::find_by_id(&self.pool, user_id)
             .await
             .map_err(std::io::Error::other)
-    }
-}
-
-#[cfg(test)]
-/// Tests unitarios del backend de autenticación.
-mod tests {
-    use sqlx::{SqlitePool, sqlite::SqlitePoolOptions};
-
-    use axum_login::AuthnBackend;
-
-    use super::Backend;
-    use crate::auth::{dto::Credentials, password::hash_password};
-
-    async fn backend() -> Backend {
-        let pool: SqlitePool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .expect("database should be available");
-
-        sqlx::raw_sql(
-            "CREATE TABLE Usuario (
-                uuid TEXT PRIMARY KEY,
-                Usuario TEXT UNIQUE NOT NULL,
-                Contrasena TEXT NOT NULL
-            );
-            CREATE TABLE Administrador (
-                idTutor TEXT PRIMARY KEY
-            );",
-        )
-        .execute(&pool)
-        .await
-        .expect("tables should be created");
-
-        let password_hash = hash_password("secret").expect("hashing should succeed");
-        sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
-            .bind("admin")
-            .bind("admin")
-            .bind(password_hash)
-            .execute(&pool)
-            .await
-            .expect("user should be inserted");
-        sqlx::query("INSERT INTO Administrador (idTutor) VALUES ('admin')")
-            .execute(&pool)
-            .await
-            .expect("administrator should be inserted");
-
-        Backend::new(pool)
-    }
-
-    #[tokio::test]
-    /// Comprueba la autenticación con credenciales válidas.
-    async fn authenticate_returns_the_user_for_valid_credentials() {
-        let backend = backend().await;
-
-        let user = backend
-            .authenticate(Credentials {
-                username: "admin".to_owned(),
-                password: "secret".to_owned(),
-            })
-            .await
-            .expect("authentication should succeed")
-            .expect("credentials should be valid");
-
-        assert_eq!(user.id, "admin");
-        assert_eq!(user.username, "admin");
-    }
-
-    #[tokio::test]
-    /// Comprueba que las credenciales incorrectas no autentican al usuario.
-    async fn authenticate_rejects_invalid_credentials() {
-        let backend = backend().await;
-
-        assert!(
-            backend
-                .authenticate(Credentials {
-                    username: "admin".to_owned(),
-                    password: "wrong".to_owned(),
-                })
-                .await
-                .expect("authentication should succeed")
-                .is_none()
-        );
-    }
-
-    #[tokio::test]
-    /// Comprueba la recuperación del usuario.
-    async fn get_user_and_is_admin_use_the_user_id() {
-        let backend = backend().await;
-
-        let user = backend
-            .get_user(&"admin".to_owned())
-            .await
-            .expect("user lookup should succeed")
-            .expect("user should exist");
-
-        assert_eq!(user.username, "admin");
     }
 }

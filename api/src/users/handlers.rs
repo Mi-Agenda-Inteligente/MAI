@@ -32,6 +32,7 @@ use crate::db::{auth as auth_repository, users as repository};
     request_body = NewUserRequest,
     responses(
         (status = 200),
+        (status = 400, description = "El nombre o la contraseña no son válidos"),
         (status = 401, description = "Token ausente, inválido o caducado"),
         (status = 403, description = "El usuario no puede crear usuarios con ese rol"),
         (status = 409, description = "El nombre de usuario ya está registrado")
@@ -56,6 +57,9 @@ pub async fn create_user(
 
     if !is_admin && (!is_professor || !matches!(role, crate::auth::UserRole::Alumno)) {
         return Err(StatusCode::FORBIDDEN);
+    }
+    if user_data.username.trim().is_empty() || user_data.password.is_empty() {
+        return Err(StatusCode::BAD_REQUEST);
     }
     let tutor_id = (is_professor && !is_admin).then_some(user.id.as_str());
 
@@ -203,6 +207,7 @@ pub async fn get_user(
     request_body = UpdateUserRequest,
     responses(
         (status = 204),
+        (status = 400, description = "El nombre de usuario no es válido"),
         (status = 401, description = "Token ausente, inválido o caducado"),
         (status = 403, description = "El usuario no puede editar este usuario"),
         (status = 404, description = "Usuario no encontrado")
@@ -228,6 +233,13 @@ pub async fn update_user(
     if !is_admin && (actor.id != id || matches!(target.role, crate::auth::UserRole::Alumno)) {
         return Err(StatusCode::FORBIDDEN);
     }
+    if user_data
+        .username
+        .as_deref()
+        .is_some_and(|username| username.trim().is_empty())
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
 
     let encrypted_photo = user_data
         .foto
@@ -245,7 +257,16 @@ pub async fn update_user(
         target.role,
     )
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(|error| match error {
+        repository::AdminDbError::Database(sqlx::Error::Database(error))
+            if error.is_unique_violation() =>
+        {
+            StatusCode::CONFLICT
+        }
+        repository::AdminDbError::Database(_) | repository::AdminDbError::UnknownRole { .. } => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+    })?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -286,6 +307,9 @@ pub async fn change_password(
 
     if !is_admin && actor.id != id {
         return Err(StatusCode::FORBIDDEN);
+    }
+    if password_data.new_password.is_empty() {
+        return Err(StatusCode::BAD_REQUEST);
     }
 
     if !is_admin {

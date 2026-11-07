@@ -1,0 +1,182 @@
+mod common;
+
+use api::{
+    alum::activity::ActivityRequest,
+    db::activity::{ActivityDbError, create, delete, get, list, update},
+};
+use common::database;
+
+async fn add_student(pool: &sqlx::SqlitePool, id: &str) {
+    sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, 'hash')")
+        .bind(id)
+        .bind(id)
+        .execute(pool)
+        .await
+        .expect("student user should be inserted");
+    sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES (?, ?)")
+        .bind(id)
+        .bind(id)
+        .execute(pool)
+        .await
+        .expect("student should be inserted");
+}
+
+fn activity(fecha: &str, descripcion: Option<&str>) -> ActivityRequest {
+    ActivityRequest {
+        fecha: fecha.to_owned(),
+        hora_inicio: "10:00".to_owned(),
+        hora_final: "11:00".to_owned(),
+        descripcion: descripcion.map(str::to_owned),
+    }
+}
+
+#[tokio::test]
+async fn activity_crud_preserves_optional_description_and_orders_results() {
+    let pool = database().await;
+    add_student(&pool, "student").await;
+    assert!(
+        list(&pool, "student")
+            .await
+            .expect("empty list should succeed")
+            .is_empty()
+    );
+
+    let later = create(&pool, "student", &activity("2026-11-02", None))
+        .await
+        .expect("activity should be created");
+    let earlier = create(&pool, "student", &activity("2026-11-01", Some("inicio")))
+        .await
+        .expect("activity should be created");
+    assert_eq!(later.descripcion, None);
+    assert_eq!(earlier.descripcion.as_deref(), Some("inicio"));
+
+    let listed = list(&pool, "student")
+        .await
+        .expect("activity list should succeed");
+    assert_eq!(listed.len(), 2);
+    assert_eq!(listed[0].id, earlier.id);
+    assert_eq!(listed[1].id, later.id);
+
+    let updated = update(
+        &pool,
+        "student",
+        later.id,
+        &activity("2026-11-03", Some("actualizada")),
+    )
+    .await
+    .expect("activity should be updated");
+    assert_eq!(updated.fecha, "2026-11-03");
+    assert_eq!(updated.descripcion.as_deref(), Some("actualizada"));
+    assert_eq!(
+        get(&pool, "student", later.id)
+            .await
+            .expect("activity should be queryable")
+            .descripcion
+            .as_deref(),
+        Some("actualizada")
+    );
+
+    delete(&pool, "student", later.id)
+        .await
+        .expect("activity should be deleted");
+    assert!(matches!(
+        get(&pool, "student", later.id).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+}
+
+#[tokio::test]
+async fn activity_operations_report_missing_students_and_activity_links() {
+    let pool = database().await;
+    assert!(matches!(
+        create(&pool, "missing", &activity("2026-11-01", None)).await,
+        Err(ActivityDbError::StudentNotFound)
+    ));
+    assert!(
+        list(&pool, "missing")
+            .await
+            .expect("listing a missing student should be empty")
+            .is_empty()
+    );
+    assert!(matches!(
+        get(&pool, "missing", 1).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+    assert!(matches!(
+        update(&pool, "missing", 1, &activity("2026-11-01", None)).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+    assert!(matches!(
+        delete(&pool, "missing", 1).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+}
+
+#[tokio::test]
+async fn deleting_one_students_link_keeps_activity_used_by_another_student() {
+    let pool = database().await;
+    add_student(&pool, "student-one").await;
+    add_student(&pool, "student-two").await;
+    let created = create(&pool, "student-one", &activity("2026-11-01", None))
+        .await
+        .expect("activity should be created");
+    sqlx::query(
+        "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
+         VALUES ('student-two', ?, FALSE)",
+    )
+    .bind(created.id)
+    .execute(&pool)
+    .await
+    .expect("second student should share the activity");
+
+    delete(&pool, "student-one", created.id)
+        .await
+        .expect("first assignment should be removed");
+    assert_eq!(
+        get(&pool, "student-two", created.id)
+            .await
+            .expect("shared activity should remain")
+            .id,
+        created.id
+    );
+    assert!(matches!(
+        get(&pool, "student-one", created.id).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+}
+
+#[tokio::test]
+async fn activity_repository_propagates_schema_errors() {
+    let pool = database().await;
+    add_student(&pool, "student").await;
+    sqlx::query("DROP TABLE Actividad")
+        .execute(&pool)
+        .await
+        .expect("activity table should be dropped");
+    sqlx::query("DROP TABLE Alumno_Completa_Actividad")
+        .execute(&pool)
+        .await
+        .expect("activity relationship table should be dropped");
+    let value = activity("2026-11-01", None);
+
+    assert!(matches!(
+        list(&pool, "student").await,
+        Err(ActivityDbError::Database(_))
+    ));
+    assert!(matches!(
+        create(&pool, "student", &value).await,
+        Err(ActivityDbError::Database(_))
+    ));
+    assert!(matches!(
+        get(&pool, "student", 1).await,
+        Err(ActivityDbError::Database(_))
+    ));
+    assert!(matches!(
+        update(&pool, "student", 1, &value).await,
+        Err(ActivityDbError::Database(_))
+    ));
+    assert!(matches!(
+        delete(&pool, "student", 1).await,
+        Err(ActivityDbError::Database(_))
+    ));
+}

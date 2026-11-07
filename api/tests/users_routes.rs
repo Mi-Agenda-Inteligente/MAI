@@ -1,0 +1,481 @@
+mod common;
+
+use axum::http::StatusCode;
+
+use common::{admin_token, app, login_token, send, student_token};
+
+#[tokio::test]
+async fn create_user_defaults_to_student_and_duplicate_names_conflict() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"new-student","password":"secret","class":"1"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    assert!(login_token(&app, "new-student", "secret").await.len() > 10);
+
+    let created = send(
+        &app,
+        "GET",
+        "/users?username=new-student",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::OK);
+    let created: serde_json::Value = serde_json::from_str(&common::response_text(created).await)
+        .expect("users response should be JSON");
+    assert_eq!(created[0]["role"], "Alumno");
+    assert!(created[0]["class"].is_null());
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"new-student","password":"another-secret"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::CONFLICT
+    );
+}
+
+#[tokio::test]
+async fn professors_can_create_only_students_and_access_their_tutees() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"teacher","password":"secret","role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let teacher = login_token(&app, "teacher", "secret").await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&teacher),
+            Some(r#"{"username":"tutee","password":"secret"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    for role in ["Admin", "Profesor", "Familiar"] {
+        assert_eq!(
+            send(
+                &app,
+                "POST",
+                "/users",
+                Some(&teacher),
+                Some(&format!(
+                    r#"{{"username":"blocked-{role}","password":"secret","role":"{role}"}}"#
+                ))
+            )
+            .await
+            .status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    let students = send(&app, "GET", "/alum", Some(&teacher), None).await;
+    assert_eq!(students.status(), StatusCode::OK);
+    let students: serde_json::Value = serde_json::from_str(&common::response_text(students).await)
+        .expect("student list should be JSON");
+    assert_eq!(students.as_array().map(Vec::len), Some(1));
+    assert_eq!(students[0]["username"], "tutee");
+    let tutee_id = students[0]["id"]
+        .as_str()
+        .expect("tutee id should be a string");
+
+    assert_eq!(
+        send(&app, "GET", "/users/student-user", Some(&teacher), None)
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(
+            &app,
+            "GET",
+            &format!("/users/{tutee_id}"),
+            Some(&teacher),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn user_listing_is_admin_only_and_filters_are_composable() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    assert_eq!(
+        send(&app, "GET", "/users", Some(&student), None)
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "GET", "/users", None, None).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+
+    let filtered = send(
+        &app,
+        "GET",
+        "/users?username=tud&role=Alumno",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(filtered.status(), StatusCode::OK);
+    let filtered: serde_json::Value = serde_json::from_str(&common::response_text(filtered).await)
+        .expect("filtered users response should be JSON");
+    assert_eq!(filtered.as_array().map(Vec::len), Some(1));
+    assert_eq!(filtered[0]["username"], "student");
+
+    let empty = send(&app, "GET", "/users?username=missing", Some(&admin), None).await;
+    assert_eq!(empty.status(), StatusCode::OK);
+    assert_eq!(
+        serde_json::from_str::<Vec<serde_json::Value>>(&common::response_text(empty).await)
+            .expect("empty user list should be JSON")
+            .len(),
+        0
+    );
+    let injected = send(
+        &app,
+        "GET",
+        "/users?username=%27%20OR%201%3D1%20--",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(injected.status(), StatusCode::OK);
+    assert!(
+        serde_json::from_str::<Vec<serde_json::Value>>(&common::response_text(injected).await)
+            .expect("injection-like search should return a JSON list")
+            .is_empty()
+    );
+    assert_eq!(
+        send(&app, "GET", "/users?role=unknown", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[tokio::test]
+async fn user_detail_enforces_access_and_decrypts_photo() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    let own_student = send(&app, "GET", "/users/student-user", Some(&student), None).await;
+    assert_eq!(own_student.status(), StatusCode::OK);
+    let own_student: serde_json::Value =
+        serde_json::from_str(&common::response_text(own_student).await)
+            .expect("user response should be JSON");
+    assert_eq!(own_student["username"], "student");
+
+    assert_eq!(
+        send(&app, "GET", "/users/admin-user", Some(&student), None)
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "GET", "/users/missing", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+
+    let admin_user = send(&app, "GET", "/users/admin-user", Some(&admin), None).await;
+    assert_eq!(admin_user.status(), StatusCode::OK);
+    let admin_user: serde_json::Value =
+        serde_json::from_str(&common::response_text(admin_user).await)
+            .expect("user response should be JSON");
+    assert_eq!(admin_user["foto"], "YWRtaW4tcGhvdG8=");
+    assert_eq!(admin_user["role"], "Admin");
+}
+
+#[tokio::test]
+async fn user_routes_return_internal_errors_for_corrupt_ciphertext_or_schema() {
+    let (app, pool) = common::app_with_pool().await;
+    let admin = admin_token(&app).await;
+
+    sqlx::query("UPDATE Usuario SET foto = ? WHERE uuid = 'admin-user'")
+        .bind(vec![1_u8, 2, 3])
+        .execute(&pool)
+        .await
+        .expect("corrupt photo should be stored for this test");
+    assert_eq!(
+        send(&app, "GET", "/users/admin-user", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+
+    sqlx::query("DROP TABLE Administrador")
+        .execute(&pool)
+        .await
+        .expect("role table should be dropped");
+    assert_eq!(
+        send(&app, "GET", "/users", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+}
+
+#[tokio::test]
+async fn profile_updates_allow_admin_to_change_username_photo_and_class() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user",
+            Some(&admin),
+            Some(r#"{"username":"admin"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user",
+            Some(&admin),
+            Some(r#"{"username":"renamed-student","class":"2","foto":"bmV3LXBob3Rv"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert!(
+        login_token(&app, "renamed-student", "student-secret")
+            .await
+            .len()
+            > 10
+    );
+
+    let user = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
+    let user: serde_json::Value =
+        serde_json::from_str(&common::response_text(user).await).expect("user should be JSON");
+    assert_eq!(user["class"], "Segundo");
+    assert_eq!(user["foto"], "bmV3LXBob3Rv");
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user",
+            Some(&student),
+            Some(r#"{"username":"not-allowed"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "POST", "/users/missing", Some(&admin), Some("{}"))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn password_changes_check_permissions_and_current_password() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/password",
+            Some(&student),
+            Some(r#"{"new_password":"changed"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/password",
+            Some(&student),
+            Some(r#"{"current_password":"wrong","new_password":"changed"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/admin-user/password",
+            Some(&student),
+            Some(r#"{"new_password":"changed"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/password",
+            Some(&admin),
+            Some(r#"{"new_password":"admin-reset"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(&app, "GET", "/auth/me", Some(&student), None)
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let updated_student_token = login_token(&app, "student", "admin-reset").await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/password",
+            Some(&updated_student_token),
+            Some(r#"{"current_password":"wrong","new_password":"next"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/password",
+            Some(&updated_student_token),
+            Some(r#"{"current_password":"admin-reset","new_password":"next"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert!(login_token(&app, "student", "next").await.len() > 10);
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/missing/password",
+            Some(&admin),
+            Some(r#"{"new_password":"changed"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn role_changes_cover_permissions_missing_users_and_last_admin() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/role",
+            Some(&student),
+            Some(r#"{"role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/missing/role",
+            Some(&admin),
+            Some(r#"{"role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/admin-user/role",
+            Some(&admin),
+            Some(r#"{"role":"Familiar"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::CONFLICT
+    );
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/role",
+            Some(&admin),
+            Some(r#"{"role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert!(login_token(&app, "student", "student-secret").await.len() > 10);
+    let promoted = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
+    let promoted: serde_json::Value = serde_json::from_str(&common::response_text(promoted).await)
+        .expect("user response should be JSON");
+    assert_eq!(promoted["role"], "Profesor");
+    assert!(promoted["class"].is_null());
+}
