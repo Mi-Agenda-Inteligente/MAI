@@ -259,6 +259,23 @@ async fn admin_get_users_and_create_user_routes_work() {
         .expect("tutor creation request should succeed");
     assert_eq!(tutor_created.status(), StatusCode::OK);
 
+    let duplicate_username = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users")
+                .header("authorization", bearer(&token))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"username":"familiar","password":"secret","role":"Familiar"}"#,
+                ))
+                .expect("duplicate user creation request should be valid"),
+        )
+        .await
+        .expect("duplicate user creation request should succeed");
+    assert_eq!(duplicate_username.status(), StatusCode::CONFLICT);
+
     let student_without_class = app
         .clone()
         .oneshot(
