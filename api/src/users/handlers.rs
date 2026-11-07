@@ -33,7 +33,8 @@ use crate::db::{auth as auth_repository, users as repository};
     responses(
         (status = 200),
         (status = 401, description = "Token ausente, inválido o caducado"),
-        (status = 403, description = "El usuario no puede crear usuarios con ese rol")
+        (status = 403, description = "El usuario no puede crear usuarios con ese rol"),
+        (status = 409, description = "El nombre de usuario ya está registrado")
     ),
     security(("bearerAuth" = [])),
     tag = "users"
@@ -75,6 +76,11 @@ pub async fn create_user(
     )
     .await
     .map_err(|error| match error {
+        repository::AdminDbError::Database(sqlx::Error::Database(error))
+            if error.is_unique_violation() =>
+        {
+            StatusCode::CONFLICT
+        }
         repository::AdminDbError::Database(_) | repository::AdminDbError::UnknownRole { .. } => {
             StatusCode::INTERNAL_SERVER_ERROR
         }
