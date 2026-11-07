@@ -1,0 +1,305 @@
+mod common;
+
+use axum::http::StatusCode;
+
+use common::{admin_token, app, login_token, response_text, send, student_token};
+
+#[tokio::test]
+async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
+    let app = app().await;
+    for (method, uri, body) in [
+        ("GET", "/alum", None),
+        (
+            "POST",
+            "/alum",
+            Some(r#"{"student_id":"student-user","tutor_id":"admin-user"}"#),
+        ),
+        ("GET", "/alum/student-user/act", None),
+        (
+            "POST",
+            "/alum/student-user/act",
+            Some(r#"{"fecha":"2026-01-01","hora_inicio":"10:00","hora_final":"11:00"}"#),
+        ),
+        ("GET", "/alum/student-user/act/1", None),
+        (
+            "POST",
+            "/alum/student-user/act/1",
+            Some(r#"{"fecha":"2026-01-01","hora_inicio":"10:00","hora_final":"11:00"}"#),
+        ),
+        ("DELETE", "/alum/student-user/act/1", None),
+    ] {
+        assert_eq!(
+            send(&app, method, uri, None, body).await.status(),
+            StatusCode::UNAUTHORIZED,
+            "{method} {uri} should require authentication"
+        );
+    }
+
+    let admin = admin_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum",
+            Some(&admin),
+            Some(r#"{"student_id":"student-user"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum/student-user/act",
+            Some(&admin),
+            Some(r#"{"fecha":"2026-01-01"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}
+
+#[tokio::test]
+async fn student_assignment_is_admin_only_and_idempotent() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    for _ in 0..2 {
+        assert_eq!(
+            send(
+                &app,
+                "POST",
+                "/alum",
+                Some(&admin),
+                Some(r#"{"student_id":"student-user","tutor_id":"admin-user"}"#)
+            )
+            .await
+            .status(),
+            StatusCode::NO_CONTENT
+        );
+    }
+
+    let students = send(&app, "GET", "/alum", Some(&admin), None).await;
+    assert_eq!(students.status(), StatusCode::OK);
+    let students: serde_json::Value =
+        serde_json::from_str(&response_text(students).await).expect("student list should be JSON");
+    assert_eq!(students.as_array().map(Vec::len), Some(1));
+    assert_eq!(students[0]["id"], "student-user");
+    assert_eq!(students[0]["class"], "Primero");
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum",
+            Some(&student),
+            Some(r#"{"student_id":"student-user","tutor_id":"admin-user"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "GET", "/alum", Some(&student), None)
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum",
+            Some(&admin),
+            Some(r#"{"student_id":"missing","tutor_id":"admin-user"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum",
+            Some(&admin),
+            Some(r#"{"student_id":"student-user","tutor_id":"missing"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum",
+            Some(&admin),
+            Some(r#"{"student_id":"student-user","tutor_id":"admin-user"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    assert_eq!(
+        send(&app, "GET", "/alum/missing/act", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(&app, "GET", "/alum/student-user/act/-1", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(
+            &app,
+            "GET",
+            "/alum/student-user/act/not-a-number",
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    let activity = send(
+        &app,
+        "POST",
+        "/alum/student-user/act",
+        Some(&admin),
+        Some(
+            r#"{"fecha":"2026-11-03","hora_inicio":"10:00","hora_final":"11:00","descripcion":"Actividad inicial"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(activity.status(), StatusCode::CREATED);
+    let activity: serde_json::Value =
+        serde_json::from_str(&response_text(activity).await).expect("activity should be JSON");
+    let id = activity["id"]
+        .as_i64()
+        .expect("activity id should be numeric");
+
+    let listed = send(&app, "GET", "/alum/student-user/act", Some(&student), None).await;
+    assert_eq!(listed.status(), StatusCode::OK);
+    let listed: serde_json::Value =
+        serde_json::from_str(&response_text(listed).await).expect("activity list should be JSON");
+    assert_eq!(listed.as_array().map(Vec::len), Some(1));
+
+    let updated = send(
+        &app,
+        "POST",
+        &format!("/alum/student-user/act/{id}"),
+        Some(&student),
+        Some(
+            r#"{"fecha":"2026-11-04","hora_inicio":"12:00","hora_final":"13:00","descripcion":"Modificada"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(updated.status(), StatusCode::OK);
+    let updated: serde_json::Value =
+        serde_json::from_str(&response_text(updated).await).expect("activity should be JSON");
+    assert_eq!(updated["descripcion"], "Modificada");
+
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            &format!("/alum/student-user/act/{id}"),
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(
+            &app,
+            "GET",
+            &format!("/alum/student-user/act/{id}"),
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    for (method, body) in [
+        (
+            "POST",
+            Some(r#"{"fecha":"2026-01-01","hora_inicio":"10:00","hora_final":"11:00"}"#),
+        ),
+        ("DELETE", None),
+    ] {
+        assert_eq!(
+            send(
+                &app,
+                method,
+                "/alum/student-user/act/999",
+                Some(&admin),
+                body
+            )
+            .await
+            .status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+}
+
+#[tokio::test]
+async fn unrelated_tutor_cannot_access_another_students_activities() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"familiar","password":"secret","role":"Familiar"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+
+    let familiar = login_token(&app, "familiar", "secret").await;
+    let list = send(&app, "GET", "/alum", Some(&familiar), None).await;
+    assert_eq!(list.status(), StatusCode::OK);
+    assert!(
+        serde_json::from_str::<Vec<serde_json::Value>>(&response_text(list).await)
+            .expect("empty tutor list should be JSON")
+            .is_empty()
+    );
+    for (method, uri, body) in [
+        ("GET", "/alum/student-user/act", None),
+        (
+            "POST",
+            "/alum/student-user/act",
+            Some(r#"{"fecha":"x","hora_inicio":"x","hora_final":"x"}"#),
+        ),
+    ] {
+        assert_eq!(
+            send(&app, method, uri, Some(&familiar), body)
+                .await
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+}

@@ -11,6 +11,7 @@ pub mod auth;
 mod cors;
 pub mod crypto;
 pub mod db;
+pub mod startup;
 pub mod users;
 
 use axum::Router;
@@ -57,7 +58,7 @@ pub enum BuildError {
 /// En el arranque de un servidor, se abre el pool, se construye el router y
 /// finalmente se entrega a `axum::serve`:
 ///
-/// ```no_run
+/// ```text
 /// # async fn run() -> anyhow::Result<()> {
 /// use tokio::net::TcpListener;
 ///

@@ -1,0 +1,354 @@
+mod common;
+
+use api::{
+    auth::UserRole,
+    db::auth::has_role,
+    db::users::{
+        AdminDbError, UpdateRoleError, create_user, get_user, get_users, update_password,
+        update_role, update_user,
+    },
+};
+use common::database;
+
+async fn insert_user(pool: &sqlx::SqlitePool, id: &str, username: &str) {
+    sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, ?)")
+        .bind(id)
+        .bind(username)
+        .bind("stored-hash")
+        .execute(pool)
+        .await
+        .expect("user should be inserted");
+}
+
+#[tokio::test]
+async fn create_user_inserts_each_role_and_optional_tutor_relationship() {
+    let pool = database().await;
+    create_user(&pool, "teacher", "hash", None, UserRole::Profesor, None)
+        .await
+        .expect("teacher should be created");
+    let teacher_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'teacher'")
+            .fetch_one(&pool)
+            .await
+            .expect("teacher id should be queryable");
+    create_user(
+        &pool,
+        "student",
+        "hash",
+        Some(vec![1, 2, 3]),
+        UserRole::Alumno,
+        Some(&teacher_id),
+    )
+    .await
+    .expect("student should be created");
+    for (username, role) in [("family", UserRole::Familiar), ("admin", UserRole::Admin)] {
+        create_user(&pool, username, "hash", None, role, None)
+            .await
+            .expect("user should be created");
+    }
+
+    let role_counts: (i64, i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            (SELECT COUNT(*) FROM Usuario),
+            (SELECT COUNT(*) FROM Alumno),
+            (SELECT COUNT(*) FROM Profesor),
+            (SELECT COUNT(*) FROM Familiar),
+            (SELECT COUNT(*) FROM Administrador)",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("role counts should be queryable");
+    assert_eq!(role_counts, (4, 1, 1, 1, 1));
+    let tutored_students: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Tutoria")
+        .fetch_one(&pool)
+        .await
+        .expect("tutoria should be queryable");
+    assert_eq!(tutored_students, 1);
+    let users = get_users(&pool, None, None)
+        .await
+        .expect("all roles should map to user records");
+    let roles = users
+        .into_iter()
+        .map(|user| (user.username, user.role))
+        .collect::<std::collections::HashMap<_, _>>();
+    for (username, role) in [
+        ("admin", UserRole::Admin),
+        ("teacher", UserRole::Profesor),
+        ("family", UserRole::Familiar),
+        ("student", UserRole::Alumno),
+    ] {
+        assert_eq!(
+            roles.get(username).map(ToString::to_string),
+            Some(role.to_string())
+        );
+    }
+}
+
+#[tokio::test]
+async fn duplicate_create_rolls_back_without_orphan_role_records() {
+    let pool = database().await;
+    create_user(&pool, "same", "hash", None, UserRole::Admin, None)
+        .await
+        .expect("initial user should be created");
+    let error = create_user(&pool, "same", "hash", None, UserRole::Alumno, None)
+        .await
+        .expect_err("duplicate name should fail");
+    assert!(matches!(
+        error,
+        AdminDbError::Database(sqlx::Error::Database(ref error)) if error.is_unique_violation()
+    ));
+
+    let counts: (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM Usuario),
+                (SELECT COUNT(*) FROM Alumno),
+                (SELECT COUNT(*) FROM Tutor)",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("record counts should be queryable");
+    assert_eq!(counts, (1, 0, 1));
+}
+
+#[tokio::test]
+async fn user_queries_filter_by_partial_name_and_role_and_report_unknown_roles() {
+    let pool = database().await;
+    create_user(&pool, "student-one", "hash", None, UserRole::Alumno, None)
+        .await
+        .expect("student should be created");
+    create_user(&pool, "teacher-one", "hash", None, UserRole::Profesor, None)
+        .await
+        .expect("teacher should be created");
+    let students = get_users(&pool, Some("dent"), Some(UserRole::Alumno))
+        .await
+        .expect("filters should succeed");
+    assert_eq!(students.len(), 1);
+    assert_eq!(students[0].username, "student-one");
+    assert!(matches!(students[0].role, UserRole::Alumno));
+    assert!(
+        get_users(&pool, Some("absent"), None)
+            .await
+            .expect("no-match query should succeed")
+            .is_empty()
+    );
+
+    insert_user(&pool, "roleless", "roleless").await;
+    assert!(matches!(
+        get_users(&pool, None, None).await,
+        Err(AdminDbError::UnknownRole { user_id }) if user_id == "roleless"
+    ));
+    assert!(matches!(
+        get_user(&pool, "roleless").await,
+        Err(AdminDbError::UnknownRole { user_id }) if user_id == "roleless"
+    ));
+    assert!(
+        get_user(&pool, "missing")
+            .await
+            .expect("unknown id query should succeed")
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn get_user_returns_photo_and_class_for_student() {
+    let pool = database().await;
+    insert_user(&pool, "student", "student").await;
+    sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES ('student', 'student')")
+        .execute(&pool)
+        .await
+        .expect("student role should be inserted");
+    sqlx::query("UPDATE Usuario SET foto = ? WHERE uuid = 'student'")
+        .bind(vec![1_u8, 2, 3])
+        .execute(&pool)
+        .await
+        .expect("photo should be stored");
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (1, 'Primero')")
+        .execute(&pool)
+        .await
+        .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (1, 'student')")
+        .execute(&pool)
+        .await
+        .expect("student class should be inserted");
+
+    let user = get_user(&pool, "student")
+        .await
+        .expect("user query should succeed")
+        .expect("user should exist");
+    assert_eq!(user.foto, Some(vec![1, 2, 3]));
+    assert_eq!(user.class.as_deref(), Some("Primero"));
+}
+
+#[tokio::test]
+async fn update_user_and_password_persist_changes_and_roll_back_invalid_class_changes() {
+    let pool = database().await;
+    insert_user(&pool, "student", "student").await;
+    sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES ('student', 'student')")
+        .execute(&pool)
+        .await
+        .expect("student role should be inserted");
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (1, 'Primero')")
+        .execute(&pool)
+        .await
+        .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (2, 'Segundo')")
+        .execute(&pool)
+        .await
+        .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (1, 'student')")
+        .execute(&pool)
+        .await
+        .expect("student class should be inserted");
+    update_user(
+        &pool,
+        "student",
+        Some("renamed"),
+        Some(&[9, 8, 7]),
+        Some("2"),
+        UserRole::Alumno,
+    )
+    .await
+    .expect("valid update should succeed");
+
+    let user = get_user(&pool, "student")
+        .await
+        .expect("user query should succeed")
+        .expect("user should exist");
+    assert_eq!(user.username, "renamed");
+    assert_eq!(user.foto, Some(vec![9, 8, 7]));
+    assert_eq!(user.class.as_deref(), Some("Segundo"));
+    let relation_username: String =
+        sqlx::query_scalar("SELECT Usuario FROM Alumno WHERE idAlum = 'student'")
+            .fetch_one(&pool)
+            .await
+            .expect("role username should be updated");
+    assert_eq!(relation_username, "renamed");
+
+    let invalid = update_user(
+        &pool,
+        "student",
+        Some("rolled-back"),
+        Some(&[0]),
+        Some("missing-class"),
+        UserRole::Alumno,
+    )
+    .await;
+    assert!(matches!(invalid, Err(AdminDbError::Database(_))));
+    let user = get_user(&pool, "student")
+        .await
+        .expect("user query should succeed")
+        .expect("user should exist");
+    assert_eq!(user.username, "renamed");
+    assert_eq!(user.foto, Some(vec![9, 8, 7]));
+
+    update_password(&pool, "student", "new-hash")
+        .await
+        .expect("password update should succeed");
+    let password: String =
+        sqlx::query_scalar("SELECT Contrasena FROM Usuario WHERE uuid = 'student'")
+            .fetch_one(&pool)
+            .await
+            .expect("password should be queryable");
+    assert_eq!(password, "new-hash");
+}
+
+#[tokio::test]
+async fn role_change_handles_missing_user_last_admin_and_transitions() {
+    let pool = database().await;
+    create_user(&pool, "sole-admin", "hash", None, UserRole::Admin, None)
+        .await
+        .expect("admin should be created");
+    let admin_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'sole-admin'")
+            .fetch_one(&pool)
+            .await
+            .expect("admin id should be queryable");
+
+    assert!(matches!(
+        update_role(&pool, "missing", UserRole::Profesor).await,
+        Err(UpdateRoleError::UserNotFound)
+    ));
+    assert!(matches!(
+        update_role(&pool, &admin_id, UserRole::Familiar).await,
+        Err(UpdateRoleError::LastAdministrator)
+    ));
+    assert!(
+        has_role(&pool, &admin_id, UserRole::Admin)
+            .await
+            .expect("role query should succeed")
+    );
+
+    create_user(&pool, "student", "hash", None, UserRole::Alumno, None)
+        .await
+        .expect("student should be created");
+    let student_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'student'")
+            .fetch_one(&pool)
+            .await
+            .expect("student id should be queryable");
+    update_role(&pool, &student_id, UserRole::Profesor)
+        .await
+        .expect("promotion should succeed");
+    assert!(
+        has_role(&pool, &student_id, UserRole::Profesor)
+            .await
+            .expect("role query should succeed")
+    );
+    assert!(
+        !has_role(&pool, &student_id, UserRole::Alumno)
+            .await
+            .expect("role query should succeed")
+    );
+    update_role(&pool, &student_id, UserRole::Familiar)
+        .await
+        .expect("role transition should succeed");
+    assert!(
+        has_role(&pool, &student_id, UserRole::Familiar)
+            .await
+            .expect("role query should succeed")
+    );
+    update_role(&pool, &student_id, UserRole::Admin)
+        .await
+        .expect("second administrator should be allowed");
+    update_role(&pool, &student_id, UserRole::Alumno)
+        .await
+        .expect("non-last administrator should be demotable");
+    assert!(
+        has_role(&pool, &student_id, UserRole::Alumno)
+            .await
+            .expect("role query should succeed")
+    );
+}
+
+#[tokio::test]
+async fn user_repository_methods_propagate_schema_errors() {
+    let pool = database().await;
+    sqlx::query("DROP TABLE Usuario")
+        .execute(&pool)
+        .await
+        .expect("user table should be dropped");
+
+    assert!(matches!(
+        create_user(&pool, "name", "hash", None, UserRole::Alumno, None).await,
+        Err(AdminDbError::Database(_))
+    ));
+    assert!(matches!(
+        get_users(&pool, None, None).await,
+        Err(AdminDbError::Database(_))
+    ));
+    assert!(matches!(
+        get_user(&pool, "id").await,
+        Err(AdminDbError::Database(_))
+    ));
+    assert!(matches!(
+        update_user(&pool, "id", Some("new-name"), None, None, UserRole::Alumno).await,
+        Err(AdminDbError::Database(_))
+    ));
+    assert!(matches!(
+        update_password(&pool, "id", "hash").await,
+        Err(AdminDbError::Database(_))
+    ));
+    assert!(matches!(
+        update_role(&pool, "id", UserRole::Profesor).await,
+        Err(UpdateRoleError::Database(_))
+    ));
+}

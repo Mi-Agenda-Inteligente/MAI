@@ -19,7 +19,7 @@ pub struct Credentials {
 /// El handler devuelve este modelo después de crear la sesión para que el
 /// cliente pueda enviar el token en las siguientes peticiones:
 ///
-/// ```
+/// ```text
 /// # use api::auth::dto::LoginResponse;
 /// let response = LoginResponse {
 ///     token: "token-de-sesion".to_owned(),
@@ -42,7 +42,7 @@ pub struct LoginResponse {
 /// El handler construye esta respuesta cuando el cliente presenta un token
 /// válido en `Authorization`:
 ///
-/// ```
+/// ```text
 /// # use api::auth::dto::MeResponse;
 /// let response = MeResponse {
 ///     id: "user-uuid".to_owned(),

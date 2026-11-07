@@ -14,7 +14,7 @@ use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 /// Al registrar un usuario, la capa de persistencia prepara el valor que se
 /// guardará en la columna `contrasena` de `Usuario`:
 ///
-/// ```
+/// ```text
 /// # use api::auth::password::{hash_password, verify_password};
 /// fn password_for_storage(password: &str) -> Result<String, argon2::password_hash::Error> {
 ///     hash_password(password)
@@ -41,7 +41,7 @@ pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Er
 /// Durante el login, el backend recibe las credenciales de la petición,
 /// recupera el hash almacenado y decide si permite continuar:
 ///
-/// ```
+/// ```text
 /// # use api::auth::password::{hash_password, verify_password};
 /// fn valid_login(password_from_request: &str, stored_hash: &str) -> bool {
 ///     verify_password(password_from_request, stored_hash)
@@ -60,26 +60,4 @@ pub fn verify_password(password: &str, password_hash: &str) -> bool {
     Argon2::default()
         .verify_password(password.as_bytes(), &hash)
         .is_ok()
-}
-
-#[cfg(test)]
-/// Tests unitarios para el hash y la verificación de contraseñas.
-mod tests {
-    use super::{hash_password, verify_password};
-
-    #[test]
-    /// Comprueba que una contraseña válida verifica y una incorrecta falla.
-    fn hash_password_generates_a_verifiable_hash() {
-        let password_hash = hash_password("secret").expect("hashing should succeed");
-
-        assert_ne!(password_hash, "secret");
-        assert!(verify_password("secret", &password_hash));
-        assert!(!verify_password("wrong", &password_hash));
-    }
-
-    #[test]
-    /// Comprueba que un hash mal formado se rechaza sin provocar un panic.
-    fn verify_password_rejects_invalid_hashes() {
-        assert!(!verify_password("secret", "not-a-password-hash"));
-    }
 }

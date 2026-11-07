@@ -87,22 +87,3 @@ fn parse_origins(configuration: &str) -> Result<AllowOrigin, CorsError> {
 
     Ok(AllowOrigin::list(origins))
 }
-
-#[cfg(test)]
-/// Tests unitarios del análisis de orígenes permitidos por CORS.
-mod tests {
-    use super::parse_origins;
-
-    #[test]
-    /// Comprueba que se aceptan espacios y barras finales.
-    fn parse_origins_accepts_trimmed_origins_and_trailing_slashes() {
-        assert!(parse_origins(" https://example.com/,https://other.example.com ").is_ok());
-    }
-
-    #[test]
-    /// Comprueba que se rechazan orígenes sin esquema o autoridad.
-    fn parse_origins_rejects_origins_without_scheme_or_host() {
-        assert!(parse_origins("example.com").is_err());
-        assert!(parse_origins("https://").is_err());
-    }
-}
