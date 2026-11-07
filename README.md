@@ -3,7 +3,7 @@ Proyecto de prácticas de DGP y MDA
 
 ## Documentación de la API
 
-**La documentación de la api se puede encontrar aquí (el enlace cambiará cada vez que cambie la api):** https://registry.scalar.com/share/apis/BmtBAQRd6V8oLoqGvg3ps
+**La documentación de la api se puede encontrar aquí (el enlace cambiará cada vez que cambie la api):** https://registry.scalar.com/share/apis/xdBRFGjyXZDPNgY397lsO
 
 Para iniciar la API, ejecuta desde la raíz del proyecto:
 
@@ -17,6 +17,27 @@ Cuando el servidor esté ejecutándose, abre en el navegador:
 
 Esta ruta muestra la documentación interactiva de la API generada a partir del
 esquema OpenAPI.
+
+### Configuración del servidor
+
+`ENCRYPTION_KEY` es obligatoria y debe contener 64 caracteres hexadecimales
+(32 bytes para AES-256-GCM). En modo debug, si falta, el servidor puede
+generarla usando `aes-gcm` y guardarla en `.env`; después preguntará si se
+quiere regenerar la base de datos y, antes de hacerlo, si se quiere guardar una
+copia de seguridad. Regenerar elimina los datos actuales. `.env` se crea con
+permisos privados y está excluido de Git.
+
+Configura la clave en el entorno del proceso, por ejemplo:
+
+```bash
+export ENCRYPTION_KEY="$(openssl rand -hex 32)"
+```
+
+`DATABASE_URL` y `CORS_ORIGINS` son opcionales. En producción, guarda la clave
+en un gestor de secretos o en la configuración protegida del servicio, no la
+incluyas en el repositorio ni en logs, limita `CORS_ORIGINS` a los orígenes
+necesarios y protege también la base de datos y sus copias. Perder o cambiar la
+clave impide descifrar las fotos cifradas con la clave anterior.
 
 ## Diagramas
 

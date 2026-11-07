@@ -18,6 +18,8 @@ pub enum CryptoError {
     InvalidHex,
     #[error("falta la variable de entorno ENCRYPTION_KEY")]
     MissingEnvironment(#[source] VarError),
+    #[error("no se pudo generar una clave aleatoria: {0}")]
+    KeyGeneration(String),
     #[error("no se pudieron cifrar los datos")]
     Encryption,
     #[error("datos cifrados truncados")]
@@ -31,6 +33,18 @@ pub enum CryptoError {
 pub struct EncryptionKey(Key<Aes256Gcm>);
 
 impl EncryptionKey {
+    /// Genera una clave AES-256 aleatoria codificada en hexadecimal.
+    pub fn generate_hex() -> Result<String, CryptoError> {
+        let key = Key::<Aes256Gcm>::try_generate()
+            .map_err(|error| CryptoError::KeyGeneration(error.to_string()))?;
+        let mut encoded = String::with_capacity(64);
+        for byte in key.iter() {
+            use std::fmt::Write;
+            write!(&mut encoded, "{byte:02x}").expect("writing to a String should not fail");
+        }
+        Ok(encoded)
+    }
+
     /// Construye una clave a partir de 64 caracteres hexadecimales.
     pub fn from_hex(value: &str) -> Result<Self, CryptoError> {
         let bytes = value.as_bytes();
@@ -100,6 +114,14 @@ mod tests {
     fn key() -> EncryptionKey {
         EncryptionKey::from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
             .expect("key should be valid")
+    }
+
+    #[test]
+    fn generated_key_is_valid_aes_256_hex() {
+        let generated = EncryptionKey::generate_hex().expect("key generation should succeed");
+        assert_eq!(generated.len(), 64);
+        assert!(generated.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        EncryptionKey::from_hex(&generated).expect("generated key should be valid");
     }
 
     #[test]
