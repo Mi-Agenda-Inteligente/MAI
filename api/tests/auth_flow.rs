@@ -73,6 +73,12 @@ async fn app() -> axum::Router {
         .execute(&pool)
         .await
         .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (?, ?)")
+        .bind(2)
+        .bind("Segundo")
+        .execute(&pool)
+        .await
+        .expect("second class should be inserted");
     sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
         .bind(1)
         .bind("student-user")
@@ -262,13 +268,30 @@ async fn admin_get_users_and_create_user_routes_work() {
                 .header("authorization", bearer(&token))
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    r#"{"username":"without-class","password":"secret","role":"Alumno"}"#,
+                    r#"{"username":"without-class","password":"secret","role":"Alumno","class":"1"}"#,
                 ))
-                .expect("student request without class should be valid"),
+                .expect("student creation request should be valid"),
         )
         .await
-        .expect("student request without class should succeed");
+        .expect("student creation request should succeed");
     assert_eq!(student_without_class.status(), StatusCode::OK);
+    let created_student = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users?username=without-class")
+                .header("authorization", bearer(&token))
+                .body(Body::empty())
+                .expect("created student query should be valid"),
+        )
+        .await
+        .expect("created student query should succeed");
+    assert_eq!(created_student.status(), StatusCode::OK);
+    let created_student: serde_json::Value =
+        serde_json::from_str(&response_text(created_student).await)
+            .expect("created student response should be valid JSON");
+    assert_eq!(created_student.as_array().map(Vec::len), Some(1));
+    assert!(created_student[0]["class"].is_null());
 
     let admin_students = app
         .clone()
@@ -582,6 +605,36 @@ async fn admin_get_users_and_create_user_routes_work() {
         .expect("update user request should succeed");
     assert_eq!(updated.status(), StatusCode::NO_CONTENT);
     student_token = login_token(&app, "updated-student", "student-secret").await;
+
+    let update_class = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/users/student-user")
+                .header("authorization", bearer(&token))
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"class":"2"}"#))
+                .expect("update user request should be valid"),
+        )
+        .await
+        .expect("update user request should succeed");
+    assert_eq!(update_class.status(), StatusCode::NO_CONTENT);
+
+    let student = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/users/student-user")
+                .header("authorization", bearer(&token))
+                .body(Body::empty())
+                .expect("student request should be valid"),
+        )
+        .await
+        .expect("student request should succeed");
+    let student: serde_json::Value = serde_json::from_str(&response_text(student).await)
+        .expect("student response should be valid JSON");
+    assert_eq!(student["class"], "Segundo");
 
     let student_update = app
         .clone()
