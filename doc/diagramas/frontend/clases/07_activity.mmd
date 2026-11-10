@@ -1,0 +1,22 @@
+classDiagram
+    class Activity {
+        +id
+        +date
+        +start
+        +end
+        +description
+        +done
+        +title
+        +dateLabel
+        +timeRange
+        +fromJson()
+        +compareTo()
+        +copyWith()
+    }
+
+    class ApiClient {
+        +formatDate()
+    }
+
+    Activity ..> ApiClient : usa formatDate
+

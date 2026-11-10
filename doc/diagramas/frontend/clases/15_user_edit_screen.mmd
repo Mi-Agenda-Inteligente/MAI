@@ -1,0 +1,44 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    class UserEditScreen {
+        +userId
+        +createState()
+    }
+
+    class _UserEditScreenState {
+        -_formKey
+        -_username
+        -_original
+        -_role
+        -_loading
+        -_loadError
+        -_saving
+        -_error
+        +initState()
+        +dispose()
+        +_load()
+        +_save()
+        +build()
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+    }
+
+    class UserRole {
+        <<enumeration>>
+        +admin
+        +student
+        +teacher
+        +family
+    }
+
+    UserEditScreen ..> _UserEditScreenState : createState
+    _UserEditScreenState --> AppUser : _original
+    _UserEditScreenState --> UserRole : _role
+

@@ -1,0 +1,56 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    class ActivityFormArgs {
+        +studentId
+        +activity
+    }
+
+    class ActivityFormScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    class _ActivityFormScreenState {
+        -_description
+        -_date
+        -_start
+        -_end
+        -_saving
+        -_error
+        +_editing
+        +initState()
+        +dispose()
+        +_pickDate()
+        +_pickTime()
+        +_pickStart()
+        +_pickEnd()
+        +_save()
+        +build()
+    }
+
+    class _PickerButton {
+        +icon
+        +label
+        +value
+        +onPressed
+        +build()
+    }
+
+    class Activity {
+        +id
+        +date
+        +start
+        +end
+        +description
+        +done
+    }
+
+    ActivityFormScreen ..> _ActivityFormScreenState : createState
+    ActivityFormScreen --> Activity : actividad
+    ActivityFormArgs --> Activity : actividad
+    _ActivityFormScreenState *-- _PickerButton : campos
+

@@ -1,0 +1,62 @@
+classDiagram
+    class Session {
+        +api
+        -_user
+        +loggedIn
+        +isAdmin
+        +isTutor
+        +isTeacher
+        +isStaff
+        +displayName
+        +user
+        +login()
+        +logout()
+    }
+
+    class ApiClient {
+        +baseUrl
+        -_token
+        +hasToken
+        +login()
+        +me()
+        +logout()
+        +getUsers()
+        +getUser()
+        +createUser()
+        +changeRole()
+        +updateUser()
+        +changePassword()
+        +getStudents()
+        +assignStudent()
+        +getActivities()
+        +getActivity()
+        +createActivity()
+        +updateActivity()
+        +deleteActivity()
+        +formatDate()
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+        +className
+        +roleLabel
+        +filterKeys
+        +fromJson()
+    }
+
+    class UserRole {
+        <<enumeration>>
+        +admin
+        +student
+        +teacher
+        +family
+        +isTutor
+        +fromApi()
+    }
+
+    Session --> ApiClient : api
+    Session o-- AppUser : _user
+    AppUser --> UserRole : role
+

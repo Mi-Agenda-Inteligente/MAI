@@ -1,0 +1,46 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    class StudentTutorsScreen {
+        +studentName
+        +createState()
+    }
+
+    class _StudentTutorsScreenState {
+        -_tutors
+        -_busy
+        +_loadTutors()
+        +_openAddSheet()
+        +build()
+    }
+
+    class _AddTutorSheet {
+        +candidates
+        +createState()
+    }
+
+    class _AddTutorSheetState {
+        -_search
+        +_filtered
+        +dispose()
+        +build()
+    }
+
+    class _TutorCard {
+        +tutor
+        +build()
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+    }
+
+    StudentTutorsScreen ..> _StudentTutorsScreenState : createState
+    _AddTutorSheet ..> _AddTutorSheetState : createState
+    _StudentTutorsScreenState o-- AppUser : tutores
+    _StudentTutorsScreenState *-- _TutorCard : tarjetas
+

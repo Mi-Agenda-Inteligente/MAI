@@ -1,0 +1,37 @@
+sequenceDiagram
+    actor Al as Alumna
+    participant AS as ActivitiesScreen
+    participant S as Session
+    participant R as GoRouter
+    participant AF as ActivityFormScreen
+    participant AC as ApiClient
+    participant API as API REST
+
+    Note over AS: Sin studentId ni studentName: vista del alumno
+    AS->>S: user.id (getter _studentId)
+    AS->>AC: getActivities(user.id)
+    AC->>API: GET /alum/id/act
+    API-->>AS: sus actividades
+    AS-->>Al: Agenda ordenada por fecha y hora
+    Al->>AS: Pulsa "Añadir"
+    AS->>R: context.push('/activities/form', extra: ActivityFormArgs(user.id))
+    R-->>AF: ActivityFormScreen(studentId = su id)
+    Al->>AF: Elige día, horas y descripción y pulsa guardar
+    AF->>AF: Valida día, horas y fin posterior a inicio
+    alt Datos inválidos
+        AF-->>Al: Mensaje de validación
+    else Datos válidos
+        AF->>AC: createActivity(user.id, fecha, inicio, fin, descripcion)
+        AC->>API: POST /alum/id/act
+        alt 401 sesión caducada
+            API-->>AF: 401
+            AF-->>Al: "Tu sesión ha caducado. Vuelve a entrar."
+            AF->>S: logout() y el router vuelve a /login
+        else 2xx
+            API-->>AF: actividad creada
+            AF->>R: context.pop(true)
+            R-->>AS: saved = true
+            AS->>AC: _load()
+            AS-->>Al: La actividad aparece junto a las demás
+        end
+    end

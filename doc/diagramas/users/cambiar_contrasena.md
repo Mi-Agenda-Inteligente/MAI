@@ -34,12 +34,16 @@ sequenceDiagram
                 Handler-->>Client: 403 Forbidden
             else Usuario propio no administrador
                 Handler->>Password: verify_password(current, password_hash)
+				activate Password
                 Password-->>Handler: true / false
+				deactivate Password
                 alt Contraseña actual ausente o incorrecta
                     Handler-->>Client: 400 Bad Request
                 else Contraseña válida
                     Handler->>Password: hash_password(new_password)
+					activate Password
                     Password-->>Handler: Ok(password_hash)
+					deactivate Password
                     Handler->>UsersRepo: update_password(&state.pool, id, password_hash)
                     activate UsersRepo
                     UsersRepo-->>Handler: Ok(())
@@ -48,7 +52,9 @@ sequenceDiagram
                 end
             else Administrador
                 Handler->>Password: hash_password(new_password)
+				activate Password
                 Password-->>Handler: Ok(password_hash)
+				deactivate Password
                 Handler->>UsersRepo: update_password(&state.pool, id, password_hash)
                 activate UsersRepo
                 UsersRepo-->>Handler: Ok(())

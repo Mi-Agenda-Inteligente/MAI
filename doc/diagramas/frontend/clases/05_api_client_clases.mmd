@@ -1,0 +1,35 @@
+classDiagram
+    class ApiClient {
+        +baseUrl
+        -_token
+        +hasToken
+        +login()
+        +me()
+        +logout()
+        +clearToken()
+        +getUsers()
+        +getUser()
+        +createUser()
+        +changeRole()
+        +updateUser()
+        +changePassword()
+        +getStudents()
+        +assignStudent()
+        +getActivities()
+        +getActivity()
+        +createActivity()
+        +updateActivity()
+        +deleteActivity()
+        +formatDate()
+        +formatTime()
+    }
+
+    class ApiException {
+        +message
+        +statusCode
+        +isUnauthorized
+        +toString()
+    }
+
+    ApiClient ..> ApiException : lanza errores
+

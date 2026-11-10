@@ -1,0 +1,59 @@
+classDiagram
+    class Session {
+        +loggedIn
+        +isAdmin
+        +isTutor
+        +isTeacher
+        +isStaff
+        +login()
+        +logout()
+    }
+
+    class ActivitiesScreen {
+        +studentId
+        +studentName
+        +createState()
+    }
+
+    class ActivityFormScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    class ActivityFormArgs {
+        +studentId
+        +activity
+    }
+
+    class TutorHomeScreen {
+        +createState()
+    }
+
+    class UserFormScreen {
+        +studentOnly
+        +createState()
+    }
+
+    class UsersListScreen {
+        +createState()
+    }
+
+    class StudentTutorsScreen {
+        +studentName
+        +createState()
+    }
+
+    class UserEditScreen {
+        +userId
+        +createState()
+    }
+
+    Session ..> ActivitiesScreen : redirecciona
+    ActivitiesScreen ..> ActivityFormScreen : abre
+    ActivityFormScreen ..> ActivityFormArgs : recibe
+    TutorHomeScreen ..> ActivitiesScreen : alumnos
+    UsersListScreen ..> UserFormScreen : alta
+    UsersListScreen ..> UserEditScreen : editar
+    UsersListScreen ..> StudentTutorsScreen : tutores
+

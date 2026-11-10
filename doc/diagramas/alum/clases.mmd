@@ -1,0 +1,118 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    namespace crate {
+        class AppState {
+            +SqlitePool pool
+        }
+    }
+
+    namespace alum.handlers {
+        class Handlers {
+            <<module>>
+            +get_alum() Result
+            +assign_alum(AssignStudentRequest) Result
+            +get_activities(String) Result
+            +create_activity(String, ActivityRequest) Result
+            +get_activity(String, i64) Result
+            +update_activity(String, i64, ActivityRequest) Result
+            +delete_activity(String, i64) Result
+            -ensure_tutor(String) Result
+            -ensure_can_access_student(String, String) Result
+        }
+    }
+
+    namespace alum.dto {
+        class AssignStudentRequest {
+            +String student_id
+            +String tutor_id
+        }
+    }
+
+    namespace alum.activity {
+        class ActivityRequest {
+            +String fecha
+            +String hora_inicio
+            +String hora_final
+            +Option~String~ descripcion
+        }
+
+        class ActivityResponse {
+            +i64 id
+            +String fecha
+            +String hora_inicio
+            +String hora_final
+            +Option~String~ descripcion
+        }
+    }
+
+    namespace users.dto {
+        class GetUsersResponse {
+            +String id
+            +String username
+            +UserRole role
+            +Option~String~ class
+        }
+    }
+
+    namespace auth.entity {
+        class UserRole {
+            <<enumeration>>
+            Admin
+            Alumno
+            Profesor
+            Familiar
+        }
+    }
+
+    namespace db.alum {
+        class AlumDbModule {
+            <<module>>
+            +get_students(String) Result
+            +assign_student(String, String) Result
+            +is_tutor_of(String, String) Result~bool~
+        }
+
+        class AlumDbError {
+            <<enumeration>>
+            Database
+            TutorNotFound
+            StudentNotFound
+            UnknownRole
+        }
+    }
+
+    namespace db.activity {
+        class ActivityDbModule {
+            <<module>>
+            +list(String) Result
+            +create(String, ActivityRequest) Result~ActivityResponse~
+            +get(String, i64) Result~ActivityResponse~
+            +update(String, i64, ActivityRequest) Result~ActivityResponse~
+            +delete(String, i64) Result
+        }
+
+        class ActivityDbError {
+            <<enumeration>>
+            Database
+            StudentNotFound
+            ActivityNotFound
+        }
+    }
+
+    Handlers --> AppState
+    Handlers ..> AssignStudentRequest
+    Handlers ..> ActivityRequest
+    Handlers ..> ActivityResponse
+    Handlers ..> GetUsersResponse
+    Handlers --> AlumDbModule
+    Handlers --> ActivityDbModule
+    GetUsersResponse --> UserRole
+    AlumDbModule ..> AlumDbError
+    ActivityDbModule ..> ActivityDbError
+    ActivityDbModule ..> ActivityRequest
+    ActivityDbModule ..> ActivityResponse

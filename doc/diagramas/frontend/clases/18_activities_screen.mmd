@@ -1,0 +1,52 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    class ActivitiesScreen {
+        +studentId
+        +studentName
+        +createState()
+    }
+
+    class _ActivitiesScreenState {
+        -_activities
+        -_loading
+        -_error
+        -_scroll
+        -_moreBelow
+        +_studentId
+        +initState()
+        +dispose()
+        +_load()
+        +_updateMoreBelow()
+        +_scrollDown()
+        +_markDone()
+        +_confirmDelete()
+        +_addActivity()
+        +build()
+    }
+
+    class ActivityCard {
+        +activity
+        +onDone
+        +onDelete
+        +build()
+    }
+
+    class Activity {
+        +id
+        +date
+        +start
+        +end
+        +description
+        +done
+        +title
+        +dateLabel
+        +timeRange
+    }
+
+    ActivitiesScreen ..> _ActivitiesScreenState : createState
+    _ActivitiesScreenState o-- Activity : actividades
+    _ActivitiesScreenState *-- ActivityCard : tarjetas
+

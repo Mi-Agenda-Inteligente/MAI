@@ -1,0 +1,31 @@
+sequenceDiagram
+    actor Al as Alumno
+    participant LS as LoginStudentScreen
+    participant LP as LoginPictogramsScreen
+    participant PI as _PictoImage
+    participant ARA as ARASAAC
+    participant S as Session
+    participant R as GoRouter
+
+    Al->>LS: Pulsa "Con pictogramas"
+    LS->>R: context.go('/login/pictograms')
+    R-->>LP: Muestra LoginPictogramsScreen
+    LP->>PI: Dibuja los pictogramas
+    PI->>ARA: Image.network(picto.url)
+    ARA-->>PI: Imagen (o icono de error si falla)
+    loop Paso 0 (usuario) y paso 1 (contraseña)
+        Al->>LP: Pulsa 3 pictogramas (_add)
+        opt Se equivoca
+            Al->>LP: Pulsa borrar (_removeLast)
+        end
+        Al->>LP: Pulsa "Siguiente" o "Entrar" (_next)
+    end
+    LP->>LP: _textOf() une las palabras con '-'
+    LP->>S: login("sol-luna-casa", "gato-flor-sol")
+    alt Credenciales incorrectas
+        S-->>LP: ApiException
+        LP-->>Al: Muestra el error
+    else Correcto
+        S->>R: notifyListeners()
+        R-->>Al: Redirige a '/activities'
+    end
