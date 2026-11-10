@@ -1,0 +1,19 @@
+classDiagram
+    class MaiApp {
+        +MaiApp()
+        +createState()
+    }
+
+    class _MaiAppState {
+        -_api
+        -_session
+        -_theme
+        -_router
+        +build()
+    }
+
+    MaiApp ..> _MaiAppState : createState
+    _MaiAppState *-- Session
+    _MaiAppState *-- ThemeController
+    _MaiAppState *-- ApiClient
+

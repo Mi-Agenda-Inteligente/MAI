@@ -1,0 +1,34 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    class TutorHomeScreen {
+        +createState()
+    }
+
+    class _TutorHomeScreenState {
+        -_students
+        -_loading
+        -_error
+        +initState()
+        +_load()
+        +_addStudent()
+        +build()
+    }
+
+    class _StudentCard {
+        +student
+        +build()
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+    }
+
+    TutorHomeScreen ..> _TutorHomeScreenState : createState
+    _TutorHomeScreenState o-- AppUser : alumnos
+    _TutorHomeScreenState *-- _StudentCard : tarjetas
+

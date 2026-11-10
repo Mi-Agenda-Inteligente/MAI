@@ -1,0 +1,43 @@
+sequenceDiagram
+    actor Adm as Administradora
+    participant UL as UsersListScreen
+    participant R as GoRouter
+    participant ST as StudentTutorsScreen
+    participant SH as _AddTutorSheet
+    participant AC as ApiClient
+    participant API as API REST
+
+    Adm->>UL: Pulsa el icono de persona de un alumno
+    UL->>R: context.go('/admin/users/id/tutors', extra: username)
+    R-->>ST: StudentTutorsScreen(studentName)
+    Adm->>ST: Pulsa añadir tutor
+    ST->>ST: _openAddSheet() y _busy = true
+    ST->>AC: getUsers(role: 'Profesor')
+    AC->>API: GET /users?role=Profesor
+    API-->>ST: profesores
+    ST->>AC: getUsers(role: 'Familiar')
+    AC->>API: GET /users?role=Familiar
+    API-->>ST: familiares
+    ST->>ST: Quita los ya añadidos en esta visita (candidates)
+    ST->>SH: showModalBottomSheet(candidates)
+    SH-->>Adm: Lista con buscador
+    Adm->>SH: Elige un tutor
+    SH-->>ST: Navigator.pop(AppUser)
+    alt No elige a nadie
+        ST->>ST: return
+    else Elige tutor
+        ST->>AC: assignStudent(studentId, tutorId)
+        AC->>API: POST /alum
+        alt 404 no existe alumno o tutor
+            API-->>ST: 404
+            ST-->>Adm: Snackbar "No se ha encontrado al alumno o al tutor."
+        else 403 o error
+            API-->>ST: ApiException
+            ST-->>Adm: Snackbar con el mensaje
+        else 2xx
+            API-->>ST: OK
+            ST->>ST: _tutors.add(chosen)
+            ST-->>Adm: Tarjeta del tutor y snackbar "... ya es tutor."
+        end
+    end
+    ST->>ST: finally _busy = false

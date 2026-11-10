@@ -1,0 +1,37 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    class UserFormScreen {
+        +studentOnly
+        +createState()
+    }
+
+    class _UserFormScreenState {
+        -_formKey
+        -_username
+        -_password
+        -_className
+        -_role
+        -_showPassword
+        -_saving
+        -_error
+        +_asksClass
+        +initState()
+        +dispose()
+        +_submit()
+        +build()
+    }
+
+    class UserRole {
+        <<enumeration>>
+        +admin
+        +student
+        +teacher
+        +family
+    }
+
+    UserFormScreen ..> _UserFormScreenState : createState
+    _UserFormScreenState --> UserRole : _role
+

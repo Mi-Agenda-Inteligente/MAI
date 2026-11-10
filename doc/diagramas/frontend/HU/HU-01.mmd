@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor M as Madre (Familiar)
+    participant LF as LoginStaffScreen
+    participant R as GoRouter
+    participant TH as TutorHomeScreen
+    participant AS as ActivitiesScreen
+    participant AF as ActivityFormScreen
+    participant AC as ApiClient
+    participant API as API REST
+
+    M->>LF: Inicia sesión (ver HU-57)
+    R->>R: redirect: isTutor (Familiar)
+    R-->>TH: '/tutor'
+    TH->>AC: getStudents()
+    AC->>API: GET /alum
+    API-->>TH: hijos asignados
+    TH-->>M: Tarjeta de su hijo
+    M->>TH: Pulsa "Tareas"
+    TH->>R: go('/tutor/students/id/activities', extra: nombre)
+    R-->>AS: ActivitiesScreen(studentId, studentName)
+    AS->>AC: getActivities(id)
+    AC->>API: GET /alum/id/act
+    M->>AS: Pulsa "Añadir" (por cada actividad del día)
+    AS->>R: push('/activities/form', extra: ActivityFormArgs(id))
+    R-->>AF: ActivityFormScreen
+    M->>AF: Rellena día, horas y descripción y guarda
+    AF->>AC: createActivity(id, fecha, inicio, fin, descripcion)
+    AC->>API: POST /alum/id/act
+    API-->>AF: OK
+    AF->>R: pop(true)
+    R-->>AS: saved = true
+    AS->>AC: _load()
+    AS-->>M: Agenda del día del hijo actualizada
+    Note over M,TH: Si el familiar intenta ir a '/tutor/users/new', el router lo devuelve a '/tutor'

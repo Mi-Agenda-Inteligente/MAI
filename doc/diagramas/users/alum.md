@@ -13,15 +13,23 @@ sequenceDiagram
     participant Handler as "alum::handlers"
     participant DB as "db::alum"
 
+	activate Client
     Client->>Handler: GET /alum
+	activate Handler
     Handler->>DB: get_students(tutor_id)
+	activate DB
     DB-->>Handler: Vec<GetUsersResponse>
+	deactivate DB
     Handler-->>Client: 200 OK
 
     Client->>Handler: POST /alum {student_id}
     Handler->>DB: assign_student(tutor_id, student_id)
+	activate DB
     DB-->>Handler: Ok(())
+	deactivate DB
     Handler-->>Client: 204 No Content
+	deactivate Handler
+	deactivate Client
 ```
 
 Un tutor también puede consultar `GET /users/{id}` cuando existe una fila

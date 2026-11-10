@@ -1,0 +1,56 @@
+sequenceDiagram
+    autonumber
+    actor Client as Cliente
+    participant Layer as "Bearer auth layer"
+    participant Handler as "alum::handlers::assign_alum"
+    participant AuthRepo as "db::auth"
+    participant AlumRepo as "db::alum"
+
+    activate Client
+    Client->>Layer: POST /alum (AssignStudentRequest)
+    activate Layer
+    Note over Client,Layer: Body: student_id, tutor_id
+    alt Token ausente, inválido o caducado
+        Layer-->>Client: 401 Unauthorized
+    else Token válido
+        Layer->>Handler: AuthSession + State<AppState> + Json
+        deactivate Layer
+        activate Handler
+        alt Sesión sin usuario
+            Handler-->>Client: 401 Unauthorized
+        else Usuario autenticado
+            Handler->>AuthRepo: has_role(&state.pool, actor_id, Admin)
+            activate AuthRepo
+            AuthRepo-->>Handler: Ok(true) / Ok(false) / Err(Database)
+            deactivate AuthRepo
+            alt Error al consultar el rol
+                Handler-->>Client: 500 Internal Server Error
+            else Actor no administrador
+                Handler-->>Client: 403 Forbidden
+            else Administrador
+                Handler->>Handler: ensure_tutor(&state, &request.tutor_id)
+                Note right of Handler: Comprueba que request.tutor_id pertenece a Tutor.
+                alt Error al comprobar el tutor
+                    Handler-->>Client: 500 Internal Server Error
+                else El tutor no existe
+                    Handler-->>Client: 403 Forbidden
+                else Tutor válido
+                    Handler->>AlumRepo: assign_student(&state.pool, tutor_id, student_id)
+                    activate AlumRepo
+                    alt Tutor o alumno no existe
+                        AlumRepo-->>Handler: Err(TutorNotFound / StudentNotFound)
+                        Handler-->>Client: 404 Not Found
+                    else Error de base de datos
+                        AlumRepo-->>Handler: Err(Database)
+                        Handler-->>Client: 500 Internal Server Error
+                    else Asignación guardada o ya existente
+                        AlumRepo-->>Handler: Ok(())
+                        deactivate AlumRepo
+                        Handler-->>Client: 204 No Content
+                        deactivate Handler
+                    end
+                end
+            end
+        end
+    end
+    deactivate Client

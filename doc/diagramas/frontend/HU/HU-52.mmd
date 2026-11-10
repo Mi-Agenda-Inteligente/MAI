@@ -1,0 +1,52 @@
+sequenceDiagram
+    actor U as Usuario (Alumno, Tutor o Admin)
+    participant AS as ActivitiesScreen
+    participant S as Session
+    participant AF as ActivityFormScreen
+    participant AC as ApiClient
+    participant API as API REST
+
+    alt Alumno
+        U->>AS: Entra en '/activities' (sin parámetros)
+        AS->>S: user.id como studentId
+    else Tutor
+        U->>AS: '/tutor/students/id/activities' (desde "Tareas")
+    else Administradora
+        U->>AS: '/admin/users/id/activities' (desde "Tareas" en la lista)
+    end
+    AS->>AC: getActivities(studentId)
+    AC->>API: GET /alum/id/act
+    alt Error
+        API-->>AS: ApiException
+        AS-->>U: Mensaje y botón "Reintentar"
+    else OK
+        API-->>AS: lista JSON
+        AS->>AS: Activity.fromJson y sort()
+        AS-->>U: Tarjetas con título, fecha y horas
+    end
+
+    opt Marcar como hecha (solo en la app)
+        U->>AS: Pulsa el check
+        AS->>AS: _markDone(): copyWith(done: true)
+        AS-->>U: Snackbar "¡Bien hecho!"
+    end
+
+    opt Borrar
+        U->>AS: Pulsa la X
+        AS->>AS: _confirmDelete() con diálogo
+        AS->>AC: deleteActivity(studentId, id)
+        AC->>API: DELETE /alum/id/act/idAct
+        API-->>AS: 204
+        AS-->>U: Desaparece de la lista
+    end
+
+    opt Modificar
+        Note over AS,AF: El formulario ya soporta edición (ActivityFormArgs.activity y updateActivity) pero ActivityCard no tiene botón de editar, así que hoy no se puede abrir en modo edición desde la UI
+        AS->>AF: push('/activities/form', extra: ActivityFormArgs(studentId, activity))
+        AF->>AF: initState rellena descripción, fecha y horas
+        U->>AF: Cambia los datos y guarda
+        AF->>AC: updateActivity(studentId, activity.id, fecha, inicio, fin, descripcion)
+        AC->>API: POST /alum/id/act/idAct
+        API-->>AF: actividad actualizada
+        AF->>AS: pop(true) y recarga
+    end

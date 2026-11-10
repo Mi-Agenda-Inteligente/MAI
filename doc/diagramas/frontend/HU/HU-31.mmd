@@ -1,0 +1,46 @@
+sequenceDiagram
+    actor P as Profesor
+    participant TH as TutorHomeScreen
+    participant R as GoRouter
+    participant AS as ActivitiesScreen
+    participant AF as ActivityFormScreen
+    participant AC as ApiClient
+    participant API as API REST
+
+    TH->>AC: getStudents()
+    AC->>API: GET /alum
+    API-->>TH: alumnos del tutor
+    TH-->>P: Tarjetas de alumnos
+    P->>TH: Pulsa "Tareas" de un alumno
+    TH->>R: context.go('/tutor/students/id/activities', extra: nombre)
+    R-->>AS: ActivitiesScreen(studentId, studentName)
+    AS->>AC: getActivities(studentId)
+    AC->>API: GET /alum/id/act
+    API-->>AS: actividades
+    AS->>AS: Activity.fromJson y sort() por fecha y hora
+    AS-->>P: Lista de actividades
+    P->>AS: Pulsa "Añadir"
+    AS->>R: context.push('/activities/form', extra: ActivityFormArgs(studentId))
+    R->>R: redirect: extra is ActivityFormArgs?
+    alt Se perdió el extra (recarga web)
+        R-->>P: Vuelve a '/tutor'
+    else Hay extra
+        R-->>AF: ActivityFormScreen(studentId, activity: null)
+        AF->>AF: initState: fecha = hoy
+        P->>AF: Elige día, hora inicio, hora fin y descripción
+        P->>AF: Pulsa guardar
+        AF->>AF: _save() valida
+        alt Falta día u hora
+            AF-->>P: "Elige el día y las dos horas."
+        else fin menor o igual que inicio
+            AF-->>P: "La hora de fin tiene que ser después de la de inicio."
+        else Datos válidos
+            AF->>AC: createActivity(studentId, fecha DD/MM/AA, HH:mm, HH:mm, descripcion)
+            AC->>API: POST /alum/id/act
+            API-->>AF: actividad creada
+            AF->>R: context.pop(true)
+            R-->>AS: saved = true
+            AS->>AC: _load() -> getActivities()
+            AS-->>P: Lista con la nueva actividad
+        end
+    end

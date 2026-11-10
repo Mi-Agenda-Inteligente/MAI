@@ -1,0 +1,111 @@
+classDiagram
+    direction LR
+
+    class MaiApp {
+        +MaiApp()
+        +createState()
+    }
+
+    class _MaiAppState {
+        -_api
+        -_session
+        -_theme
+        -_router
+        +build()
+    }
+
+    class Session {
+        +api
+        -_user
+        +loggedIn
+        +isAdmin
+        +isTutor
+        +isTeacher
+        +isStaff
+        +displayName
+        +user
+        +login()
+        +logout()
+    }
+
+    class ThemeController {
+        -_seed
+        -_textScale
+        -_animations
+        +seed
+        +textScale
+        +animations
+        +theme
+        +setSeed()
+        +setTextScale()
+        +setAnimations()
+    }
+
+    class ApiClient {
+        +baseUrl
+        -_token
+        +hasToken
+        +_headers
+        +login()
+        +me()
+        +logout()
+        +clearToken()
+        +getUsers()
+        +getUser()
+        +createUser()
+        +changeRole()
+        +updateUser()
+        +changePassword()
+        +getStudents()
+        +assignStudent()
+        +getActivities()
+        +getActivity()
+        +createActivity()
+        +updateActivity()
+        +deleteActivity()
+        +formatDate()
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+        +className
+        +roleLabel
+        +filterKeys
+        +fromJson()
+    }
+
+    class UserRole {
+        <<enumeration>>
+        +admin
+        +student
+        +teacher
+        +family
+        +isTutor
+        +fromApi()
+    }
+
+    class Activity {
+        +id
+        +date
+        +start
+        +end
+        +description
+        +done
+        +title
+        +dateLabel
+        +timeRange
+        +fromJson()
+        +copyWith()
+        +compareTo()
+    }
+
+    MaiApp ..> _MaiAppState : createState
+    _MaiAppState *-- ApiClient
+    _MaiAppState *-- Session
+    _MaiAppState *-- ThemeController
+    Session --> ApiClient : api
+    AppUser --> UserRole : role
+    Activity ..> ApiClient : formatDate
+

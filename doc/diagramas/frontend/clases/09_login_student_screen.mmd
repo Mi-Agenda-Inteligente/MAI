@@ -1,0 +1,99 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    class LoginStudentScreen {
+        +build()
+    }
+
+    class LoginStaffScreen {
+        +createState()
+    }
+
+    class LoginUsernameScreen {
+        +createState()
+    }
+
+    class LoginPictogramsScreen {
+        +createState()
+    }
+
+    class _OptionCard {
+        +icon
+        +label
+        +background
+        +border
+        +foreground
+        +iconCircle
+        +onTap
+        +build()
+    }
+
+    class _LoginStaffScreenState {
+        -_formKey
+        -_username
+        -_password
+        -_loading
+        -_hidePassword
+        -_error
+        +dispose()
+        +_submit()
+        +build()
+    }
+
+    class _LoginUsernameScreenState {
+        -_username
+        -_password
+        -_hidePassword
+        -_loading
+        -_error
+        +dispose()
+        +_enter()
+        +build()
+    }
+
+    class _LoginPictogramsScreenState {
+        -_length
+        -_separator
+        -_pictos
+        -_step
+        -_chosen
+        -_loading
+        -_error
+        +_current
+        +_textOf()
+        +_add()
+        +_removeLast()
+        +_back()
+        +_next()
+        +build()
+    }
+
+    class _Picto {
+        +label
+        +text
+        +id
+        +url
+    }
+
+    class _PictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    class Session {
+        +login()
+    }
+
+    LoginStudentScreen *-- _OptionCard : opciones
+    LoginStaffScreen ..> _LoginStaffScreenState : createState
+    LoginUsernameScreen ..> _LoginUsernameScreenState : createState
+    LoginPictogramsScreen ..> _LoginPictogramsScreenState : createState
+
+    _LoginStaffScreenState ..> Session : login
+    _LoginUsernameScreenState ..> Session : login
+    _LoginPictogramsScreenState ..> Session : login
+    _LoginPictogramsScreenState o-- _Picto : pictos
+    _PictoImage --> _Picto : picto

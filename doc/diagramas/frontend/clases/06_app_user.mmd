@@ -1,0 +1,23 @@
+classDiagram
+    class AppUser {
+        +id
+        +username
+        +role
+        +className
+        +roleLabel
+        +filterKeys
+        +fromJson()
+    }
+
+    class UserRole {
+        <<enumeration>>
+        +admin
+        +student
+        +teacher
+        +family
+        +isTutor
+        +fromApi()
+    }
+
+    AppUser --> UserRole : role
+

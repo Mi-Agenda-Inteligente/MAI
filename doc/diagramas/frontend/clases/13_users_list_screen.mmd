@@ -1,0 +1,41 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    class UsersListScreen {
+        +createState()
+    }
+
+    class _UsersListScreenState {
+        -_users
+        -_loading
+        -_error
+        -_search
+        -_selected
+        +_allFilters
+        +_filtered
+        +dispose()
+        +_load()
+        +_newUser()
+        +_editUser()
+        +_openFilters()
+        +build()
+    }
+
+    class _UserCard {
+        +user
+        +onEdit
+        +build()
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+    }
+
+    UsersListScreen ..> _UsersListScreenState : createState
+    _UsersListScreenState o-- AppUser : usuarios
+    _UsersListScreenState *-- _UserCard : tarjetas
+

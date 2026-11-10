@@ -2,7 +2,7 @@
 
 ```mermaid
 classDiagram
-    direction LR
+    direction TB
 
     class AppState {
         +pool

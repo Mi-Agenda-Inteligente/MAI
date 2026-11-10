@@ -1,0 +1,54 @@
+sequenceDiagram
+    autonumber
+    actor Client as Cliente
+    participant Layer as "Bearer auth layer"
+    participant Handler as "alum::handlers::create_activity"
+    participant AlumRepo as "db::alum"
+    participant ActivityRepo as "db::activity"
+
+    Client->>Layer: POST /alum/{id}/act (ActivityRequest)
+    activate Client
+    activate Layer
+    alt Token ausente, inválido o caducado
+        Layer-->>Client: 401 Unauthorized
+    else Token válido
+        Layer->>Handler: AuthSession + Path(id) + Json + State<AppState>
+        deactivate Layer
+        activate Handler
+        alt Sesión sin usuario
+            Handler-->>Client: 401 Unauthorized
+        else Usuario autenticado
+            Handler->>Handler: ensure_can_access_student(&state, &actor.id, &id)
+            Note right of Handler: Autoriza al alumno propietario o a sus tutores
+            opt Actor no es el alumno propietario
+                Handler->>AlumRepo: is_tutor_of(&state.pool, actor_id, id)
+                activate AlumRepo
+                AlumRepo-->>Handler: Ok(true) / Ok(false)
+                deactivate AlumRepo
+            end
+            alt Acceso permitido
+                Handler->>ActivityRepo: create(&state.pool, id, &request)
+                activate ActivityRepo
+                ActivityRepo->>ActivityRepo: Crea actividad y asociación en una transacción
+                alt Alumno inexistente
+                    ActivityRepo-->>Handler: Err(StudentNotFound)
+                    Handler-->>Client: 404 Not Found
+                else Error de base de datos
+                    ActivityRepo-->>Handler: Err(Database)
+                    Handler-->>Client: 500 Internal Server Error
+                else Actividad creada
+                    ActivityRepo-->>Handler: Ok(ActivityResponse)
+                deactivate ActivityRepo
+                    Handler-->>Client: 201 Created + Json<ActivityResponse>
+                end
+            else Alumno inexistente
+                Handler-->>Client: 404 Not Found
+            else Actor sin permiso
+                Handler-->>Client: 403 Forbidden
+            else Error al comprobar acceso
+                Handler-->>Client: 500 Internal Server Error
+        deactivate Handler
+            end
+        end
+    end
+    deactivate Client

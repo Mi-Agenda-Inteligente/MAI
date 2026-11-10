@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor P as Profesor
+    participant TH as TutorHomeScreen
+    participant AS as ActivitiesScreen
+    participant AC as ActivityCard
+    participant D as AlertDialog
+    participant S as Session
+    participant API as API REST
+
+    P->>TH: Pulsa "Tareas" del alumno
+    TH->>AS: go('/tutor/students/id/activities')
+    AS-->>P: Lista de actividades del alumno
+    P->>AC: Pulsa la X de una actividad
+    AC->>AS: onDelete() -> _confirmDelete(activity)
+    AS->>D: showDialog "¿Seguro que quieres eliminar esta actividad?"
+    alt Pulsa "Cancelar"
+        D-->>AS: false
+        AS-->>P: No cambia nada
+    else Pulsa "Eliminar"
+        D-->>AS: true
+        AS->>S: api.deleteActivity(studentId, activity.id)
+        S->>API: DELETE /alum/id/act/idAct
+        alt 204 borrada
+            API-->>AS: 204 sin cuerpo
+            AS->>AS: _activities.removeWhere(id)
+            AS-->>P: La tarjeta desaparece
+        else 403 / 404 / error de red
+            API-->>AS: ApiException
+            AS-->>P: Snackbar con el motivo, la actividad se queda
+            opt 401
+                AS->>S: logout()
+            end
+        end
+    end
