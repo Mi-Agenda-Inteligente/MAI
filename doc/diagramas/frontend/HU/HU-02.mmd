@@ -4,28 +4,32 @@ sequenceDiagram
     participant AS as ActivitiesScreen
     participant D as AlertDialog
     participant AC as ApiClient
-    participant API as API REST
 
     M->>TH: Pulsa "Tareas" de su hijo
+    activate TH
     TH->>AS: go('/tutor/students/id/activities', extra: nombre)
+    activate AS
     AS->>AC: getActivities(id)
-    AC->>API: GET /alum/id/act
-    API-->>AS: actividades
+    activate AC
+    AC-->>AS: actividades
     M->>AS: Pulsa la X de una actividad
     AS->>D: _confirmDelete(): muestra el título de la actividad
+    activate D
     alt Cancelar
         D-->>AS: false
     else Eliminar
         D-->>AS: true
         AS->>AC: deleteActivity(studentId, activity.id)
-        AC->>API: DELETE /alum/id/act/idAct
         alt Éxito
-            API-->>AC: 204
+            AC-->>AS: 204
             AS->>AS: setState: removeWhere(id)
             AS-->>M: La agenda se adapta, la actividad ya no aparece
         else Fallo
-            API-->>AC: error
             AC-->>AS: ApiException(message)
             AS-->>M: Snackbar con el mensaje
         end
     end
+    deactivate D
+    deactivate AC
+    deactivate AS
+    deactivate TH

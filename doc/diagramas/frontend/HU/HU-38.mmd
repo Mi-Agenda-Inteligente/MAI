@@ -4,35 +4,42 @@ sequenceDiagram
     participant R as GoRouter
     participant UF as UserFormScreen
     participant AC as ApiClient
-    participant API as API REST
 
     Adm->>UL: Pulsa el botón de nuevo usuario
+    activate UL
     UL->>R: context.push('/admin/users/new')
+    activate R
     R->>R: redirect: isAdmin, permite la ruta
     R-->>UF: UserFormScreen(studentOnly: false)
+    activate UF
+    deactivate R
     Adm->>UF: Elige rol (Alumno o Profesor), usuario, contraseña y clase
     Adm->>UF: Pulsa guardar
     UF->>UF: _submit() valida el formulario
     UF->>AC: getUsers(username)
-    AC->>API: GET /users?username=...
-    API-->>UF: usuarios con ese nombre
+    activate AC
+    AC-->>UF: usuarios con ese nombre
     alt El nombre ya existe
         UF-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
     else Nombre libre
         UF->>AC: createUser(username, password, role, className)
-        AC->>API: POST /users
+        AC-->>UF: usuario creado
         alt 409 o error
-            API-->>UF: ApiException
             UF-->>Adm: Muestra el error
             opt 401 sesión caducada
                 UF->>UF: session.logout()
             end
         else 2xx
-            API-->>AC: usuario creado
             UF->>R: context.pop(true)
+            activate R
             R-->>UL: Vuelve con created = true
+            activate UL
+            deactivate R
             UL->>AC: _load() -> getUsers()
-            AC->>API: GET /users
+            AC-->>UL: lista de usuarios
             UL-->>Adm: Lista actualizada con la cuenta nueva
         end
     end
+    deactivate AC
+    deactivate UL
+    deactivate UF

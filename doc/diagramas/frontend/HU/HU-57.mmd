@@ -4,34 +4,34 @@ sequenceDiagram
     participant LF as LoginStaffScreen
     participant S as Session
     participant AC as ApiClient
-    participant API as API REST
     participant R as GoRouter
     participant UL as UsersListScreen
 
     Adm->>LS: Pulsa "No soy un alumno"
+    activate LS
     LS->>R: context.go('/login/staff')
+    activate R
     R-->>LF: Muestra LoginStaffScreen
+    activate LF
     Adm->>LF: Escribe usuario y contraseña y pulsa "Iniciar sesión"
     LF->>LF: _submit() valida el formulario
     alt Campos vacíos
         LF-->>Adm: "Escribe tu usuario." / "Escribe tu contraseña."
     else Campos válidos
         LF->>S: login(username, password)
+        activate S
         S->>AC: login(username, password)
-        AC->>API: POST /auth/login
+        activate AC
+        AC-->>S: token
         alt 401 credenciales incorrectas
-            API-->>AC: 401
             AC-->>LF: ApiException("Revisa tu usuario y tu contraseña...")
             LF-->>Adm: Muestra el error
         else 200 OK
-            API-->>AC: token
             AC->>AC: guarda _token en memoria
             S->>AC: me()
-            AC->>API: GET /auth/me
-            API-->>AC: id, username, isAdmin
+            AC-->>S: id, username, isAdmin
             S->>AC: getUser(id)
-            AC->>API: GET /users/id
-            API-->>AC: id, username, role, class
+            AC-->>S: id, username, role, class
             S->>S: _user = AppUser.fromJson(data)
             S->>R: notifyListeners() (refreshListenable)
             R->>R: redirect: loggedIn y ruta pública, isAdmin
@@ -39,3 +39,7 @@ sequenceDiagram
             UL-->>Adm: Lista de usuarios
         end
     end
+    deactivate AC
+    deactivate S
+    deactivate LF
+    deactivate LS

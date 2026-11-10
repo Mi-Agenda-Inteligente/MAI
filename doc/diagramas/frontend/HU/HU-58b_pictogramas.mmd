@@ -8,11 +8,19 @@ sequenceDiagram
     participant R as GoRouter
 
     Al->>LS: Pulsa "Con pictogramas"
+    activate LS
     LS->>R: context.go('/login/pictograms')
+    activate R
     R-->>LP: Muestra LoginPictogramsScreen
+    activate LP
+    deactivate R
     LP->>PI: Dibuja los pictogramas
+    activate PI
     PI->>ARA: Image.network(picto.url)
+    activate ARA
     ARA-->>PI: Imagen (o icono de error si falla)
+    deactivate ARA
+    deactivate PI
     loop Paso 0 (usuario) y paso 1 (contraseña)
         Al->>LP: Pulsa 3 pictogramas (_add)
         opt Se equivoca
@@ -22,10 +30,15 @@ sequenceDiagram
     end
     LP->>LP: _textOf() une las palabras con '-'
     LP->>S: login("sol-luna-casa", "gato-flor-sol")
+    activate S
     alt Credenciales incorrectas
         S-->>LP: ApiException
         LP-->>Al: Muestra el error
     else Correcto
         S->>R: notifyListeners()
+        activate R
         R-->>Al: Redirige a '/activities'
+        deactivate R
     end
+    deactivate S
+    deactivate LP

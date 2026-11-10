@@ -5,27 +5,40 @@ sequenceDiagram
     participant AS as ActivitiesScreen
     participant AF as ActivityFormScreen
     participant AC as ApiClient
-    participant API as API REST
 
     TH->>AC: getStudents()
-    AC->>API: GET /alum
-    API-->>TH: alumnos del tutor
+    activate TH
+    activate AC
+    AC-->>TH: alumnos del tutor
+    deactivate AC
     TH-->>P: Tarjetas de alumnos
+    deactivate TH
     P->>TH: Pulsa "Tareas" de un alumno
+    activate TH
     TH->>R: context.go('/tutor/students/id/activities', extra: nombre)
+    activate R
     R-->>AS: ActivitiesScreen(studentId, studentName)
+    activate AS
+    deactivate R
+    deactivate TH
     AS->>AC: getActivities(studentId)
-    AC->>API: GET /alum/id/act
-    API-->>AS: actividades
+    activate AC
+    AC-->>AS: actividades
+    deactivate AC
     AS->>AS: Activity.fromJson y sort() por fecha y hora
     AS-->>P: Lista de actividades
+    deactivate AS
     P->>AS: Pulsa "Añadir"
+    activate AS
     AS->>R: context.push('/activities/form', extra: ActivityFormArgs(studentId))
+    activate R
     R->>R: redirect: extra is ActivityFormArgs?
     alt Se perdió el extra (recarga web)
         R-->>P: Vuelve a '/tutor'
     else Hay extra
         R-->>AF: ActivityFormScreen(studentId, activity: null)
+        deactivate R
+        activate AF
         AF->>AF: initState: fecha = hoy
         P->>AF: Elige día, hora inicio, hora fin y descripción
         P->>AF: Pulsa guardar
@@ -36,11 +49,20 @@ sequenceDiagram
             AF-->>P: "La hora de fin tiene que ser después de la de inicio."
         else Datos válidos
             AF->>AC: createActivity(studentId, fecha DD/MM/AA, HH:mm, HH:mm, descripcion)
-            AC->>API: POST /alum/id/act
-            API-->>AF: actividad creada
+            activate AC
+            AC-->>AF: actividad creada
+            deactivate AC
             AF->>R: context.pop(true)
+            activate R
             R-->>AS: saved = true
+            activate AS
+            deactivate R
             AS->>AC: _load() -> getActivities()
+            activate AC
+            AC-->>AS: actividades actualizadas
             AS-->>P: Lista con la nueva actividad
+            deactivate AC
         end
     end
+    deactivate AF
+    deactivate AS

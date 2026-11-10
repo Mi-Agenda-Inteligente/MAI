@@ -4,29 +4,34 @@ sequenceDiagram
     participant R as GoRouter
     participant UF as UserFormScreen
     participant AC as ApiClient
-    participant API as API REST
 
     P->>TH: Pulsa "añadir alumno"
+    activate TH
     TH->>R: context.push('/tutor/users/new')
+    activate R
     R->>R: redirect: isTeacher?
     alt No es profesor
         R-->>P: Admin va a '/admin', familiar va a '/tutor'
     else Es profesor
         R-->>UF: UserFormScreen(studentOnly: true)
+        activate UF
         UF->>UF: initState: _role = UserRole.student (sin selector de rol)
         P->>UF: Rellena usuario, contraseña y clase y pulsa guardar
         UF->>UF: _submit() valida el formulario
         Note over UF,AC: El profesor no puede hacer GET /users, así que se salta la comprobación previa
         UF->>AC: createUser(username, password, 'Alumno', className)
-        AC->>API: POST /users
+        activate AC
+        AC-->>UF: usuario creado
         alt 409 nombre repetido
-            API-->>AC: 409
             AC-->>UF: ApiException("Ya existe un usuario con ese nombre.")
             UF-->>P: Muestra el error
         else 2xx
-            API-->>AC: OK
             UF->>R: context.pop(true)
             R-->>TH: created = true
             TH-->>P: Snackbar "Cuenta creada. La administradora tiene que asignártelo..."
         end
     end
+    deactivate AC
+    deactivate UF
+    deactivate R
+    deactivate TH

@@ -4,35 +4,44 @@ sequenceDiagram
     participant LU as LoginUsernameScreen
     participant S as Session
     participant AC as ApiClient
-    participant API as API REST
     participant R as GoRouter
     participant AS as ActivitiesScreen
 
     Al->>LS: Pulsa "Con mi usuario"
+    activate LS
     LS->>R: context.go('/login/username')
+    activate R
     R-->>LU: Muestra LoginUsernameScreen
+    activate LU
+    deactivate R
     Al->>LU: Escribe usuario y contraseña y pulsa "Entrar"
     LU->>LU: _enter() comprueba que no estén vacíos
     alt Algún campo vacío
         LU-->>Al: "Escribe tu usuario y tu contraseña."
     else Datos rellenos
         LU->>S: login(name, password)
+        activate S
         S->>AC: login(name, password)
-        AC->>API: POST /auth/login
+        activate AC
+        AC-->>S: token
         alt Error (401, red, timeout)
-            API-->>AC: error
             AC-->>LU: ApiException(message)
             LU-->>Al: Muestra el mensaje de error
         else Correcto
-            API-->>AC: token
             S->>AC: me()
-            AC->>API: GET /auth/me
+            AC-->>S: id, username, isAdmin
             S->>AC: getUser(id)
-            AC->>API: GET /users/id
-            API-->>S: role = Alumno
+            AC-->>S: id, username, role, class
             S->>R: notifyListeners()
+            activate R
             R->>R: redirect: no es admin ni tutor
             R-->>AS: Navega a '/activities'
+            activate AS
             AS-->>Al: Muestra su agenda
         end
     end
+    deactivate AC
+    deactivate S
+    deactivate R
+    deactivate AS
+    deactivate LU
