@@ -1,0 +1,21 @@
+sequenceDiagram
+    title "Login"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "auth::handlers"
+    participant Db as "db::auth"
+
+    activate Client
+    Client->>Handler: login(credentials)
+    activate Handler
+    alt Credenciales inválidas
+        Handler-->>Client: 401 Unauthorized
+    else Credenciales válidas
+        Handler->>Db: authenticate(credentials)
+        activate Db
+        Db-->>Handler: Resultado de autenticación
+        deactivate Db
+        Handler-->>Client: 200 LoginResponse
+    end
+    deactivate Handler
+    deactivate Client

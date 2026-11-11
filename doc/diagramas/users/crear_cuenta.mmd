@@ -1,0 +1,31 @@
+sequenceDiagram
+    title "Creación de cuentas"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "users::handlers"
+    participant DbAuth as "db::auth"
+    participant DbUsers as "db::users"
+
+    Client->>Handler: create_user(NewUserRequest)
+    Note over Client,Handler: Authorization: Bearer token<br/>Body: NewUserRequest
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Token válido
+        alt No es administrador ni profesor, o profesor con rol distinto de Alumno
+            Handler-->>Client: Err(StatusCode::FORBIDDEN)
+        else Administrador o profesor creando un alumno
+            Handler->>DbAuth: comprobar_roles(Admin, Profesor)
+            activate DbAuth
+            DbAuth-->>Handler: (is_admin, is_professor)
+            deactivate DbAuth
+            Handler->>DbUsers: create_user(..., class, tutor_id)
+            activate DbUsers
+            DbUsers-->>Handler: Result<()>
+            deactivate DbUsers
+            Handler-->>Client: Ok(()) / 200 OK
+        end
+    end
+    deactivate Handler
+    deactivate Client

@@ -1,0 +1,30 @@
+sequenceDiagram
+    title "Consulta de usuarios"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "users::handlers"
+    participant DbAuth as "db::auth"
+    participant DbUsers as "db::users"
+
+    Client->>Handler: get_users(username, role)
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Token válido
+        alt No es administrador
+            Handler-->>Client: 403 Forbidden
+        else Administrador
+            Handler->>DbAuth: has_role(&state.pool, &user.id, Admin)
+            activate DbAuth
+            DbAuth-->>Handler: Ok(bool)
+            deactivate DbAuth
+            Handler->>DbUsers: get_users(&state.pool, username, role)
+            activate DbUsers
+            DbUsers-->>Handler: Ok(Vec<UserRecord>) filtrados
+            deactivate DbUsers
+            Handler-->>Client: 200 Json<Vec<GetUsersResponse>>
+        end
+    end
+    deactivate Handler
+    deactivate Client

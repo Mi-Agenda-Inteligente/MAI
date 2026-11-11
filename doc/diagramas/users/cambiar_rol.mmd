@@ -1,0 +1,42 @@
+sequenceDiagram
+    title "Cambio de rol"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "users::handlers"
+    participant DbAuth as "db::auth"
+    participant DbUsers as "db::users"
+
+    Client->>Handler: change_role(id, ChangeRoleRequest)
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Token válido
+        Handler->>DbAuth: has_role(&state.pool, &actor.id, Admin)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false)
+        deactivate DbAuth
+        alt Actor no administrador
+            Handler-->>Client: 403 Forbidden
+        else Administrador
+            Handler->>DbUsers: update_role(&state.pool, id, role)
+            activate DbUsers
+            DbUsers->>DbUsers: Inicia transacción
+            DbUsers->>DbUsers: Comprueba usuario y administradores restantes
+            alt Usuario no encontrado
+                DbUsers-->>Handler: Err(UserNotFound)
+                Handler-->>Client: 404 Not Found
+            else Último administrador
+                DbUsers-->>Handler: Err(LastAdministrator)
+                Handler-->>Client: 409 Conflict
+            else Cambio válido
+                DbUsers->>DbUsers: Elimina relaciones de clase del rol anterior
+                DbUsers->>DbUsers: Crea el nuevo rol sin asignar clase
+                DbUsers-->>Handler: Ok(())
+                deactivate DbUsers
+                Handler-->>Client: 204 No Content
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-59: Crear alumno (profesor)"
     actor P as Profesor
     participant TH as TutorHomeScreen
     participant R as GoRouter
@@ -19,8 +20,6 @@ sequenceDiagram
         P->>UF: Rellena usuario, contraseña y clase y pulsa guardar
         UF->>UF: _submit() valida el formulario
         Note over UF,AC: El profesor no puede hacer GET /users, así que se salta la comprobación previa
-        UF->>AC: createUser(username, password, 'Alumno', className)
-        activate AC
         AC-->>UF: usuario creado
         alt 409 nombre repetido
             AC-->>UF: ApiException("Ya existe un usuario con ese nombre.")
@@ -31,7 +30,6 @@ sequenceDiagram
             TH-->>P: Snackbar "Cuenta creada. La administradora tiene que asignártelo..."
         end
     end
-    deactivate AC
     deactivate UF
     deactivate R
     deactivate TH

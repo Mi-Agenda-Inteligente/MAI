@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-53: Eliminar actividad desde la app del alumno"
     actor P as Profesor
     participant TH as TutorHomeScreen
     participant AS as ActivitiesScreen
@@ -21,8 +22,6 @@ sequenceDiagram
         AS-->>P: No cambia nada
     else Pulsa "Eliminar"
         D-->>AS: true
-        AS->>S: api.deleteActivity(studentId, activity.id)
-        activate S
         alt 204 borrada
             AS->>AS: _activities.removeWhere(id)
             AS-->>P: La tarjeta desaparece
@@ -33,7 +32,6 @@ sequenceDiagram
             end
         end
     end
-    deactivate S
     deactivate D
     deactivate AS
     deactivate AC

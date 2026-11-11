@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-02: Eliminar una actividad"
     actor M as Madre (Familiar)
     participant TH as TutorHomeScreen
     participant AS as ActivitiesScreen
@@ -9,8 +10,6 @@ sequenceDiagram
     activate TH
     TH->>AS: go('/tutor/students/id/activities', extra: nombre)
     activate AS
-    AS->>AC: getActivities(id)
-    activate AC
     AC-->>AS: actividades
     M->>AS: Pulsa la X de una actividad
     AS->>D: _confirmDelete(): muestra el título de la actividad
@@ -19,7 +18,6 @@ sequenceDiagram
         D-->>AS: false
     else Eliminar
         D-->>AS: true
-        AS->>AC: deleteActivity(studentId, activity.id)
         alt Éxito
             AC-->>AS: 204
             AS->>AS: setState: removeWhere(id)
@@ -30,6 +28,5 @@ sequenceDiagram
         end
     end
     deactivate D
-    deactivate AC
     deactivate AS
     deactivate TH

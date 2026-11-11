@@ -1,0 +1,26 @@
+sequenceDiagram
+    title "Gestión de alumnos tutorizados"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "alum::handlers"
+    participant DbAlum as "db::alum"
+
+	activate Client
+    Client->>Handler: get_alum()
+	activate Handler
+    Handler->>DbAlum: get_students(tutor_id)
+	activate DbAlum
+    DbAlum-->>Handler: Vec<GetUsersResponse>
+	deactivate DbAlum
+    Handler-->>Client: 200 OK
+	deactivate Handler
+
+    Client->>Handler: assign_alum(student_id, tutor_id)
+	activate Handler
+    Handler->>DbAlum: assign_student(tutor_id, student_id)
+	activate DbAlum
+    DbAlum-->>Handler: Ok(())
+	deactivate DbAlum
+    Handler-->>Client: 204 No Content
+	deactivate Handler
+	deactivate Client

@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-58a: Iniciar sesión con usuario y contraseña"
     actor Al as Alumno
     participant LS as LoginStudentScreen
     participant LU as LoginUsernameScreen
@@ -21,16 +22,12 @@ sequenceDiagram
     else Datos rellenos
         LU->>S: login(name, password)
         activate S
-        S->>AC: login(name, password)
-        activate AC
         AC-->>S: token
         alt Error (401, red, timeout)
             AC-->>LU: ApiException(message)
             LU-->>Al: Muestra el mensaje de error
         else Correcto
-            S->>AC: me()
             AC-->>S: id, username, isAdmin
-            S->>AC: getUser(id)
             AC-->>S: id, username, role, class
             S->>R: notifyListeners()
             activate R
@@ -40,7 +37,6 @@ sequenceDiagram
             AS-->>Al: Muestra su agenda
         end
     end
-    deactivate AC
     deactivate S
     deactivate R
     deactivate AS

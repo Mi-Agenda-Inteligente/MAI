@@ -1,9 +1,9 @@
 sequenceDiagram
+    title "HU-58b: Iniciar sesión con pictogramas"
     actor Al as Alumno
     participant LS as LoginStudentScreen
     participant LP as LoginPictogramsScreen
     participant PI as _PictoImage
-    participant ARA as ARASAAC
     participant S as Session
     participant R as GoRouter
 
@@ -16,10 +16,6 @@ sequenceDiagram
     deactivate R
     LP->>PI: Dibuja los pictogramas
     activate PI
-    PI->>ARA: Image.network(picto.url)
-    activate ARA
-    ARA-->>PI: Imagen (o icono de error si falla)
-    deactivate ARA
     deactivate PI
     loop Paso 0 (usuario) y paso 1 (contraseña)
         Al->>LP: Pulsa 3 pictogramas (_add)
@@ -29,8 +25,6 @@ sequenceDiagram
         Al->>LP: Pulsa "Siguiente" o "Entrar" (_next)
     end
     LP->>LP: _textOf() une las palabras con '-'
-    LP->>S: login("sol-luna-casa", "gato-flor-sol")
-    activate S
     alt Credenciales incorrectas
         S-->>LP: ApiException
         LP-->>Al: Muestra el error
@@ -40,5 +34,4 @@ sequenceDiagram
         R-->>Al: Redirige a '/activities'
         deactivate R
     end
-    deactivate S
     deactivate LP

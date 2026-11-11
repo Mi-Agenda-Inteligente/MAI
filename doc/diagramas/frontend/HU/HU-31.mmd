@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-31: Gestión de actividades del profesor"
     actor P as Profesor
     participant TH as TutorHomeScreen
     participant R as GoRouter
@@ -6,11 +7,8 @@ sequenceDiagram
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    TH->>AC: getStudents()
     activate TH
-    activate AC
     AC-->>TH: alumnos del tutor
-    deactivate AC
     TH-->>P: Tarjetas de alumnos
     deactivate TH
     P->>TH: Pulsa "Tareas" de un alumno
@@ -21,10 +19,7 @@ sequenceDiagram
     activate AS
     deactivate R
     deactivate TH
-    AS->>AC: getActivities(studentId)
-    activate AC
     AC-->>AS: actividades
-    deactivate AC
     AS->>AS: Activity.fromJson y sort() por fecha y hora
     AS-->>P: Lista de actividades
     deactivate AS
@@ -48,20 +43,14 @@ sequenceDiagram
         else fin menor o igual que inicio
             AF-->>P: "La hora de fin tiene que ser después de la de inicio."
         else Datos válidos
-            AF->>AC: createActivity(studentId, fecha DD/MM/AA, HH:mm, HH:mm, descripcion)
-            activate AC
             AC-->>AF: actividad creada
-            deactivate AC
             AF->>R: context.pop(true)
             activate R
             R-->>AS: saved = true
             activate AS
             deactivate R
-            AS->>AC: _load() -> getActivities()
-            activate AC
             AC-->>AS: actividades actualizadas
             AS-->>P: Lista con la nueva actividad
-            deactivate AC
         end
     end
     deactivate AF
