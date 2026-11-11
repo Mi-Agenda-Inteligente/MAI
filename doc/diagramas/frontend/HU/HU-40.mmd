@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-40: Editar un usuario"
     actor Adm as Administradora
     participant UL as UsersListScreen
     participant UE as UserEditScreen
@@ -8,8 +9,6 @@ sequenceDiagram
     activate UL
     UL->>UE: push('/admin/users/id/edit')
     activate UE
-    UE->>AC: getUser(id)
-    activate AC
     AC-->>UE: datos del usuario
     UE-->>Adm: Desplegable de rol con el rol actual
     Note over UE: Si userId es el de la propia sesión, el desplegable se desactiva (isSelf)
@@ -20,7 +19,6 @@ sequenceDiagram
         activate UL
     else Hay cambios
         opt El rol ha cambiado
-            UE->>AC: changeRole(id, role.apiName)
             AC-->>UE: OK
             alt 409 último administrador
                 UE-->>Adm: "No se puede cambiar el rol del último administrador."
@@ -31,13 +29,11 @@ sequenceDiagram
             end
         end
         opt El nombre ha cambiado
-            UE->>AC: updateUser(id, username)
             AC-->>UE: OK
             UE->>UL: context.pop(true)
             activate UL
             UL-->>Adm: Snackbar "Cambios guardados" y lista recargada
         end
     end
-    deactivate AC
     deactivate UE
     deactivate UL

@@ -1,0 +1,33 @@
+sequenceDiagram
+    title "Actualización de datos de usuario"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "users::handlers"
+    participant DbUsers as "db::users"
+
+    Client->>Handler: update_user(id, UpdateUserRequest)
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Token válido
+        Handler->>DbUsers: get_user(&state.pool, &id)
+        activate DbUsers
+        DbUsers-->>Handler: Ok(Some(UserDetailRecord)) / None
+        deactivate DbUsers
+        alt Usuario no encontrado
+            Handler-->>Client: 404 Not Found
+        else Usuario encontrado
+            alt Sin permiso
+                Handler-->>Client: 403 Forbidden
+            else Permitido
+                Handler->>DbUsers: update_user(&state.pool, id, username, photo, class, role)
+                activate DbUsers
+                DbUsers-->>Handler: Ok(())
+                deactivate DbUsers
+                Handler-->>Client: 204 No Content
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-43: Asignar tutor a un alumno"
     actor Adm as Administradora
     participant UL as UsersListScreen
     participant R as GoRouter
@@ -15,10 +16,7 @@ sequenceDiagram
     deactivate R
     Adm->>ST: Pulsa añadir tutor
     ST->>ST: _openAddSheet() y _busy = true
-    ST->>AC: getUsers(role: 'Profesor')
-    activate AC
     AC-->>ST: profesores
-    ST->>AC: getUsers(role: 'Familiar')
     AC-->>ST: familiares
     ST->>ST: Quita los ya añadidos en esta visita (candidates)
     ST->>SH: showModalBottomSheet(candidates)
@@ -30,7 +28,6 @@ sequenceDiagram
     alt No elige a nadie
         ST->>ST: return
     else Elige tutor
-        ST->>AC: assignStudent(studentId, tutorId)
         AC-->>ST: OK
         alt 404 no existe alumno o tutor
             ST-->>Adm: Snackbar "No se ha encontrado al alumno o al tutor."
@@ -41,6 +38,5 @@ sequenceDiagram
             ST-->>Adm: Tarjeta del tutor y snackbar "... ya es tutor."
         end
     end
-    deactivate AC
     deactivate ST
     ST->>ST: finally _busy = false

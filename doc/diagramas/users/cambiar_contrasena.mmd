@@ -1,0 +1,44 @@
+sequenceDiagram
+    title "Cambio de contraseña"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "users::handlers"
+    participant DbAuth as "db::auth"
+    participant DbUsers as "db::users"
+
+    Client->>Handler: change_password(id, ChangePasswordRequest)
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Token válido
+        Handler->>DbAuth: find_by_id(&state.pool, &id)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(Some(User)) / None
+        deactivate DbAuth
+        alt Usuario no encontrado
+            Handler-->>Client: 404 Not Found
+        else Usuario encontrado
+            alt Usuario ajeno y actor no administrador
+                Handler-->>Client: 403 Forbidden
+            else Usuario propio no administrador
+                alt Contraseña actual ausente o incorrecta
+                    Handler-->>Client: 400 Bad Request
+                else Contraseña válida
+                    Handler->>DbUsers: update_password(&state.pool, id, password_hash)
+                    activate DbUsers
+                    DbUsers-->>Handler: Ok(())
+                    deactivate DbUsers
+                    Handler-->>Client: 204 No Content
+                end
+            else Administrador
+                Handler->>DbUsers: update_password(&state.pool, id, password_hash)
+                activate DbUsers
+                DbUsers-->>Handler: Ok(())
+                deactivate DbUsers
+                Handler-->>Client: 204 No Content
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

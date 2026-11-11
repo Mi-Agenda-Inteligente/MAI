@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-57: Iniciar sesión como administrador"
     actor Adm as Administradora
     participant LS as LoginStudentScreen
     participant LF as LoginStaffScreen
@@ -20,17 +21,13 @@ sequenceDiagram
     else Campos válidos
         LF->>S: login(username, password)
         activate S
-        S->>AC: login(username, password)
-        activate AC
         AC-->>S: token
         alt 401 credenciales incorrectas
             AC-->>LF: ApiException("Revisa tu usuario y tu contraseña...")
             LF-->>Adm: Muestra el error
         else 200 OK
             AC->>AC: guarda _token en memoria
-            S->>AC: me()
             AC-->>S: id, username, isAdmin
-            S->>AC: getUser(id)
             AC-->>S: id, username, role, class
             S->>S: _user = AppUser.fromJson(data)
             S->>R: notifyListeners() (refreshListenable)
@@ -39,7 +36,6 @@ sequenceDiagram
             UL-->>Adm: Lista de usuarios
         end
     end
-    deactivate AC
     deactivate S
     deactivate LF
     deactivate LS

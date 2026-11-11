@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-52: Ver actividades"
     actor U as Usuario (Alumno, Tutor o Admin)
     participant AS as ActivitiesScreen
     participant S as Session
@@ -17,8 +18,6 @@ sequenceDiagram
         U->>AS: '/admin/users/id/activities' (desde "Tareas" en la lista)
         activate AS
     end
-    AS->>AC: getActivities(studentId)
-    activate AC
     AC-->>AS: lista JSON
     alt Error
         AS-->>U: Mensaje y botón "Reintentar"
@@ -26,7 +25,6 @@ sequenceDiagram
         AS->>AS: Activity.fromJson y sort()
         AS-->>U: Tarjetas con título, fecha y horas
     end
-    deactivate AC
     deactivate AS
 
     opt Marcar como hecha (solo en la app)
@@ -41,10 +39,7 @@ sequenceDiagram
         U->>AS: Pulsa la X
         activate AS
         AS->>AS: _confirmDelete() con diálogo
-        AS->>AC: deleteActivity(studentId, id)
-        activate AC
         AC-->>AS: 204
-        deactivate AC
         AS-->>U: Desaparece de la lista
         deactivate AS
     end
@@ -55,10 +50,7 @@ sequenceDiagram
         activate AF
         AF->>AF: initState rellena descripción, fecha y horas
         U->>AF: Cambia los datos y guarda
-        AF->>AC: updateActivity(studentId, activity.id, fecha, inicio, fin, descripcion)
-        activate AC
         AC-->>AF: actividad actualizada
-        deactivate AC
         AF->>AS: pop(true) y recarga
         activate AS
         deactivate AF

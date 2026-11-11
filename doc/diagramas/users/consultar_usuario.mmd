@@ -1,0 +1,34 @@
+sequenceDiagram
+    title "Consulta de un usuario"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "users::handlers"
+    participant DbAuth as "db::auth"
+    participant DbUsers as "db::users"
+
+    Client->>Handler: get_user(id)
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Token válido
+        alt Usuario ajeno y actor no administrador
+            Handler-->>Client: 403 Forbidden
+        else Acceso permitido
+            Handler->>DbAuth: has_role(&state.pool, &user.id, Admin)
+            activate DbAuth
+            DbAuth-->>Handler: Ok(bool)
+            deactivate DbAuth
+            Handler->>DbUsers: get_user(&state.pool, &id)
+            activate DbUsers
+            DbUsers-->>Handler: Ok(Some(UserDetailRecord)) / None
+            deactivate DbUsers
+            alt Usuario no encontrado
+                Handler-->>Client: 404 Not Found
+            else Usuario encontrado
+                Handler-->>Client: 200 Json<GetUserResponse>
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

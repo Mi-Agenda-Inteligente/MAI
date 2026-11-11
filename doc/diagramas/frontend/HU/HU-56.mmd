@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-56: Editar nombre de usuario"
     actor Adm as Administradora
     participant UL as UsersListScreen
     participant UC as _UserCard
@@ -7,9 +8,7 @@ sequenceDiagram
     participant AC as ApiClient
 
     Note over UL: Al entrar, initState llama a _load()
-    UL->>AC: getUsers()
     activate UL
-    activate AC
     AC-->>UL: lista de usuarios
     UL->>UL: AppUser.fromJson para cada uno
     UL-->>Adm: Tarjetas con nombre, rol y clase
@@ -26,23 +25,19 @@ sequenceDiagram
     R-->>UE: UserEditScreen(userId)
     activate UE
     deactivate R
-    UE->>AC: getUser(userId)
     AC-->>UE: id, username, role, class
     UE-->>Adm: Formulario relleno con nombre y rol
     Adm->>UE: Cambia el nombre de usuario y pulsa guardar
-    UE->>AC: getUsers(username) para ver si está cogido
     AC-->>UE: usuarios con ese nombre
     alt Nombre ocupado
         UE-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
     else Libre
-        UE->>AC: updateUser(id, username)
         AC-->>UE: OK
         UE->>R: context.pop(true)
         activate R
         R-->>UL: saved = true
         UL-->>Adm: Snackbar "Cambios guardados" y recarga de la lista
     end
-    deactivate AC
     deactivate R
     deactivate UE
     deactivate UL

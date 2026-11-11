@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-25: Añadir actividad propia del alumno"
     actor Al as Alumna
     participant AS as ActivitiesScreen
     participant S as Session
@@ -9,8 +10,6 @@ sequenceDiagram
     Note over AS: Sin studentId ni studentName: vista del alumno
     AS->>S: user.id (getter _studentId)
     activate S
-    AS->>AC: getActivities(user.id)
-    activate AC
     AC-->>AS: sus actividades
     AS-->>Al: Agenda ordenada por fecha y hora
     Al->>AS: Pulsa "Añadir"
@@ -24,17 +23,15 @@ sequenceDiagram
     alt Datos inválidos
         AF-->>Al: Mensaje de validación
     else Datos válidos
-        AF->>AC: createActivity(user.id, fecha, inicio, fin, descripcion)
+        AC-->>AF: actividad creada
         alt 401 sesión caducada
             AF-->>Al: "Tu sesión ha caducada. Vuelve a entrar."
             AF->>S: logout() y el router vuelve a /login
         else 2xx
-            AC-->>AF: actividad creada
             AF->>R: context.pop(true)
             activate R
             R-->>AS: saved = true
             deactivate R
-            AS->>AC: _load()
             AC-->>AS: actividades actualizadas
             AS-->>Al: La actividad aparece junto a las demás
         end

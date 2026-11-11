@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-38: Crear un usuario"
     actor Adm as Administradora
     participant UL as UsersListScreen
     participant R as GoRouter
@@ -16,13 +17,10 @@ sequenceDiagram
     Adm->>UF: Elige rol (Alumno o Profesor), usuario, contraseña y clase
     Adm->>UF: Pulsa guardar
     UF->>UF: _submit() valida el formulario
-    UF->>AC: getUsers(username)
-    activate AC
     AC-->>UF: usuarios con ese nombre
     alt El nombre ya existe
         UF-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
     else Nombre libre
-        UF->>AC: createUser(username, password, role, className)
         AC-->>UF: usuario creado
         alt 409 o error
             UF-->>Adm: Muestra el error
@@ -35,11 +33,9 @@ sequenceDiagram
             R-->>UL: Vuelve con created = true
             activate UL
             deactivate R
-            UL->>AC: _load() -> getUsers()
             AC-->>UL: lista de usuarios
             UL-->>Adm: Lista actualizada con la cuenta nueva
         end
     end
-    deactivate AC
     deactivate UL
     deactivate UF
