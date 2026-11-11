@@ -6,12 +6,10 @@ sequenceDiagram
     participant D as AlertDialog
     participant AC as ApiClient
 
-    M->>TH: Pulsa "Tareas" de su hijo
-    activate TH
     TH->>AS: irAAcividadesDelAlumno(id, nombre)
+    activate TH
     activate AS
     AC-->>AS: actividades
-    M->>AS: Pulsa la X de una actividad
     AS->>D: _confirmDelete(): muestra el título de la actividad
     activate D
     alt Cancelar

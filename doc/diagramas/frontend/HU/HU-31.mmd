@@ -11,9 +11,8 @@ sequenceDiagram
     AC-->>TH: alumnos del tutor
     TH-->>P: Tarjetas de alumnos
     deactivate TH
-    P->>TH: Pulsa "Tareas" de un alumno
-    activate TH
     TH->>R: irAAcividadesDelAlumno(id, nombre)
+    activate TH
     activate R
     R-->>AS: ActivitiesScreen(studentId, studentName)
     activate AS
@@ -23,9 +22,8 @@ sequenceDiagram
     AS->>AS: Activity.fromJson y sort() por fecha y hora
     AS-->>P: Lista de actividades
     deactivate AS
-    P->>AS: Pulsa "Añadir"
-    activate AS
     AS->>R: abrirFormularioActividad(studentId)
+    activate AS
     activate R
     R->>R: redirect: extra es ActivityFormArgs?
     alt Se perdió el extra (recarga web)
@@ -35,8 +33,6 @@ sequenceDiagram
         deactivate R
         activate AF
         AF->>AF: initState: fecha = hoy
-        P->>AF: Elige día, hora inicio, hora fin y descripción
-        P->>AF: Pulsa guardar
         AF->>AF: _save() valida
         alt Falta día u hora
             AF-->>P: "Elige el día y las dos horas."

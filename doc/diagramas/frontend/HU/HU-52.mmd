@@ -6,18 +6,9 @@ sequenceDiagram
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    alt Alumno
-        U->>AS: entrarEnActividadesPropia()
-        activate AS
-        AS->>S: user.id como studentId
-        activate S
-    else Tutor
-        U->>AS: irAAcividadesDelAlumno(id)
-        activate AS
-    else Administradora
-        U->>AS: irAAcividadesDelAlumnoAdmin(id)
-        activate AS
-    end
+    AS->>S: user.id como studentId
+    activate AS
+    activate S
     AC-->>AS: lista JSON
     alt Error
         AS-->>U: Mensaje y botón "Reintentar"
@@ -27,32 +18,23 @@ sequenceDiagram
     end
     deactivate AS
 
-    opt Marcar como hecha (solo en la app)
-        U->>AS: Pulsa el check
-        activate AS
-        AS->>AS: _markDone(): copyWith(done: true)
-        AS-->>U: Snackbar "¡Bien hecho!"
-        deactivate AS
-    end
+    AS->>AS: _markDone(): copyWith(done: true)
+    activate AS
+    AS-->>U: Snackbar "¡Bien hecho!"
+    deactivate AS
 
-    opt Borrar
-        U->>AS: Pulsa la X
-        activate AS
-        AS->>AS: _confirmDelete() con diálogo
-        AC-->>AS: 204
-        AS-->>U: Desaparece de la lista
-        deactivate AS
-    end
+    AS->>AS: _confirmDelete() con diálogo
+    activate AS
+    AC-->>AS: 204
+    AS-->>U: Desaparece de la lista
+    deactivate AS
 
-    opt Modificar
-        Note over AS,AF: El formulario ya soporta edición (ActivityFormArgs.activity y updateActivity) pero ActivityCard no tiene botón de editar, así que hoy no se puede abrir en modo edición desde la UI
-        AS->>AF: abrirFormularioEdicionActividad(studentId, activity)
-        activate AF
-        AF->>AF: initState rellena descripción, fecha y horas
-        U->>AF: Cambia los datos y guarda
-        AC-->>AF: actividad actualizada
-        AF->>AS: pop(true) y recarga
-        activate AS
-        deactivate AF
-        deactivate AS
-    end
+    AS->>AF: abrirFormularioEdicionActividad(studentId, activity)
+    activate AS
+    activate AF
+    AF->>AF: initState rellena descripción, fecha y horas
+    AC-->>AF: actividad actualizada
+    AF->>AS: pop(true) y recarga
+    activate AS
+    deactivate AF
+    deactivate AS

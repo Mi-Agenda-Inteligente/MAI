@@ -7,18 +7,17 @@ sequenceDiagram
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    Note over AS: Sin studentId ni studentName: vista del alumno
     AS->>S: user.id (getter _studentId)
+    activate AS
     activate S
     AC-->>AS: sus actividades
     AS-->>Al: Agenda ordenada por fecha y hora
-    Al->>AS: Pulsa "Añadir"
     AS->>R: abrirFormularioActividad(user.id)
+    deactivate AS
     activate R
     R-->>AF: ActivityFormScreen(studentId = su id)
     activate AF
     deactivate R
-    Al->>AF: Elige día, horas y descripción y pulsa guardar
     AF->>AF: Valida día, horas y fin posterior a inicio
     alt Datos inválidos
         AF-->>Al: Mensaje de validación

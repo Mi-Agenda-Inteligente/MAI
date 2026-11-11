@@ -8,14 +8,12 @@ sequenceDiagram
     participant R as GoRouter
     participant AS as ActivitiesScreen
 
-    Al->>LS: Pulsa "Con mi usuario"
-    activate LS
     LS->>R: irALoginUsuario()
+    activate LS
     activate R
     R-->>LU: Muestra LoginUsernameScreen
     activate LU
     deactivate R
-    Al->>LU: Escribe usuario y contraseña y pulsa "Entrar"
     LU->>LU: _enter() comprueba que no estén vacíos
     alt Algún campo vacío
         LU-->>Al: "Escribe tu usuario y tu contraseña."

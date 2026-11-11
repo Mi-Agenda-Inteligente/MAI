@@ -7,14 +7,12 @@ sequenceDiagram
     participant D as AlertDialog
     participant S as Session
 
-    P->>TH: Pulsa "Tareas" del alumno
-    activate TH
     TH->>AS: irAAcividadesDelAlumno(id)
+    activate TH
     activate AS
     AS-->>P: Lista de actividades del alumno
-    P->>AC: Pulsa la X de una actividad
-    activate AC
     AC->>AS: onDelete() -> _confirmDelete(activity)
+    activate AC
     AS->>D: showDialog "¿Seguro que quieres eliminar esta actividad?"
     activate D
     alt Pulsa "Cancelar"

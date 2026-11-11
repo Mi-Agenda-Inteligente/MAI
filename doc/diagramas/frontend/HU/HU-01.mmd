@@ -8,7 +8,6 @@ sequenceDiagram
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    M->>LF: Inicia sesión (ver HU-57)
     activate LF
     AC-->>LF: token
     deactivate LF
@@ -19,9 +18,6 @@ sequenceDiagram
     deactivate R
     AC-->>TH: alumnos del tutor
     TH-->>M: Tarjeta de su hijo
-    deactivate TH
-    M->>TH: Pulsa "Tareas"
-    activate TH
     TH->>R: irAAcividadesDelAlumno(id, nombre)
     deactivate TH
     activate R
@@ -29,14 +25,13 @@ sequenceDiagram
     activate AS
     deactivate R
     AC-->>AS: actividades
-    M->>AS: Pulsa "Añadir" (por cada actividad del día)
     AS->>R: abrirFormularioActividad(id)
     deactivate AS
     activate R
     R-->>AF: ActivityFormScreen
     activate AF
     deactivate R
-    M->>AF: Rellena día, horas y descripción y guarda
+    AF->>AF: crearActividad()
     AC-->>AF: actividad creada
     AF->>R: pop(true)
     deactivate AF
@@ -47,4 +42,3 @@ sequenceDiagram
     AC-->>AS: actividades actualizadas
     AS-->>M: Agenda del día del hijo actualizada
     deactivate AS
-    Note over M,TH: Si el familiar intenta ir a usuarios nuevos, el router lo devuelve a inicio del tutor

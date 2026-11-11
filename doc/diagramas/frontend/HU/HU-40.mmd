@@ -5,14 +5,12 @@ sequenceDiagram
     participant UE as UserEditScreen
     participant AC as ApiClient
 
-    Adm->>UL: Pulsa el lápiz de un usuario
-    activate UL
     UL->>UE: abrirFormularioEdicion(id)
+    activate UL
     activate UE
     AC-->>UE: datos del usuario
     UE-->>Adm: Desplegable de rol con el rol actual
     Note over UE: Si userId es el de la propia sesión, el desplegable se desactiva (isSelf)
-    Adm->>UE: Elige otro rol y pulsa guardar
     UE->>UE: validate() y calcula roleChanged / usernameChanged
     alt Sin cambios
         UE->>UL: pop() sin llamar a la API

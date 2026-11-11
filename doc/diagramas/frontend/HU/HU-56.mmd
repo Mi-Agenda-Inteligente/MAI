@@ -7,19 +7,16 @@ sequenceDiagram
     participant UE as UserEditScreen
     participant AC as ApiClient
 
-    Note over UL: Al entrar, initState llama a _load()
     activate UL
     AC-->>UL: lista de usuarios
     UL->>UL: AppUser.fromJson para cada uno
     UL-->>Adm: Tarjetas con nombre, rol y clase
     opt Buscar o filtrar
-        Adm->>UL: Escribe en el buscador o abre _openFilters()
         UL->>UL: _filtered: nombre contiene el texto y cumple todos los filtros
         UL-->>Adm: Lista filtrada
     end
-    Adm->>UC: Pulsa el lápiz (editar)
-    activate UC
     UC->>UL: onEdit()
+    activate UC
     UL->>R: abrirFormularioEdicion(id)
     activate R
     R-->>UE: UserEditScreen(userId)
@@ -27,7 +24,6 @@ sequenceDiagram
     deactivate R
     AC-->>UE: id, username, role, class
     UE-->>Adm: Formulario relleno con nombre y rol
-    Adm->>UE: Cambia el nombre de usuario y pulsa guardar
     AC-->>UE: usuarios con ese nombre
     alt Nombre ocupado
         UE-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
