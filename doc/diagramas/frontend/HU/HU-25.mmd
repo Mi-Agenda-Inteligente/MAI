@@ -13,7 +13,7 @@ sequenceDiagram
     AC-->>AS: sus actividades
     AS-->>Al: Agenda ordenada por fecha y hora
     Al->>AS: Pulsa "Añadir"
-    AS->>R: context.push('/activities/form', extra: ActivityFormArgs(user.id))
+    AS->>R: abrirFormularioActividad(user.id)
     activate R
     R-->>AF: ActivityFormScreen(studentId = su id)
     activate AF
@@ -26,9 +26,9 @@ sequenceDiagram
         AC-->>AF: actividad creada
         alt 401 sesión caducada
             AF-->>Al: "Tu sesión ha caducada. Vuelve a entrar."
-            AF->>S: logout() y el router vuelve a /login
+            AF->>S: logout() y el router vuelve a login
         else 2xx
-            AF->>R: context.pop(true)
+            AF->>R: pop(true)
             activate R
             R-->>AS: saved = true
             deactivate R

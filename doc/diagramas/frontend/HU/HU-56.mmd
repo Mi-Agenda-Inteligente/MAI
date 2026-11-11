@@ -20,7 +20,7 @@ sequenceDiagram
     Adm->>UC: Pulsa el lápiz (editar)
     activate UC
     UC->>UL: onEdit()
-    UL->>R: context.push('/admin/users/id/edit')
+    UL->>R: abrirFormularioEdicion(id)
     activate R
     R-->>UE: UserEditScreen(userId)
     activate UE
@@ -33,7 +33,7 @@ sequenceDiagram
         UE-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
     else Libre
         AC-->>UE: OK
-        UE->>R: context.pop(true)
+        UE->>R: pop(true)
         activate R
         R-->>UL: saved = true
         UL-->>Adm: Snackbar "Cambios guardados" y recarga de la lista

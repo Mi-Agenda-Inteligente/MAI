@@ -7,7 +7,7 @@ sequenceDiagram
 
     Adm->>UL: Pulsa el lápiz de un usuario
     activate UL
-    UL->>UE: push('/admin/users/id/edit')
+    UL->>UE: abrirFormularioEdicion(id)
     activate UE
     AC-->>UE: datos del usuario
     UE-->>Adm: Desplegable de rol con el rol actual
@@ -15,7 +15,7 @@ sequenceDiagram
     Adm->>UE: Elige otro rol y pulsa guardar
     UE->>UE: validate() y calcula roleChanged / usernameChanged
     alt Sin cambios
-        UE->>UL: context.pop() sin llamar a la API
+        UE->>UL: pop() sin llamar a la API
         activate UL
     else Hay cambios
         opt El rol ha cambiado
@@ -30,7 +30,7 @@ sequenceDiagram
         end
         opt El nombre ha cambiado
             AC-->>UE: OK
-            UE->>UL: context.pop(true)
+            UE->>UL: pop(true)
             activate UL
             UL-->>Adm: Snackbar "Cambios guardados" y lista recargada
         end

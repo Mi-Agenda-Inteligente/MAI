@@ -8,11 +8,11 @@ sequenceDiagram
 
     P->>TH: Pulsa "añadir alumno"
     activate TH
-    TH->>R: context.push('/tutor/users/new')
+    TH->>R: abrirFormularioNuevoAlumno()
     activate R
-    R->>R: redirect: isTeacher?
+    R->>R: redirect: esProfesor?
     alt No es profesor
-        R-->>P: Admin va a '/admin', familiar va a '/tutor'
+        R-->>P: Admin va a lista de usuarios, familiar va a inicio del tutor
     else Es profesor
         R-->>UF: UserFormScreen(studentOnly: true)
         activate UF
@@ -25,7 +25,7 @@ sequenceDiagram
             AC-->>UF: ApiException("Ya existe un usuario con ese nombre.")
             UF-->>P: Muestra el error
         else 2xx
-            UF->>R: context.pop(true)
+            UF->>R: pop(true)
             R-->>TH: created = true
             TH-->>P: Snackbar "Cuenta creada. La administradora tiene que asignártelo..."
         end

@@ -9,7 +9,7 @@ sequenceDiagram
 
     Adm->>UL: Pulsa el icono de persona de un alumno
     activate UL
-    UL->>R: context.go('/admin/users/id/tutors', extra: username)
+    UL->>R: irATutoresDelAlumno(id, username)
     activate R
     R-->>ST: StudentTutorsScreen(studentName)
     activate ST
