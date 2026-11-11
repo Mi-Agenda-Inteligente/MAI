@@ -7,13 +7,15 @@ sequenceDiagram
     participant SH as _AddTutorSheet
     participant AC as ApiClient
 
-    UL->>R: irATutoresDelAlumno(id, username)
+    UL->>R: context.go('/admin/users/id/tutors', extra: username)
     activate UL
     activate R
     R-->>ST: StudentTutorsScreen(studentName)
     activate ST
     deactivate R
-    ST->>ST: _openAddSheet() y _busy = true
+    Adm->>ST: Pulsa añadir tutor
+    ST->>ST: _openAddSheet()
+    ST->>ST: _busy = true
     ST->>AC: getUsers(role: 'Profesor')
     activate AC
     AC-->>ST: profesores
@@ -26,6 +28,7 @@ sequenceDiagram
     ST->>SH: showModalBottomSheet(candidates)
     activate SH
     SH-->>Adm: Lista con buscador
+    Adm->>SH: Elige un tutor
     SH-->>ST: Navigator.pop(AppUser)
     deactivate SH
     alt No elige a nadie

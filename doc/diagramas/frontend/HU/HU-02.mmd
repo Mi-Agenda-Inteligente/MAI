@@ -6,9 +6,12 @@ sequenceDiagram
     participant D as AlertDialog
     participant AC as ApiClient
 
-    TH->>AS: irAAcividadesDelAlumno(id, nombre)
+    TH->>R: irAAcividadesDelAlumno(id, nombre)
     activate TH
+    activate R
+    R-->>AS: ActivitiesScreen(studentId, studentName)
     activate AS
+    deactivate R
     AS->>AC: getActivities(id)
     activate AC
     AC-->>AS: actividades

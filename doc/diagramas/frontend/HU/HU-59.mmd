@@ -6,8 +6,10 @@ sequenceDiagram
     participant UF as UserFormScreen
     participant AC as ApiClient
 
-    TH->>R: abrirFormularioNuevoAlumno()
+    P->>TH: Pulsa "añadir alumno"
     activate TH
+    TH->>TH: _addStudent()
+    TH->>R: abrirFormularioNuevoAlumno()
     activate R
     R->>R: redirect: esProfesor?
     alt No es profesor
@@ -16,7 +18,8 @@ sequenceDiagram
         R-->>UF: UserFormScreen(studentOnly: true)
         activate UF
         UF->>UF: initState: _role = UserRole.student (sin selector de rol)
-        UF->>UF: _submit() valida el formulario
+        P->>UF: Rellena usuario, contraseña y clase y pulsa guardar
+        UF->>UF: _submit()
         Note over UF,AC: El profesor no puede hacer GET /users, así que se salta la comprobación previa
         UF->>AC: createUser(username, password, 'Alumno', className)
         activate AC

@@ -8,6 +8,7 @@ sequenceDiagram
     participant AC as ApiClient
 
     activate TH
+    TH->>TH: _load()
     TH->>AC: getStudents()
     activate AC
     AC-->>TH: alumnos del tutor
@@ -39,6 +40,7 @@ sequenceDiagram
         deactivate R
         activate AF
         AF->>AF: initState: fecha = hoy
+        AF->>AF: _save()
         AF->>AC: createActivity(studentId, fecha, inicio, fin, descripcion)
         activate AC
         alt Falta día u hora

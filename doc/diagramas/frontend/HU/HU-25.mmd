@@ -7,7 +7,7 @@ sequenceDiagram
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    AS->>S: user.id (getter _studentId)
+    AS->>AS: _load()
     activate AS
     activate S
     AS->>AC: getActivities(user.id)
@@ -21,6 +21,7 @@ sequenceDiagram
     R-->>AF: ActivityFormScreen(studentId = su id)
     activate AF
     deactivate R
+    AF->>AF: _save()
     AF->>AC: createActivity(user.id, fecha, inicio, fin, descripcion)
     activate AC
     alt Datos inválidos
