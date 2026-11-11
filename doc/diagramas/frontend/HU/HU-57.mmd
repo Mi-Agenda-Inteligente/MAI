@@ -8,12 +8,14 @@ sequenceDiagram
     participant R as GoRouter
     participant UL as UsersListScreen
 
-    LS->>R: irALoginStaff()
+    Adm->>LS: Pulsa "No soy un alumno"
     activate LS
+    LS->>R: irALoginStaff()
     activate R
     R-->>LF: Muestra LoginStaffScreen
     activate LF
-    LF->>LF: _submit() valida el formulario
+    Adm->>LF: Escribe usuario y contraseña y pulsa "Iniciar sesión"
+    LF->>LF: _submit()
     alt Campos vacíos
         LF-->>Adm: "Escribe tu usuario." / "Escribe tu contraseña."
     else Campos válidos

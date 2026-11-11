@@ -7,8 +7,9 @@ sequenceDiagram
     participant S as Session
     participant R as GoRouter
 
-    LS->>R: irALoginPictogramas()
+    Al->>LS: Pulsa "Con pictogramas"
     activate LS
+    LS->>R: irALoginPictogramas()
     activate R
     R-->>LP: Muestra LoginPictogramsScreen
     activate LP
@@ -17,11 +18,11 @@ sequenceDiagram
     activate PI
     deactivate PI
     loop Paso 0 (usuario) y paso 1 (contraseña)
-        LP->>LP: _add()
+        Al->>LP: Pulsa 3 pictogramas (_add)
         opt Se equivoca
-            LP->>LP: _removeLast()
+            Al->>LP: Pulsa borrar (_removeLast)
         end
-        LP->>LP: _next()
+        Al->>LP: Pulsa "Siguiente" o "Entrar" (_next)
     end
     LP->>LP: _textOf() une las palabras con '-'
     alt Credenciales incorrectas

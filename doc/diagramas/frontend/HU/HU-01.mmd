@@ -9,6 +9,7 @@ sequenceDiagram
     participant AC as ApiClient
 
     activate LF
+    LF->>LF: _submit()
     LF->>AC: login(username, password)
     activate AC
     AC-->>LF: token
@@ -16,7 +17,7 @@ sequenceDiagram
     deactivate LF
     R->>R: redirect: isTutor (Familiar)
     activate R
-    R-->>TH: navegarAAcividadesDelTutor()
+    R-->>TH: _load()
     activate TH
     deactivate R
     TH->>AC: getStudents()
@@ -40,6 +41,7 @@ sequenceDiagram
     R-->>AF: ActivityFormScreen
     activate AF
     deactivate R
+    AF->>AF: _save()
     AF->>AC: createActivity(id, fecha, inicio, fin, descripcion)
     activate AC
     AC-->>AF: actividad creada

@@ -2,18 +2,26 @@ sequenceDiagram
     title "HU-40: Editar un usuario"
     actor Adm as Administradora
     participant UL as UsersListScreen
+    participant R as GoRouter
     participant UE as UserEditScreen
     participant AC as ApiClient
 
-    UL->>UE: abrirFormularioEdicion(id)
+    UL->>UL: _editUser(usuario)
     activate UL
+    UL->>R: context.push('/admin/users/id/edit')
+    activate R
+    R-->>UE: UserEditScreen(userId)
     activate UE
+    deactivate R
+    UE->>UE: _load()
     UE->>AC: getUser(id)
     activate AC
     AC-->>UE: datos del usuario
     deactivate AC
     UE-->>Adm: Desplegable de rol con el rol actual
     Note over UE: Si userId es el de la propia sesión, el desplegable se desactiva (isSelf)
+    Adm->>UE: Elige otro rol y pulsa guardar
+    UE->>UE: _save()
     UE->>UE: validate() y calcula roleChanged / usernameChanged
     alt Sin cambios
         UE->>UL: pop() sin llamar a la API

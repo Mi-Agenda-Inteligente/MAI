@@ -15,8 +15,9 @@ sequenceDiagram
     AC-->>AS: Lista de actividades del alumno
     deactivate AC
     AS-->>P: Lista de actividades del alumno
-    AC->>AS: onDelete() -> _confirmDelete(activity)
+    P->>AC: Pulsa la X de una actividad
     activate AC
+    AC->>AS: onDelete() -> _confirmDelete(activity)
     AS->>D: showDialog "¿Seguro que quieres eliminar esta actividad?"
     activate D
     alt Pulsa "Cancelar"

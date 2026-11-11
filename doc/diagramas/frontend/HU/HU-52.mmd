@@ -6,9 +6,18 @@ sequenceDiagram
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    AS->>S: user.id como studentId
-    activate AS
-    activate S
+    alt Alumno
+        U->>AS: entrar en ActivitiesScreen sin parámetros
+        activate AS
+        AS->>S: user.id como studentId
+        activate S
+    else Tutor
+        U->>AS: irAAcividadesDelAlumno(id)
+        activate AS
+    else Administradora
+        U->>AS: irAAcividadesDelAlumnoAdmin(id)
+        activate AS
+    end
     AS->>AC: getActivities(studentId)
     activate AC
     AC-->>AS: lista JSON
@@ -21,21 +30,39 @@ sequenceDiagram
     end
     deactivate AS
 
-    AS->>AC: deleteActivity(studentId, id)
-    activate AC
-    AC-->>AS: 204
-    deactivate AC
-    AS-->>U: Desaparece de la lista
+    opt Marcar como hecha (solo en la app)
+        U->>AS: Pulsa el check
+        activate AS
+        AS->>AS: _markDone(): copyWith(done: true)
+        AS-->>U: Snackbar "¡Bien hecho!"
+        deactivate AS
+    end
 
-    AS->>AF: abrirFormularioEdicionActividad(studentId, activity)
-    activate AS
-    activate AF
-    AF->>AF: initState rellena descripción, fecha y horas
-    AF->>AC: updateActivity(studentId, activity.id, fecha, inicio, fin, descripcion)
-    activate AC
-    AC-->>AF: actividad actualizada
-    deactivate AC
-    AF->>AS: pop(true) y recarga
-    activate AS
-    deactivate AF
-    deactivate AS
+    opt Borrar
+        U->>AS: Pulsa la X
+        activate AS
+        AS->>AS: _confirmDelete() con diálogo
+        AS->>AC: deleteActivity(studentId, id)
+        activate AC
+        AC-->>AS: 204
+        deactivate AC
+        AS-->>U: Desaparece de la lista
+        deactivate AS
+    end
+
+    opt Modificar
+        Note over AS,AF: El formulario ya soporta edición pero ActivityCard no tiene botón de editar desde la UI
+        AS->>AF: abrirFormularioEdicionActividad(studentId, activity)
+        activate AF
+        AF->>AF: initState rellena descripción, fecha y horas
+        U->>AF: Cambia los datos y guarda
+        AF->>AF: _save()
+        AF->>AC: updateActivity(studentId, activity.id, fecha, inicio, fin, descripcion)
+        activate AC
+        AC-->>AF: actividad actualizada
+        deactivate AC
+        AF->>AS: pop(true) y recarga
+        activate AS
+        deactivate AF
+        deactivate AS
+    end

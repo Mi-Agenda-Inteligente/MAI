@@ -6,13 +6,16 @@ sequenceDiagram
     participant UF as UserFormScreen
     participant AC as ApiClient
 
-    UL->>R: abrirFormularioNuevoUsuario()
+    UL->>UL: _newUser()
     activate UL
+    UL->>R: context.push('/admin/users/new')
     activate R
     R->>R: redirect: esAdmin, permite la ruta
     R-->>UF: UserFormScreen(studentOnly: false)
     activate UF
     deactivate R
+    Adm->>UF: Elige rol, usuario, contraseña y clase
+    UF->>UF: _submit()
     UF->>AC: getUsers(username)
     activate AC
     AC-->>UF: usuarios con ese nombre
