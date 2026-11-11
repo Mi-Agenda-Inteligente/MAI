@@ -8,7 +8,10 @@ sequenceDiagram
     UL->>UE: abrirFormularioEdicion(id)
     activate UL
     activate UE
+    UE->>AC: getUser(id)
+    activate AC
     AC-->>UE: datos del usuario
+    deactivate AC
     UE-->>Adm: Desplegable de rol con el rol actual
     Note over UE: Si userId es el de la propia sesión, el desplegable se desactiva (isSelf)
     UE->>UE: validate() y calcula roleChanged / usernameChanged
@@ -17,7 +20,10 @@ sequenceDiagram
         activate UL
     else Hay cambios
         opt El rol ha cambiado
+            UE->>AC: changeRole(id, role.apiName)
+            activate AC
             AC-->>UE: OK
+            deactivate AC
             alt 409 último administrador
                 UE-->>Adm: "No se puede cambiar el rol del último administrador."
             else 422 falta la clase
@@ -27,7 +33,10 @@ sequenceDiagram
             end
         end
         opt El nombre ha cambiado
+            UE->>AC: updateUser(id, username)
+            activate AC
             AC-->>UE: OK
+            deactivate AC
             UE->>UL: pop(true)
             activate UL
             UL-->>Adm: Snackbar "Cambios guardados" y lista recargada

@@ -10,7 +10,10 @@ sequenceDiagram
     AS->>S: user.id (getter _studentId)
     activate AS
     activate S
+    AS->>AC: getActivities(user.id)
+    activate AC
     AC-->>AS: sus actividades
+    deactivate AC
     AS-->>Al: Agenda ordenada por fecha y hora
     AS->>R: abrirFormularioActividad(user.id)
     deactivate AS
@@ -18,9 +21,10 @@ sequenceDiagram
     R-->>AF: ActivityFormScreen(studentId = su id)
     activate AF
     deactivate R
-    AF->>AF: Valida día, horas y fin posterior a inicio
+    AF->>AC: createActivity(user.id, fecha, inicio, fin, descripcion)
+    activate AC
     alt Datos inválidos
-        AF-->>Al: Mensaje de validación
+        AC-->>AF: Mensaje de validación
     else Datos válidos
         AC-->>AF: actividad creada
         alt 401 sesión caducada
@@ -31,9 +35,13 @@ sequenceDiagram
             activate R
             R-->>AS: saved = true
             deactivate R
+            AS->>AC: _load()
+            activate AC
             AC-->>AS: actividades actualizadas
+            deactivate AC
             AS-->>Al: La actividad aparece junto a las demás
         end
     end
+    deactivate AC
     deactivate AF
     deactivate S

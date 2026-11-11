@@ -9,7 +9,10 @@ sequenceDiagram
     AS->>S: user.id como studentId
     activate AS
     activate S
+    AS->>AC: getActivities(studentId)
+    activate AC
     AC-->>AS: lista JSON
+    deactivate AC
     alt Error
         AS-->>U: Mensaje y botón "Reintentar"
     else OK
@@ -18,22 +21,20 @@ sequenceDiagram
     end
     deactivate AS
 
-    AS->>AS: _markDone(): copyWith(done: true)
-    activate AS
-    AS-->>U: Snackbar "¡Bien hecho!"
-    deactivate AS
-
-    AS->>AS: _confirmDelete() con diálogo
-    activate AS
+    AS->>AC: deleteActivity(studentId, id)
+    activate AC
     AC-->>AS: 204
+    deactivate AC
     AS-->>U: Desaparece de la lista
-    deactivate AS
 
     AS->>AF: abrirFormularioEdicionActividad(studentId, activity)
     activate AS
     activate AF
     AF->>AF: initState rellena descripción, fecha y horas
+    AF->>AC: updateActivity(studentId, activity.id, fecha, inicio, fin, descripcion)
+    activate AC
     AC-->>AF: actividad actualizada
+    deactivate AC
     AF->>AS: pop(true) y recarga
     activate AS
     deactivate AF

@@ -9,13 +9,18 @@ sequenceDiagram
     TH->>AS: irAAcividadesDelAlumno(id, nombre)
     activate TH
     activate AS
+    AS->>AC: getActivities(id)
+    activate AC
     AC-->>AS: actividades
+    deactivate AC
     AS->>D: _confirmDelete(): muestra el título de la actividad
     activate D
     alt Cancelar
         D-->>AS: false
     else Eliminar
         D-->>AS: true
+        AS->>AC: deleteActivity(studentId, activity.id)
+        activate AC
         alt Éxito
             AC-->>AS: 204
             AS->>AS: setState: removeWhere(id)
@@ -24,6 +29,7 @@ sequenceDiagram
             AC-->>AS: ApiException(message)
             AS-->>M: Snackbar con el mensaje
         end
+        deactivate AC
     end
     deactivate D
     deactivate AS

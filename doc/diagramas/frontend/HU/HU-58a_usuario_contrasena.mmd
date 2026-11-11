@@ -20,13 +20,22 @@ sequenceDiagram
     else Datos rellenos
         LU->>S: login(name, password)
         activate S
+        S->>AC: login(name, password)
+        activate AC
         AC-->>S: token
+        deactivate AC
         alt Error (401, red, timeout)
             AC-->>LU: ApiException(message)
             LU-->>Al: Muestra el mensaje de error
         else Correcto
+            S->>AC: me()
+            activate AC
             AC-->>S: id, username, isAdmin
+            deactivate AC
+            S->>AC: getUser(id)
+            activate AC
             AC-->>S: id, username, role, class
+            deactivate AC
             S->>R: notifyListeners()
             activate R
             R->>R: redirect: no es admin ni tutor

@@ -9,14 +9,20 @@ sequenceDiagram
     participant AC as ApiClient
 
     activate LF
+    LF->>AC: login(username, password)
+    activate AC
     AC-->>LF: token
+    deactivate AC
     deactivate LF
     R->>R: redirect: isTutor (Familiar)
     activate R
     R-->>TH: navegarAAcividadesDelTutor()
     activate TH
     deactivate R
+    TH->>AC: getStudents()
+    activate AC
     AC-->>TH: alumnos del tutor
+    deactivate AC
     TH-->>M: Tarjeta de su hijo
     TH->>R: irAAcividadesDelAlumno(id, nombre)
     deactivate TH
@@ -24,21 +30,29 @@ sequenceDiagram
     R-->>AS: ActivitiesScreen(studentId, studentName)
     activate AS
     deactivate R
+    AS->>AC: getActivities(id)
+    activate AC
     AC-->>AS: actividades
+    deactivate AC
     AS->>R: abrirFormularioActividad(id)
     deactivate AS
     activate R
     R-->>AF: ActivityFormScreen
     activate AF
     deactivate R
-    AF->>AF: crearActividad()
+    AF->>AC: createActivity(id, fecha, inicio, fin, descripcion)
+    activate AC
     AC-->>AF: actividad creada
+    deactivate AC
     AF->>R: pop(true)
     deactivate AF
     activate R
     R-->>AS: saved = true
     activate AS
     deactivate R
+    AS->>AC: _load()
+    activate AC
     AC-->>AS: actividades actualizadas
+    deactivate AC
     AS-->>M: Agenda del día del hijo actualizada
     deactivate AS

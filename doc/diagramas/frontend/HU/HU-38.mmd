@@ -13,12 +13,17 @@ sequenceDiagram
     R-->>UF: UserFormScreen(studentOnly: false)
     activate UF
     deactivate R
-    UF->>UF: _submit() valida el formulario
+    UF->>AC: getUsers(username)
+    activate AC
     AC-->>UF: usuarios con ese nombre
+    deactivate AC
     alt El nombre ya existe
         UF-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
     else Nombre libre
+        UF->>AC: createUser(username, password, role, className)
+        activate AC
         AC-->>UF: usuario creado
+        deactivate AC
         alt 409 o error
             UF-->>Adm: Muestra el error
             opt 401 sesión caducada
@@ -30,7 +35,10 @@ sequenceDiagram
             R-->>UL: Vuelve con created = true
             activate UL
             deactivate R
+            UL->>AC: _load() -> getUsers()
+            activate AC
             AC-->>UL: lista de usuarios
+            deactivate AC
             UL-->>Adm: Lista actualizada con la cuenta nueva
         end
     end
