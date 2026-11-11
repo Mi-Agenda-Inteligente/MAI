@@ -1,38 +1,49 @@
 sequenceDiagram
+    title "HU-38: Crear un usuario"
     actor Adm as Administradora
     participant UL as UsersListScreen
     participant R as GoRouter
     participant UF as UserFormScreen
     participant AC as ApiClient
-    participant API as API REST
 
-    Adm->>UL: Pulsa el botón de nuevo usuario
+    UL->>UL: _newUser()
+    activate UL
     UL->>R: context.push('/admin/users/new')
-    R->>R: redirect: isAdmin, permite la ruta
+    activate R
+    R->>R: redirect: esAdmin, permite la ruta
     R-->>UF: UserFormScreen(studentOnly: false)
-    Adm->>UF: Elige rol (Alumno o Profesor), usuario, contraseña y clase
-    Adm->>UF: Pulsa guardar
-    UF->>UF: _submit() valida el formulario
+    activate UF
+    deactivate R
+    Adm->>UF: Elige rol, usuario, contraseña y clase
+    UF->>UF: _submit()
     UF->>AC: getUsers(username)
-    AC->>API: GET /users?username=...
-    API-->>UF: usuarios con ese nombre
+    activate AC
+    AC-->>UF: usuarios con ese nombre
+    deactivate AC
     alt El nombre ya existe
         UF-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
     else Nombre libre
         UF->>AC: createUser(username, password, role, className)
-        AC->>API: POST /users
+        activate AC
+        AC-->>UF: usuario creado
+        deactivate AC
         alt 409 o error
-            API-->>UF: ApiException
             UF-->>Adm: Muestra el error
             opt 401 sesión caducada
                 UF->>UF: session.logout()
             end
         else 2xx
-            API-->>AC: usuario creado
-            UF->>R: context.pop(true)
+            UF->>R: pop(true)
+            activate R
             R-->>UL: Vuelve con created = true
+            activate UL
+            deactivate R
             UL->>AC: _load() -> getUsers()
-            AC->>API: GET /users
+            activate AC
+            AC-->>UL: lista de usuarios
+            deactivate AC
             UL-->>Adm: Lista actualizada con la cuenta nueva
         end
     end
+    deactivate UL
+    deactivate UF

@@ -1,53 +1,42 @@
 sequenceDiagram
+    title "Consultar actividad de alumno"
     autonumber
     actor Client as Cliente
-    participant Layer as "Bearer auth layer"
-    participant Handler as "alum::handlers::get_activity"
-    participant AlumRepo as "db::alum"
-    participant ActivityRepo as "db::activity"
+    participant Handler as "alum::handlers"
+    participant DbAlum as "db::alum"
+    participant DbActivity as "db::activity"
 
-    Client->>Layer: GET /alum/{id}/act/{idAct}
+    Client->>Handler: get_activity(id, idAct)
     activate Client
-    activate Layer
-    alt Token ausente, inválido o caducado
-        Layer-->>Client: 401 Unauthorized
-    else Token válido
-        Layer->>Handler: AuthSession + Path(id, idAct) + State<AppState>
-        deactivate Layer
-        activate Handler
-        alt Sesión sin usuario
-            Handler-->>Client: 401 Unauthorized
-        else Usuario autenticado
-            Handler->>Handler: ensure_can_access_student(&state, &actor.id, &id)
-            Note right of Handler: Autoriza al alumno propietario o a sus tutores
-            opt Actor no es el alumno propietario
-                Handler->>AlumRepo: is_tutor_of(&state.pool, actor_id, id)
-                activate AlumRepo
-                AlumRepo-->>Handler: Ok(true) / Ok(false)
-                deactivate AlumRepo
-            end
-            alt Acceso permitido
-                Handler->>ActivityRepo: get(&state.pool, id, id_act)
-                activate ActivityRepo
-                alt Actividad no asociada al alumno
-                    ActivityRepo-->>Handler: Err(ActivityNotFound)
-                    Handler-->>Client: 404 Not Found
-                else Error de base de datos
-                    ActivityRepo-->>Handler: Err(Database)
-                    Handler-->>Client: 500 Internal Server Error
-                else Actividad encontrada
-                    ActivityRepo-->>Handler: Ok(ActivityResponse)
-                    Handler-->>Client: 200 Json<ActivityResponse>
-                end
-                deactivate ActivityRepo
-            else Alumno inexistente
+    activate Handler
+    alt Sesión sin usuario
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        opt Actor no es el alumno propietario
+            Handler->>DbAlum: is_tutor_of(&state.pool, actor_id, id)
+            activate DbAlum
+            DbAlum-->>Handler: Ok(true) / Ok(false)
+            deactivate DbAlum
+        end
+        alt Actor sin permiso
+            Handler-->>Client: 403 Forbidden
+        else Alumno inexistente
+            Handler-->>Client: 404 Not Found
+        else Acceso permitido
+            Handler->>DbActivity: get(&state.pool, id, id_act)
+            activate DbActivity
+            alt Actividad no asociada al alumno
+                DbActivity-->>Handler: Err(ActivityNotFound)
                 Handler-->>Client: 404 Not Found
-            else Actor sin permiso
-                Handler-->>Client: 403 Forbidden
-            else Error al comprobar acceso
+            else Error de base de datos
+                DbActivity-->>Handler: Err(Database)
                 Handler-->>Client: 500 Internal Server Error
-        deactivate Handler
+            else Actividad encontrada
+                DbActivity-->>Handler: Ok(ActivityResponse)
+                Handler-->>Client: 200 Json<ActivityResponse>
             end
+            deactivate DbActivity
         end
     end
+    deactivate Handler
     deactivate Client

@@ -1,16 +1,18 @@
 sequenceDiagram
+    title "HU-56: Editar nombre de usuario"
     actor Adm as Administradora
     participant UL as UsersListScreen
     participant UC as _UserCard
     participant R as GoRouter
     participant UE as UserEditScreen
     participant AC as ApiClient
-    participant API as API REST
 
     Note over UL: Al entrar, initState llama a _load()
+    activate UL
     UL->>AC: getUsers()
-    AC->>API: GET /users
-    API-->>UL: lista de usuarios
+    activate AC
+    AC-->>UL: lista de usuarios
+    deactivate AC
     UL->>UL: AppUser.fromJson para cada uno
     UL-->>Adm: Tarjetas con nombre, rol y clase
     opt Buscar o filtrar
@@ -19,23 +21,38 @@ sequenceDiagram
         UL-->>Adm: Lista filtrada
     end
     Adm->>UC: Pulsa el lápiz (editar)
+    activate UC
     UC->>UL: onEdit()
-    UL->>R: context.push('/admin/users/id/edit')
+    UL->>R: abrirFormularioEdicion(id)
+    activate R
     R-->>UE: UserEditScreen(userId)
+    activate UE
+    deactivate R
+    UE->>UE: _load()
     UE->>AC: getUser(userId)
-    AC->>API: GET /users/id
-    API-->>UE: id, username, role, class
+    activate AC
+    AC-->>UE: id, username, role, class
+    deactivate AC
     UE-->>Adm: Formulario relleno con nombre y rol
     Adm->>UE: Cambia el nombre de usuario y pulsa guardar
+    UE->>UE: _save()
     UE->>AC: getUsers(username) para ver si está cogido
-    AC->>API: GET /users?username=...
+    activate AC
+    AC-->>UE: usuarios con ese nombre
+    deactivate AC
     alt Nombre ocupado
         UE-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
     else Libre
         UE->>AC: updateUser(id, username)
-        AC->>API: POST /users/id
-        API-->>UE: OK
-        UE->>R: context.pop(true)
+        activate AC
+        AC-->>UE: OK
+        deactivate AC
+        UE->>R: pop(true)
+        activate R
         R-->>UL: saved = true
         UL-->>Adm: Snackbar "Cambios guardados" y recarga de la lista
     end
+    deactivate R
+    deactivate UE
+    deactivate UL
+    deactivate UC

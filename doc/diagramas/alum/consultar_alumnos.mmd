@@ -1,41 +1,30 @@
 sequenceDiagram
+    title "Consultar alumnos tutorizados"
     autonumber
     actor Client as Cliente
-    participant Layer as "Bearer auth layer"
-    participant Handler as "alum::handlers::get_alum"
-    participant AlumRepo as "db::alum"
+    participant Handler as "alum::handlers"
+    participant DbAlum as "db::alum"
 
-    Client->>Layer: GET /alum
+    Client->>Handler: get_alum(tutor_id)
     activate Client
-    activate Layer
-    alt Token ausente, inválido o caducado
-        Layer-->>Client: 401 Unauthorized
-    else Token válido
-        Layer->>Handler: AuthSession + State<AppState>
-        deactivate Layer
-        activate Handler
-        alt Sesión sin usuario
-            Handler-->>Client: 401 Unauthorized
-        else Usuario autenticado
-            Handler->>Handler: ensure_tutor(&state, &tutor.id)
-            Note right of Handler: Comprueba que el usuario autenticado pertenece a Tutor.
-            alt Error al comprobar el tutor
+    activate Handler
+    alt Sesión sin usuario
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        alt No es tutor
+            Handler-->>Client: 403 Forbidden
+        else Es tutor
+            Handler->>DbAlum: get_students(&state.pool, tutor_id)
+            activate DbAlum
+            alt Error de base de datos
+                DbAlum-->>Handler: Err(Database)
                 Handler-->>Client: 500 Internal Server Error
-            else No es tutor
-                Handler-->>Client: 403 Forbidden
-            else Es tutor
-                Handler->>AlumRepo: get_students(&state.pool, tutor_id)
-                activate AlumRepo
-                alt Error de base de datos
-                    AlumRepo-->>Handler: Err(Database)
-                    Handler-->>Client: 500 Internal Server Error
-                else Alumnos consultados
-                    AlumRepo-->>Handler: Ok(Vec<UserRecord>)
-                deactivate AlumRepo
+            else Alumnos consultados
+                DbAlum-->>Handler: Ok(Vec<UserRecord>)
+                deactivate DbAlum
                     Handler-->>Client: 200 Json<Vec<GetUsersResponse>>
                 end
-            end
         end
-        deactivate Handler
     end
+    deactivate Handler
     deactivate Client

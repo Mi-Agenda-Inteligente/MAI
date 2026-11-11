@@ -1,41 +1,50 @@
 sequenceDiagram
+    title "HU-57: Iniciar sesión como administrador"
     actor Adm as Administradora
     participant LS as LoginStudentScreen
     participant LF as LoginStaffScreen
     participant S as Session
     participant AC as ApiClient
-    participant API as API REST
     participant R as GoRouter
     participant UL as UsersListScreen
 
     Adm->>LS: Pulsa "No soy un alumno"
-    LS->>R: context.go('/login/staff')
+    activate LS
+    LS->>R: irALoginStaff()
+    activate R
     R-->>LF: Muestra LoginStaffScreen
+    activate LF
     Adm->>LF: Escribe usuario y contraseña y pulsa "Iniciar sesión"
-    LF->>LF: _submit() valida el formulario
+    LF->>LF: _submit()
     alt Campos vacíos
         LF-->>Adm: "Escribe tu usuario." / "Escribe tu contraseña."
     else Campos válidos
         LF->>S: login(username, password)
+        activate S
         S->>AC: login(username, password)
-        AC->>API: POST /auth/login
+        activate AC
+        AC-->>S: token
+        deactivate AC
         alt 401 credenciales incorrectas
-            API-->>AC: 401
             AC-->>LF: ApiException("Revisa tu usuario y tu contraseña...")
             LF-->>Adm: Muestra el error
         else 200 OK
-            API-->>AC: token
             AC->>AC: guarda _token en memoria
             S->>AC: me()
-            AC->>API: GET /auth/me
-            API-->>AC: id, username, isAdmin
+            activate AC
+            AC-->>S: id, username, isAdmin
+            deactivate AC
             S->>AC: getUser(id)
-            AC->>API: GET /users/id
-            API-->>AC: id, username, role, class
+            activate AC
+            AC-->>S: id, username, role, class
+            deactivate AC
             S->>S: _user = AppUser.fromJson(data)
             S->>R: notifyListeners() (refreshListenable)
             R->>R: redirect: loggedIn y ruta pública, isAdmin
-            R-->>UL: Navega a '/admin'
+            R-->>UL: navegarAListaUsuarios()
             UL-->>Adm: Lista de usuarios
         end
     end
+    deactivate S
+    deactivate LF
+    deactivate LS

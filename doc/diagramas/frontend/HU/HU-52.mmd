@@ -1,52 +1,68 @@
 sequenceDiagram
+    title "HU-52: Ver actividades"
     actor U as Usuario (Alumno, Tutor o Admin)
     participant AS as ActivitiesScreen
     participant S as Session
     participant AF as ActivityFormScreen
     participant AC as ApiClient
-    participant API as API REST
 
     alt Alumno
-        U->>AS: Entra en '/activities' (sin parámetros)
+        U->>AS: entrar en ActivitiesScreen sin parámetros
+        activate AS
         AS->>S: user.id como studentId
+        activate S
     else Tutor
-        U->>AS: '/tutor/students/id/activities' (desde "Tareas")
+        U->>AS: irAAcividadesDelAlumno(id)
+        activate AS
     else Administradora
-        U->>AS: '/admin/users/id/activities' (desde "Tareas" en la lista)
+        U->>AS: irAAcividadesDelAlumnoAdmin(id)
+        activate AS
     end
     AS->>AC: getActivities(studentId)
-    AC->>API: GET /alum/id/act
+    activate AC
+    AC-->>AS: lista JSON
+    deactivate AC
     alt Error
-        API-->>AS: ApiException
         AS-->>U: Mensaje y botón "Reintentar"
     else OK
-        API-->>AS: lista JSON
         AS->>AS: Activity.fromJson y sort()
         AS-->>U: Tarjetas con título, fecha y horas
     end
+    deactivate AS
 
     opt Marcar como hecha (solo en la app)
         U->>AS: Pulsa el check
+        activate AS
         AS->>AS: _markDone(): copyWith(done: true)
         AS-->>U: Snackbar "¡Bien hecho!"
+        deactivate AS
     end
 
     opt Borrar
         U->>AS: Pulsa la X
+        activate AS
         AS->>AS: _confirmDelete() con diálogo
         AS->>AC: deleteActivity(studentId, id)
-        AC->>API: DELETE /alum/id/act/idAct
-        API-->>AS: 204
+        activate AC
+        AC-->>AS: 204
+        deactivate AC
         AS-->>U: Desaparece de la lista
+        deactivate AS
     end
 
     opt Modificar
-        Note over AS,AF: El formulario ya soporta edición (ActivityFormArgs.activity y updateActivity) pero ActivityCard no tiene botón de editar, así que hoy no se puede abrir en modo edición desde la UI
-        AS->>AF: push('/activities/form', extra: ActivityFormArgs(studentId, activity))
+        Note over AS,AF: El formulario ya soporta edición pero ActivityCard no tiene botón de editar desde la UI
+        AS->>AF: abrirFormularioEdicionActividad(studentId, activity)
+        activate AF
         AF->>AF: initState rellena descripción, fecha y horas
         U->>AF: Cambia los datos y guarda
+        AF->>AF: _save()
         AF->>AC: updateActivity(studentId, activity.id, fecha, inicio, fin, descripcion)
-        AC->>API: POST /alum/id/act/idAct
-        API-->>AF: actividad actualizada
+        activate AC
+        AC-->>AF: actividad actualizada
+        deactivate AC
         AF->>AS: pop(true) y recarga
+        activate AS
+        deactivate AF
+        deactivate AS
     end

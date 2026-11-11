@@ -1,4 +1,5 @@
 sequenceDiagram
+    title "HU-01: Ver agenda de actividades del hijo"
     actor M as Madre (Familiar)
     participant LF as LoginStaffScreen
     participant R as GoRouter
@@ -6,29 +7,54 @@ sequenceDiagram
     participant AS as ActivitiesScreen
     participant AF as ActivityFormScreen
     participant AC as ApiClient
-    participant API as API REST
 
-    M->>LF: Inicia sesión (ver HU-57)
+    activate LF
+    LF->>LF: _submit()
+    LF->>AC: login(username, password)
+    activate AC
+    AC-->>LF: token
+    deactivate AC
+    deactivate LF
     R->>R: redirect: isTutor (Familiar)
-    R-->>TH: '/tutor'
+    activate R
+    R-->>TH: _load()
+    activate TH
+    deactivate R
     TH->>AC: getStudents()
-    AC->>API: GET /alum
-    API-->>TH: hijos asignados
+    activate AC
+    AC-->>TH: alumnos del tutor
+    deactivate AC
     TH-->>M: Tarjeta de su hijo
-    M->>TH: Pulsa "Tareas"
-    TH->>R: go('/tutor/students/id/activities', extra: nombre)
+    TH->>R: irAAcividadesDelAlumno(id, nombre)
+    deactivate TH
+    activate R
     R-->>AS: ActivitiesScreen(studentId, studentName)
+    activate AS
+    deactivate R
     AS->>AC: getActivities(id)
-    AC->>API: GET /alum/id/act
-    M->>AS: Pulsa "Añadir" (por cada actividad del día)
-    AS->>R: push('/activities/form', extra: ActivityFormArgs(id))
+    activate AC
+    AC-->>AS: actividades
+    deactivate AC
+    AS->>R: abrirFormularioActividad(id)
+    deactivate AS
+    activate R
     R-->>AF: ActivityFormScreen
-    M->>AF: Rellena día, horas y descripción y guarda
+    activate AF
+    deactivate R
+    AF->>AF: _save()
     AF->>AC: createActivity(id, fecha, inicio, fin, descripcion)
-    AC->>API: POST /alum/id/act
-    API-->>AF: OK
+    activate AC
+    AC-->>AF: actividad creada
+    deactivate AC
     AF->>R: pop(true)
+    deactivate AF
+    activate R
     R-->>AS: saved = true
+    activate AS
+    deactivate R
     AS->>AC: _load()
+    activate AC
+    AC-->>AS: actividades actualizadas
+    deactivate AC
     AS-->>M: Agenda del día del hijo actualizada
-    Note over M,TH: Si el familiar intenta ir a '/tutor/users/new', el router lo devuelve a '/tutor'
+    deactivate AS

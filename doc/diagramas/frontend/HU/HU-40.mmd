@@ -1,40 +1,54 @@
 sequenceDiagram
+    title "HU-40: Editar un usuario"
     actor Adm as Administradora
     participant UL as UsersListScreen
+    participant R as GoRouter
     participant UE as UserEditScreen
     participant AC as ApiClient
-    participant API as API REST
 
-    Adm->>UL: Pulsa el lápiz de un usuario
-    UL->>UE: push('/admin/users/id/edit')
+    UL->>UL: _editUser(usuario)
+    activate UL
+    UL->>R: context.push('/admin/users/id/edit')
+    activate R
+    R-->>UE: UserEditScreen(userId)
+    activate UE
+    deactivate R
+    UE->>UE: _load()
     UE->>AC: getUser(id)
-    AC->>API: GET /users/id
-    API-->>UE: datos del usuario
+    activate AC
+    AC-->>UE: datos del usuario
+    deactivate AC
     UE-->>Adm: Desplegable de rol con el rol actual
     Note over UE: Si userId es el de la propia sesión, el desplegable se desactiva (isSelf)
     Adm->>UE: Elige otro rol y pulsa guardar
+    UE->>UE: _save()
     UE->>UE: validate() y calcula roleChanged / usernameChanged
     alt Sin cambios
-        UE->>UL: context.pop() sin llamar a la API
+        UE->>UL: pop() sin llamar a la API
+        activate UL
     else Hay cambios
         opt El rol ha cambiado
             UE->>AC: changeRole(id, role.apiName)
-            AC->>API: POST /users/id/role
+            activate AC
+            AC-->>UE: OK
+            deactivate AC
             alt 409 último administrador
-                API-->>UE: 409
                 UE-->>Adm: "No se puede cambiar el rol del último administrador."
             else 422 falta la clase
-                API-->>UE: 422
                 UE-->>Adm: "Ese rol necesita una clase, y de momento no se puede asignar desde aquí."
             else 2xx
-                API-->>UE: OK
                 UE->>UE: _original = AppUser con el rol nuevo
             end
         end
         opt El nombre ha cambiado
             UE->>AC: updateUser(id, username)
-            AC->>API: POST /users/id
+            activate AC
+            AC-->>UE: OK
+            deactivate AC
+            UE->>UL: pop(true)
+            activate UL
+            UL-->>Adm: Snackbar "Cambios guardados" y lista recargada
         end
-        UE->>UL: context.pop(true)
-        UL-->>Adm: Snackbar "Cambios guardados" y lista recargada
     end
+    deactivate UE
+    deactivate UL

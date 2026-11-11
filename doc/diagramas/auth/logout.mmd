@@ -1,0 +1,20 @@
+sequenceDiagram
+    title "Logout"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "auth::handlers"
+
+    Client->>Handler: logout(token)
+    activate Client
+    activate Handler
+    alt Token válido
+        Handler-->>Client: 204 No Content
+    else Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    end
+    deactivate Handler
+    Client->>Handler: Reutiliza el token
+    activate Handler
+    Handler-->>Client: 401 Unauthorized
+    deactivate Handler
+    deactivate Client
