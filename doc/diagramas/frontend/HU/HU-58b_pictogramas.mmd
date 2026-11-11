@@ -9,7 +9,7 @@ sequenceDiagram
 
     Al->>LS: Pulsa "Con pictogramas"
     activate LS
-    LS->>R: context.go('/login/pictograms')
+    LS->>R: irALoginPictogramas()
     activate R
     R-->>LP: Muestra LoginPictogramsScreen
     activate LP
@@ -31,7 +31,7 @@ sequenceDiagram
     else Correcto
         S->>R: notifyListeners()
         activate R
-        R-->>Al: Redirige a '/activities'
+        R-->>Al: navegarAActividades()
         deactivate R
     end
     deactivate LP

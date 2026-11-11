@@ -9,7 +9,7 @@ sequenceDiagram
 
     P->>TH: Pulsa "Tareas" del alumno
     activate TH
-    TH->>AS: go('/tutor/students/id/activities')
+    TH->>AS: irAAcividadesDelAlumno(id)
     activate AS
     AS-->>P: Lista de actividades del alumno
     P->>AC: Pulsa la X de una actividad

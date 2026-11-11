@@ -10,7 +10,7 @@ sequenceDiagram
 
     Al->>LS: Pulsa "Con mi usuario"
     activate LS
-    LS->>R: context.go('/login/username')
+    LS->>R: irALoginUsuario()
     activate R
     R-->>LU: Muestra LoginUsernameScreen
     activate LU
@@ -32,7 +32,7 @@ sequenceDiagram
             S->>R: notifyListeners()
             activate R
             R->>R: redirect: no es admin ni tutor
-            R-->>AS: Navega a '/activities'
+            R-->>AS: navegarAActividades()
             activate AS
             AS-->>Al: Muestra su agenda
         end

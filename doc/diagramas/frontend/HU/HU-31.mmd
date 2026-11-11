@@ -13,7 +13,7 @@ sequenceDiagram
     deactivate TH
     P->>TH: Pulsa "Tareas" de un alumno
     activate TH
-    TH->>R: context.go('/tutor/students/id/activities', extra: nombre)
+    TH->>R: irAAcividadesDelAlumno(id, nombre)
     activate R
     R-->>AS: ActivitiesScreen(studentId, studentName)
     activate AS
@@ -25,11 +25,11 @@ sequenceDiagram
     deactivate AS
     P->>AS: Pulsa "Añadir"
     activate AS
-    AS->>R: context.push('/activities/form', extra: ActivityFormArgs(studentId))
+    AS->>R: abrirFormularioActividad(studentId)
     activate R
-    R->>R: redirect: extra is ActivityFormArgs?
+    R->>R: redirect: extra es ActivityFormArgs?
     alt Se perdió el extra (recarga web)
-        R-->>P: Vuelve a '/tutor'
+        R-->>P: Vuelve a inicio del tutor
     else Hay extra
         R-->>AF: ActivityFormScreen(studentId, activity: null)
         deactivate R
@@ -44,7 +44,7 @@ sequenceDiagram
             AF-->>P: "La hora de fin tiene que ser después de la de inicio."
         else Datos válidos
             AC-->>AF: actividad creada
-            AF->>R: context.pop(true)
+            AF->>R: pop(true)
             activate R
             R-->>AS: saved = true
             activate AS

@@ -8,9 +8,9 @@ sequenceDiagram
 
     Adm->>UL: Pulsa el botón de nuevo usuario
     activate UL
-    UL->>R: context.push('/admin/users/new')
+    UL->>R: abrirFormularioNuevoUsuario()
     activate R
-    R->>R: redirect: isAdmin, permite la ruta
+    R->>R: redirect: esAdmin, permite la ruta
     R-->>UF: UserFormScreen(studentOnly: false)
     activate UF
     deactivate R
@@ -28,7 +28,7 @@ sequenceDiagram
                 UF->>UF: session.logout()
             end
         else 2xx
-            UF->>R: context.pop(true)
+            UF->>R: pop(true)
             activate R
             R-->>UL: Vuelve con created = true
             activate UL
