@@ -8,7 +8,10 @@ sequenceDiagram
     participant AC as ApiClient
 
     activate TH
+    TH->>AC: getStudents()
+    activate AC
     AC-->>TH: alumnos del tutor
+    deactivate AC
     TH-->>P: Tarjetas de alumnos
     deactivate TH
     TH->>R: irAAcividadesDelAlumno(id, nombre)
@@ -18,7 +21,10 @@ sequenceDiagram
     activate AS
     deactivate R
     deactivate TH
+    AS->>AC: getActivities(studentId)
+    activate AC
     AC-->>AS: actividades
+    deactivate AC
     AS->>AS: Activity.fromJson y sort() por fecha y hora
     AS-->>P: Lista de actividades
     deactivate AS
@@ -33,11 +39,12 @@ sequenceDiagram
         deactivate R
         activate AF
         AF->>AF: initState: fecha = hoy
-        AF->>AF: _save() valida
+        AF->>AC: createActivity(studentId, fecha, inicio, fin, descripcion)
+        activate AC
         alt Falta día u hora
-            AF-->>P: "Elige el día y las dos horas."
+            AC-->>AF: "Elige el día y las dos horas."
         else fin menor o igual que inicio
-            AF-->>P: "La hora de fin tiene que ser después de la de inicio."
+            AC-->>AF: "La hora de fin tiene que ser después de la de inicio."
         else Datos válidos
             AC-->>AF: actividad creada
             AF->>R: pop(true)
@@ -45,9 +52,13 @@ sequenceDiagram
             R-->>AS: saved = true
             activate AS
             deactivate R
+            AS->>AC: _load()
+            activate AC
             AC-->>AS: actividades actualizadas
+            deactivate AC
             AS-->>P: Lista con la nueva actividad
         end
+        deactivate AC
     end
     deactivate AF
     deactivate AS

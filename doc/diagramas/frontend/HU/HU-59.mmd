@@ -18,7 +18,10 @@ sequenceDiagram
         UF->>UF: initState: _role = UserRole.student (sin selector de rol)
         UF->>UF: _submit() valida el formulario
         Note over UF,AC: El profesor no puede hacer GET /users, así que se salta la comprobación previa
+        UF->>AC: createUser(username, password, 'Alumno', className)
+        activate AC
         AC-->>UF: usuario creado
+        deactivate AC
         alt 409 nombre repetido
             AC-->>UF: ApiException("Ya existe un usuario con ese nombre.")
             UF-->>P: Muestra el error

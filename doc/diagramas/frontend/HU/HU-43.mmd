@@ -14,8 +14,14 @@ sequenceDiagram
     activate ST
     deactivate R
     ST->>ST: _openAddSheet() y _busy = true
+    ST->>AC: getUsers(role: 'Profesor')
+    activate AC
     AC-->>ST: profesores
+    deactivate AC
+    ST->>AC: getUsers(role: 'Familiar')
+    activate AC
     AC-->>ST: familiares
+    deactivate AC
     ST->>ST: Quita los ya añadidos en esta visita (candidates)
     ST->>SH: showModalBottomSheet(candidates)
     activate SH
@@ -25,7 +31,10 @@ sequenceDiagram
     alt No elige a nadie
         ST->>ST: return
     else Elige tutor
+        ST->>AC: assignStudent(studentId, tutorId)
+        activate AC
         AC-->>ST: OK
+        deactivate AC
         alt 404 no existe alumno o tutor
             ST-->>Adm: Snackbar "No se ha encontrado al alumno o al tutor."
         else 403 o error

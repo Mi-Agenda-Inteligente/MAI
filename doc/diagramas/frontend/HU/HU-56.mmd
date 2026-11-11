@@ -8,7 +8,10 @@ sequenceDiagram
     participant AC as ApiClient
 
     activate UL
+    UL->>AC: getUsers()
+    activate AC
     AC-->>UL: lista de usuarios
+    deactivate AC
     UL->>UL: AppUser.fromJson para cada uno
     UL-->>Adm: Tarjetas con nombre, rol y clase
     opt Buscar o filtrar
@@ -22,13 +25,22 @@ sequenceDiagram
     R-->>UE: UserEditScreen(userId)
     activate UE
     deactivate R
+    UE->>AC: getUser(userId)
+    activate AC
     AC-->>UE: id, username, role, class
+    deactivate AC
     UE-->>Adm: Formulario relleno con nombre y rol
+    UE->>AC: getUsers(username) para ver si está cogido
+    activate AC
     AC-->>UE: usuarios con ese nombre
+    deactivate AC
     alt Nombre ocupado
         UE-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
     else Libre
+        UE->>AC: updateUser(id, username)
+        activate AC
         AC-->>UE: OK
+        deactivate AC
         UE->>R: pop(true)
         activate R
         R-->>UL: saved = true
