@@ -24,13 +24,22 @@ CREATE TABLE Alumno (
 --
 --
 CREATE TABLE Opciones_Accesibilidad (
-     idOpc INTEGER PRIMARY KEY AUTOINCREMENT,
+     idAcc INTEGER PRIMARY KEY AUTOINCREMENT,
      independencia BOOLEAN
 );
 
 
--- CREATE TABLE Alumno_Tiene_Opciones (
---     idAlum INTEGER,
+CREATE TABLE Alumno_Tiene_Opciones_Accesibilidad (
+    idAlum TEXT,
+    idAcc INTEGER,
+    PRIMARY KEY (idAlum, idOpc),
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
+    FOREIGN KEY (idAcc) REFERENCES Opciones_Accesibilidad(idAcc)
+);
+
+
+-- CREATE TABLE Alumno_Tiene_Opciones_Personalizacion (
+--     idAlum TEXT,
 --     idOpc INTEGER,
 --     PRIMARY KEY (idAlum, idOpc),
 --     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
