@@ -2,6 +2,7 @@ use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use thiserror::Error;
 use uuid::Uuid;
 
+use crate::alum::dto::OpcionesAccesibilidad;
 use crate::auth::UserRole;
 
 /// Usuario con los datos que necesita la administración.
@@ -20,6 +21,7 @@ pub struct UserDetailRecord {
     pub role: UserRole,
     pub foto: Option<Vec<u8>>,
     pub class: Option<String>,
+    pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
 }
 
 #[derive(Debug, Error)]
@@ -47,6 +49,7 @@ pub async fn create_user(
     encrypted_photo: Option<Vec<u8>>,
     role: UserRole,
     tutor_id: Option<&str>,
+    opciones_accesibilidad: Option<OpcionesAccesibilidad>,
 ) -> std::result::Result<(), AdminDbError> {
     let user_id = Uuid::new_v4().to_string();
     let mut transaction = pool.begin().await?;
@@ -72,6 +75,17 @@ pub async fn create_user(
                     .execute(&mut *transaction)
                     .await?;
             }
+            let opciones = opciones_accesibilidad.unwrap_or_default();
+            let res = sqlx::query("INSERT INTO Opciones_Accesibilidad (independencia) VALUES (?)")
+                .bind(opciones.independencia)
+                .execute(&mut *transaction)
+                .await?;
+            let id_acc = res.last_insert_rowid();
+            sqlx::query("INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)")
+                .bind(&user_id)
+                .bind(id_acc)
+                .execute(&mut *transaction)
+                .await?;
         }
         UserRole::Admin | UserRole::Profesor | UserRole::Familiar => {
             sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")
@@ -208,6 +222,7 @@ pub async fn get_user(
             Option<Vec<u8>>,
             Option<String>,
             Option<String>,
+            Option<bool>,
         ),
     >(
         "SELECT
@@ -232,19 +247,22 @@ pub async fn get_user(
                     JOIN Clase_Tiene_Profesor cp ON cp.idClase = c.idClase
                     WHERE cp.idProfesor = p.idTutor
                 )
-            END
+            END,
+            oa.independencia
          FROM Usuario u
          LEFT JOIN Alumno al ON al.idAlum = u.uuid
          LEFT JOIN Profesor p ON p.idTutor = u.uuid
          LEFT JOIN Familiar f ON f.idTutor = u.uuid
          LEFT JOIN Administrador ad ON ad.idTutor = u.uuid
+         LEFT JOIN Alumno_Tiene_Opciones_Accesibilidad atoa ON atoa.idAlum = al.idAlum
+         LEFT JOIN Opciones_Accesibilidad oa ON oa.idAcc = atoa.idAcc
          WHERE u.uuid = ?",
     )
     .bind(id)
     .fetch_optional(pool)
     .await?;
 
-    row.map(|(id, username, foto, role, class)| {
+    row.map(|(id, username, foto, role, class, independencia)| {
         let role = match role.as_deref() {
             Some("Admin") => UserRole::Admin,
             Some("Profesor") => UserRole::Profesor,
@@ -254,12 +272,19 @@ pub async fn get_user(
                 return Err(AdminDbError::UnknownRole { user_id: id });
             }
         };
+        let opciones_accesibilidad = match role {
+            UserRole::Alumno => Some(OpcionesAccesibilidad {
+                independencia: independencia.unwrap_or_default(),
+            }),
+            _ => None,
+        };
         Ok(UserDetailRecord {
             id,
             username,
             role,
             foto,
             class,
+            opciones_accesibilidad,
         })
     })
     .transpose()
@@ -271,6 +296,7 @@ pub async fn update_user(
     username: Option<&str>,
     encrypted_photo: Option<&[u8]>,
     class: Option<&str>,
+    opciones_accesibilidad: Option<OpcionesAccesibilidad>,
     role: UserRole,
 ) -> std::result::Result<(), AdminDbError> {
     let mut transaction = pool.begin().await?;
@@ -286,6 +312,34 @@ pub async fn update_user(
         .bind(id)
         .execute(&mut *transaction)
         .await?;
+    }
+
+    if let (Some(opciones), UserRole::Alumno) = (opciones_accesibilidad, role) {
+        let existing_id_acc: Option<i64> = sqlx::query_scalar(
+            "SELECT idAcc FROM Alumno_Tiene_Opciones_Accesibilidad WHERE idAlum = ?",
+        )
+        .bind(id)
+        .fetch_optional(&mut *transaction)
+        .await?;
+
+        if let Some(id_acc) = existing_id_acc {
+            sqlx::query("UPDATE Opciones_Accesibilidad SET independencia = ? WHERE idAcc = ?")
+                .bind(opciones.independencia)
+                .bind(id_acc)
+                .execute(&mut *transaction)
+                .await?;
+        } else {
+            let res = sqlx::query("INSERT INTO Opciones_Accesibilidad (independencia) VALUES (?)")
+                .bind(opciones.independencia)
+                .execute(&mut *transaction)
+                .await?;
+            let id_acc = res.last_insert_rowid();
+            sqlx::query("INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)")
+                .bind(id)
+                .bind(id_acc)
+                .execute(&mut *transaction)
+                .await?;
+        }
     }
 
     if let Some(class) = class {
@@ -419,6 +473,30 @@ pub async fn update_role(
                 .execute(&mut *transaction)
                 .await
                 .map_err(UpdateRoleError::Database)?;
+
+            let has_options: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM Alumno_Tiene_Opciones_Accesibilidad WHERE idAlum = ?)",
+            )
+            .bind(id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(UpdateRoleError::Database)?;
+
+            if !has_options {
+                let default_opts = OpcionesAccesibilidad::default();
+                let res = sqlx::query("INSERT INTO Opciones_Accesibilidad (independencia) VALUES (?)")
+                    .bind(default_opts.independencia)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(UpdateRoleError::Database)?;
+                let id_acc = res.last_insert_rowid();
+                sqlx::query("INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)")
+                    .bind(id)
+                    .bind(id_acc)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(UpdateRoleError::Database)?;
+            }
         }
         UserRole::Admin | UserRole::Profesor | UserRole::Familiar => {
             sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")

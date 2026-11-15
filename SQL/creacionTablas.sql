@@ -32,9 +32,9 @@ CREATE TABLE Opciones_Accesibilidad (
 CREATE TABLE Alumno_Tiene_Opciones_Accesibilidad (
     idAlum TEXT,
     idAcc INTEGER,
-    PRIMARY KEY (idAlum, idOpc),
-    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
-    FOREIGN KEY (idAcc) REFERENCES Opciones_Accesibilidad(idAcc)
+    PRIMARY KEY (idAlum, idAcc),
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE,
+    FOREIGN KEY (idAcc) REFERENCES Opciones_Accesibilidad(idAcc) ON DELETE CASCADE
 );
 
 

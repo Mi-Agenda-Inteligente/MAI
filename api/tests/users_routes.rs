@@ -479,3 +479,144 @@ async fn role_changes_cover_permissions_missing_users_and_last_admin() {
     assert_eq!(promoted["role"], "Profesor");
     assert!(promoted["class"].is_null());
 }
+
+#[tokio::test]
+async fn accessibility_options_on_create_and_update_routes() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    // 1. Create student without accessibility options -> uses default (independencia = false)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"student-defaults","password":"secret"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+
+    let res = send(
+        &app,
+        "GET",
+        "/users?username=student-defaults",
+        Some(&admin),
+        None,
+    )
+    .await;
+    let list: serde_json::Value = serde_json::from_str(&common::response_text(res).await).unwrap();
+    let id_default = list[0]["id"].as_str().unwrap();
+
+    let detail = send(
+        &app,
+        "GET",
+        &format!("/users/{id_default}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let detail: serde_json::Value =
+        serde_json::from_str(&common::response_text(detail).await).unwrap();
+    assert_eq!(detail["opciones_accesibilidad"]["independencia"], false);
+
+    // 2. Create student with explicit accessibility options (independencia = true)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(
+                r#"{"username":"student-custom","password":"secret","opciones_accesibilidad":{"independencia":true}}"#
+            )
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+
+    let res = send(
+        &app,
+        "GET",
+        "/users?username=student-custom",
+        Some(&admin),
+        None,
+    )
+    .await;
+    let list: serde_json::Value = serde_json::from_str(&common::response_text(res).await).unwrap();
+    let id_custom = list[0]["id"].as_str().unwrap();
+
+    let detail = send(
+        &app,
+        "GET",
+        &format!("/users/{id_custom}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let detail: serde_json::Value =
+        serde_json::from_str(&common::response_text(detail).await).unwrap();
+    assert_eq!(detail["opciones_accesibilidad"]["independencia"], true);
+
+    // 3. Modify student without passing options -> keeps existing options (remains true)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{id_custom}"),
+            Some(&admin),
+            Some(r#"{"username":"student-custom-renamed"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    let detail = send(
+        &app,
+        "GET",
+        &format!("/users/{id_custom}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let detail: serde_json::Value =
+        serde_json::from_str(&common::response_text(detail).await).unwrap();
+    assert_eq!(detail["username"], "student-custom-renamed");
+    assert_eq!(detail["opciones_accesibilidad"]["independencia"], true);
+
+    // 4. Modify student with options -> updates them (changes to false)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{id_custom}"),
+            Some(&admin),
+            Some(r#"{"opciones_accesibilidad":{"independencia":false}}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    let detail = send(
+        &app,
+        "GET",
+        &format!("/users/{id_custom}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let detail: serde_json::Value =
+        serde_json::from_str(&common::response_text(detail).await).unwrap();
+    assert_eq!(detail["opciones_accesibilidad"]["independencia"], false);
+
+    // 5. Non-student user has no opciones_accesibilidad
+    let admin_detail = send(&app, "GET", "/users/admin-user", Some(&admin), None).await;
+    let admin_detail: serde_json::Value =
+        serde_json::from_str(&common::response_text(admin_detail).await).unwrap();
+    assert!(admin_detail["opciones_accesibilidad"].is_null());
+}

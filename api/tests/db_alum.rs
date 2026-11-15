@@ -1,6 +1,10 @@
 mod common;
 
-use api::db::alum::{AlumDbError, assign_student, get_students, is_tutor_of};
+use api::alum::OpcionesAccesibilidad;
+use api::db::alum::{
+    AlumDbError, assign_student, get_accessibility_options, get_students, is_tutor_of,
+    set_accessibility_options,
+};
 use common::database;
 
 async fn add_tutor(pool: &sqlx::SqlitePool, id: &str, username: &str) {
@@ -134,4 +138,54 @@ async fn tutor_repository_propagates_schema_errors() {
         is_tutor_of(&pool, "tutor", "student").await,
         Err(AlumDbError::Database(_))
     ));
+}
+
+#[tokio::test]
+async fn accessibility_options_crud_and_validation() {
+    let pool = database().await;
+    add_student(&pool, "student", "student").await;
+
+    // Student without options table entry returns None
+    assert_eq!(
+        get_accessibility_options(&pool, "student")
+            .await
+            .expect("query should succeed"),
+        None
+    );
+
+    // Missing student returns StudentNotFound
+    assert!(matches!(
+        get_accessibility_options(&pool, "missing").await,
+        Err(AlumDbError::StudentNotFound)
+    ));
+    assert!(matches!(
+        set_accessibility_options(&pool, "missing", OpcionesAccesibilidad::default()).await,
+        Err(AlumDbError::StudentNotFound)
+    ));
+
+    // Set accessibility options
+    let custom = OpcionesAccesibilidad { independencia: true };
+    set_accessibility_options(&pool, "student", custom)
+        .await
+        .expect("set options should succeed");
+
+    assert_eq!(
+        get_accessibility_options(&pool, "student")
+            .await
+            .expect("query should succeed"),
+        Some(custom)
+    );
+
+    // Update options
+    let updated = OpcionesAccesibilidad { independencia: false };
+    set_accessibility_options(&pool, "student", updated)
+        .await
+        .expect("update options should succeed");
+
+    assert_eq!(
+        get_accessibility_options(&pool, "student")
+            .await
+            .expect("query should succeed"),
+        Some(updated)
+    );
 }
