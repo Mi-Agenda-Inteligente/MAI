@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 use thiserror::Error;
 
 use super::users::UserRecord;
+use crate::alum::dto::OpcionesAccesibilidad;
 use crate::auth::UserRole;
 
 #[derive(Debug, Error)]
@@ -95,4 +96,101 @@ pub async fn is_tutor_of(
     .bind(student_id)
     .fetch_one(pool)
     .await?)
+}
+
+pub async fn has_independence(
+    pool: &SqlitePool,
+    student_id: &str,
+) -> Result<bool, AlumDbError> {
+    let student_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
+            .bind(student_id)
+            .fetch_one(pool)
+            .await?;
+    if !student_exists {
+        return Err(AlumDbError::StudentNotFound);
+    }
+
+    let independencia: Option<bool> = sqlx::query_scalar(
+        "SELECT oa.independencia
+         FROM Alumno_Tiene_Opciones_Accesibilidad atoa
+         JOIN Opciones_Accesibilidad oa ON oa.idAcc = atoa.idAcc
+         WHERE atoa.idAlum = ?",
+    )
+    .bind(student_id)
+    .fetch_optional(pool)
+    .await?;
+
+    Ok(independencia.unwrap_or(false))
+}
+
+pub async fn get_accessibility_options(
+    pool: &SqlitePool,
+    student_id: &str,
+) -> Result<Option<OpcionesAccesibilidad>, AlumDbError> {
+    let student_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
+            .bind(student_id)
+            .fetch_one(pool)
+            .await?;
+    if !student_exists {
+        return Err(AlumDbError::StudentNotFound);
+    }
+
+    let independencia: Option<bool> = sqlx::query_scalar(
+        "SELECT o.independencia
+         FROM Alumno_Tiene_Opciones_Accesibilidad a
+         JOIN Opciones_Accesibilidad o ON o.idAcc = a.idAcc
+         WHERE a.idAlum = ?",
+    )
+    .bind(student_id)
+    .fetch_optional(pool)
+    .await?;
+
+    Ok(independencia.map(|independencia| OpcionesAccesibilidad { independencia }))
+}
+
+pub async fn set_accessibility_options(
+    pool: &SqlitePool,
+    student_id: &str,
+    options: OpcionesAccesibilidad,
+) -> Result<(), AlumDbError> {
+    let student_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
+            .bind(student_id)
+            .fetch_one(pool)
+            .await?;
+    if !student_exists {
+        return Err(AlumDbError::StudentNotFound);
+    }
+
+    let mut transaction = pool.begin().await?;
+    let existing_id_acc: Option<i64> = sqlx::query_scalar(
+        "SELECT idAcc FROM Alumno_Tiene_Opciones_Accesibilidad WHERE idAlum = ?",
+    )
+    .bind(student_id)
+    .fetch_optional(&mut *transaction)
+    .await?;
+
+    if let Some(id_acc) = existing_id_acc {
+        sqlx::query("UPDATE Opciones_Accesibilidad SET independencia = ? WHERE idAcc = ?")
+            .bind(options.independencia)
+            .bind(id_acc)
+            .execute(&mut *transaction)
+            .await?;
+    } else {
+        let res = sqlx::query("INSERT INTO Opciones_Accesibilidad (independencia) VALUES (?)")
+            .bind(options.independencia)
+            .execute(&mut *transaction)
+            .await?;
+        let id_acc = res.last_insert_rowid();
+        sqlx::query("INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)")
+            .bind(student_id)
+            .bind(id_acc)
+            .execute(&mut *transaction)
+            .await?;
+    }
+
+    transaction.commit().await?;
+    Ok(())
 }

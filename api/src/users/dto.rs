@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use serde_with::{base64::Base64, serde_as};
 use utoipa::{IntoParams, ToSchema};
 
+use crate::alum::dto::OpcionesAccesibilidad;
+
 /// Datos enviados por los endpoints de usuarios.
 #[serde_as]
 #[derive(Debug, Clone, Deserialize, ToSchema)]
@@ -15,6 +17,9 @@ pub struct NewUserRequest {
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
+    /// Opciones de accesibilidad opcionales para un alumno.
+    #[serde(default, alias = "opcionesAccesibilidad", alias = "accessibility_options", alias = "accessibilityOptions")]
+    pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
@@ -44,6 +49,9 @@ pub struct GetUserResponse {
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
+    /// Opciones de accesibilidad asociadas si el usuario es un alumno.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
 }
 
 #[serde_as]
@@ -54,6 +62,9 @@ pub struct UpdateUserRequest {
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
+    /// Opciones de accesibilidad opcionales para un alumno.
+    #[serde(default, alias = "opcionesAccesibilidad", alias = "accessibility_options", alias = "accessibilityOptions")]
+    pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
 }
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]

@@ -120,8 +120,9 @@ pub async fn get_activities(
 
 /// Creación de actividades de un alumno
 ///
-/// Crea y asocia una nueva actividad al alumno indicado. Solo puede hacerlo
-/// el propio alumno o uno de sus tutores.
+/// Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear
+/// actividades para sus alumnos tutorizados. El propio alumno solo puede
+/// crearlas si tiene activada la opción de independencia.
 #[utoipa::path(
     post,
     path = "/alum/{id}/act",
@@ -144,6 +145,14 @@ pub async fn create_activity(
 ) -> Result<(StatusCode, Json<ActivityResponse>), StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_can_access_student(&state, &actor.id, &id).await?;
+    if actor.id == id {
+        let has_independence = alum::has_independence(&state.pool, &id)
+            .await
+            .map_err(map_error)?;
+        if !has_independence {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    }
     let created = activity::create(&state.pool, &id, &request)
         .await
         .map_err(map_activity_error)?;
@@ -222,8 +231,9 @@ pub async fn update_activity(
 
 /// Eliminación de una actividad de un alumno
 ///
-/// Elimina la actividad del alumno indicado. Solo puede hacerlo el propio
-/// alumno o uno de sus tutores.
+/// Elimina la actividad del alumno indicado. Un tutor puede eliminar actividades
+/// de sus alumnos tutorizados. El propio alumno solo puede eliminarlas si tiene
+/// activada la opción de independencia.
 #[utoipa::path(
     delete,
     path = "/alum/{id}/act/{idAct}",
@@ -247,6 +257,14 @@ pub async fn delete_activity(
 ) -> Result<StatusCode, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_can_access_student(&state, &actor.id, &id).await?;
+    if actor.id == id {
+        let has_independence = alum::has_independence(&state.pool, &id)
+            .await
+            .map_err(map_error)?;
+        if !has_independence {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    }
     activity::delete(&state.pool, &id, id_act)
         .await
         .map_err(map_activity_error)?;

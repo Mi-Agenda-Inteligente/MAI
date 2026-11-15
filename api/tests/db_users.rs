@@ -23,7 +23,7 @@ async fn insert_user(pool: &sqlx::SqlitePool, id: &str, username: &str) {
 #[tokio::test]
 async fn create_user_inserts_each_role_and_optional_tutor_relationship() {
     let pool = database().await;
-    create_user(&pool, "teacher", "hash", None, UserRole::Profesor, None)
+    create_user(&pool, "teacher", "hash", None, UserRole::Profesor, None, None)
         .await
         .expect("teacher should be created");
     let teacher_id: String =
@@ -38,11 +38,12 @@ async fn create_user_inserts_each_role_and_optional_tutor_relationship() {
         Some(vec![1, 2, 3]),
         UserRole::Alumno,
         Some(&teacher_id),
+        None,
     )
     .await
     .expect("student should be created");
     for (username, role) in [("family", UserRole::Familiar), ("admin", UserRole::Admin)] {
-        create_user(&pool, username, "hash", None, role, None)
+        create_user(&pool, username, "hash", None, role, None, None)
             .await
             .expect("user should be created");
     }
@@ -87,10 +88,10 @@ async fn create_user_inserts_each_role_and_optional_tutor_relationship() {
 #[tokio::test]
 async fn duplicate_create_rolls_back_without_orphan_role_records() {
     let pool = database().await;
-    create_user(&pool, "same", "hash", None, UserRole::Admin, None)
+    create_user(&pool, "same", "hash", None, UserRole::Admin, None, None)
         .await
         .expect("initial user should be created");
-    let error = create_user(&pool, "same", "hash", None, UserRole::Alumno, None)
+    let error = create_user(&pool, "same", "hash", None, UserRole::Alumno, None, None)
         .await
         .expect_err("duplicate name should fail");
     assert!(matches!(
@@ -112,10 +113,10 @@ async fn duplicate_create_rolls_back_without_orphan_role_records() {
 #[tokio::test]
 async fn user_queries_filter_by_partial_name_and_role_and_report_unknown_roles() {
     let pool = database().await;
-    create_user(&pool, "student-one", "hash", None, UserRole::Alumno, None)
+    create_user(&pool, "student-one", "hash", None, UserRole::Alumno, None, None)
         .await
         .expect("student should be created");
-    create_user(&pool, "teacher-one", "hash", None, UserRole::Profesor, None)
+    create_user(&pool, "teacher-one", "hash", None, UserRole::Profesor, None, None)
         .await
         .expect("teacher should be created");
     let students = get_users(&pool, Some("dent"), Some(UserRole::Alumno))
@@ -204,6 +205,7 @@ async fn update_user_and_password_persist_changes_and_roll_back_invalid_class_ch
         Some("renamed"),
         Some(&[9, 8, 7]),
         Some("2"),
+        None,
         UserRole::Alumno,
     )
     .await
@@ -229,6 +231,7 @@ async fn update_user_and_password_persist_changes_and_roll_back_invalid_class_ch
         Some("rolled-back"),
         Some(&[0]),
         Some("missing-class"),
+        None,
         UserRole::Alumno,
     )
     .await;
@@ -254,7 +257,7 @@ async fn update_user_and_password_persist_changes_and_roll_back_invalid_class_ch
 #[tokio::test]
 async fn role_change_handles_missing_user_last_admin_and_transitions() {
     let pool = database().await;
-    create_user(&pool, "sole-admin", "hash", None, UserRole::Admin, None)
+    create_user(&pool, "sole-admin", "hash", None, UserRole::Admin, None, None)
         .await
         .expect("admin should be created");
     let admin_id: String =
@@ -277,7 +280,7 @@ async fn role_change_handles_missing_user_last_admin_and_transitions() {
             .expect("role query should succeed")
     );
 
-    create_user(&pool, "student", "hash", None, UserRole::Alumno, None)
+    create_user(&pool, "student", "hash", None, UserRole::Alumno, None, None)
         .await
         .expect("student should be created");
     let student_id: String =
@@ -328,7 +331,7 @@ async fn user_repository_methods_propagate_schema_errors() {
         .expect("user table should be dropped");
 
     assert!(matches!(
-        create_user(&pool, "name", "hash", None, UserRole::Alumno, None).await,
+        create_user(&pool, "name", "hash", None, UserRole::Alumno, None, None).await,
         Err(AdminDbError::Database(_))
     ));
     assert!(matches!(
@@ -340,7 +343,7 @@ async fn user_repository_methods_propagate_schema_errors() {
         Err(AdminDbError::Database(_))
     ));
     assert!(matches!(
-        update_user(&pool, "id", Some("new-name"), None, None, UserRole::Alumno).await,
+        update_user(&pool, "id", Some("new-name"), None, None, None, UserRole::Alumno).await,
         Err(AdminDbError::Database(_))
     ));
     assert!(matches!(
@@ -351,4 +354,123 @@ async fn user_repository_methods_propagate_schema_errors() {
         update_role(&pool, "id", UserRole::Profesor).await,
         Err(UpdateRoleError::Database(_))
     ));
+}
+
+#[tokio::test]
+async fn student_accessibility_options_defaults_and_updates_in_db() {
+    let pool = database().await;
+
+    // Default trait implementation check
+    let default_options = api::alum::OpcionesAccesibilidad::default();
+    assert!(!default_options.independencia);
+
+    // Creating student with None options uses default
+    create_user(
+        &pool,
+        "default-student",
+        "hash",
+        None,
+        UserRole::Alumno,
+        None,
+        None,
+    )
+    .await
+    .expect("student should be created");
+    let student_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'default-student'")
+            .fetch_one(&pool)
+            .await
+            .expect("id query should succeed");
+
+    let detail = get_user(&pool, &student_id)
+        .await
+        .expect("get user should succeed")
+        .expect("user should exist");
+    assert_eq!(
+        detail.opciones_accesibilidad,
+        Some(api::alum::OpcionesAccesibilidad {
+            independencia: false
+        })
+    );
+
+    // Creating student with explicit options
+    create_user(
+        &pool,
+        "custom-student",
+        "hash",
+        None,
+        UserRole::Alumno,
+        None,
+        Some(api::alum::OpcionesAccesibilidad {
+            independencia: true,
+        }),
+    )
+    .await
+    .expect("custom student should be created");
+    let custom_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'custom-student'")
+            .fetch_one(&pool)
+            .await
+            .expect("id query should succeed");
+
+    let detail_custom = get_user(&pool, &custom_id)
+        .await
+        .expect("get user should succeed")
+        .expect("user should exist");
+    assert_eq!(
+        detail_custom.opciones_accesibilidad,
+        Some(api::alum::OpcionesAccesibilidad {
+            independencia: true
+        })
+    );
+
+    // Modifying student with None preserves existing options
+    update_user(
+        &pool,
+        &custom_id,
+        Some("custom-renamed"),
+        None,
+        None,
+        None,
+        UserRole::Alumno,
+    )
+    .await
+    .expect("update should succeed");
+
+    let preserved = get_user(&pool, &custom_id)
+        .await
+        .expect("get user should succeed")
+        .expect("user should exist");
+    assert_eq!(
+        preserved.opciones_accesibilidad,
+        Some(api::alum::OpcionesAccesibilidad {
+            independencia: true
+        })
+    );
+
+    // Modifying student with Some updates options
+    update_user(
+        &pool,
+        &custom_id,
+        None,
+        None,
+        None,
+        Some(api::alum::OpcionesAccesibilidad {
+            independencia: false,
+        }),
+        UserRole::Alumno,
+    )
+    .await
+    .expect("update should succeed");
+
+    let updated = get_user(&pool, &custom_id)
+        .await
+        .expect("get user should succeed")
+        .expect("user should exist");
+    assert_eq!(
+        updated.opciones_accesibilidad,
+        Some(api::alum::OpcionesAccesibilidad {
+            independencia: false
+        })
+    );
 }

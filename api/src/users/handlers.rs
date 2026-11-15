@@ -77,6 +77,7 @@ pub async fn create_user(
         encrypted_photo,
         role,
         tutor_id,
+        user_data.opciones_accesibilidad,
     )
     .await
     .map_err(|error| match error {
@@ -193,6 +194,7 @@ pub async fn get_user(
         role: user.role,
         class: user.class,
         foto,
+        opciones_accesibilidad: user.opciones_accesibilidad,
     }))
 }
 
@@ -254,6 +256,7 @@ pub async fn update_user(
         user_data.username.as_deref(),
         encrypted_photo.as_deref(),
         user_data.class.as_deref(),
+        user_data.opciones_accesibilidad,
         target.role,
     )
     .await
