@@ -303,3 +303,157 @@ async fn unrelated_tutor_cannot_access_another_students_activities() {
         );
     }
 }
+
+#[tokio::test]
+async fn student_can_create_and_delete_activities_according_to_independence() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    // 1. Create a student with independence = false (or default)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(
+                r#"{"username":"dependent-student","password":"secret","opciones_accesibilidad":{"independencia":false}}"#
+            )
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let dependent = login_token(&app, "dependent-student", "secret").await;
+    let users_list = send(
+        &app,
+        "GET",
+        "/users?username=dependent-student",
+        Some(&admin),
+        None,
+    )
+    .await;
+    let users_list: serde_json::Value =
+        serde_json::from_str(&common::response_text(users_list).await).unwrap();
+    let dependent_id = users_list[0]["id"].as_str().unwrap();
+
+    // Assign admin as tutor so admin can manage activities
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum",
+            Some(&admin),
+            Some(&format!(
+                r#"{{"student_id":"{dependent_id}","tutor_id":"admin-user"}}"#
+            ))
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    // Dependent student CANNOT create activity -> 403 FORBIDDEN
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/alum/{dependent_id}/act"),
+            Some(&dependent),
+            Some(
+                r#"{"fecha":"2026-11-15","hora_inicio":"09:00","hora_final":"10:00","descripcion":"Mi tarea"}"#
+            )
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    // Tutor CAN create activity for dependent student
+    let act_res = send(
+        &app,
+        "POST",
+        &format!("/alum/{dependent_id}/act"),
+        Some(&admin),
+        Some(
+            r#"{"fecha":"2026-11-15","hora_inicio":"09:00","hora_final":"10:00","descripcion":"Tarea del tutor"}"#
+        ),
+    )
+    .await;
+    assert_eq!(act_res.status(), StatusCode::CREATED);
+    let act_json: serde_json::Value =
+        serde_json::from_str(&common::response_text(act_res).await).unwrap();
+    let act_id = act_json["id"].as_i64().unwrap();
+
+    // Dependent student CANNOT delete activity -> 403 FORBIDDEN
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            &format!("/alum/{dependent_id}/act/{act_id}"),
+            Some(&dependent),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    // 2. Now grant independence = true to the student
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{dependent_id}"),
+            Some(&admin),
+            Some(r#"{"opciones_accesibilidad":{"independencia":true}}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    // Independent student CAN create activity -> 201 CREATED
+    let indep_act = send(
+        &app,
+        "POST",
+        &format!("/alum/{dependent_id}/act"),
+        Some(&dependent),
+        Some(
+            r#"{"fecha":"2026-11-16","hora_inicio":"10:00","hora_final":"11:00","descripcion":"Tarea propia"}"#
+        ),
+    )
+    .await;
+    assert_eq!(indep_act.status(), StatusCode::CREATED);
+    let indep_act_json: serde_json::Value =
+        serde_json::from_str(&common::response_text(indep_act).await).unwrap();
+    let indep_act_id = indep_act_json["id"].as_i64().unwrap();
+
+    // Independent student CAN delete activity -> 204 NO_CONTENT
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            &format!("/alum/{dependent_id}/act/{indep_act_id}"),
+            Some(&dependent),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    // Tutor can also delete the other activity
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            &format!("/alum/{dependent_id}/act/{act_id}"),
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+}

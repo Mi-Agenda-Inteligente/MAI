@@ -98,6 +98,32 @@ pub async fn is_tutor_of(
     .await?)
 }
 
+pub async fn has_independence(
+    pool: &SqlitePool,
+    student_id: &str,
+) -> Result<bool, AlumDbError> {
+    let student_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
+            .bind(student_id)
+            .fetch_one(pool)
+            .await?;
+    if !student_exists {
+        return Err(AlumDbError::StudentNotFound);
+    }
+
+    let independencia: Option<bool> = sqlx::query_scalar(
+        "SELECT oa.independencia
+         FROM Alumno_Tiene_Opciones_Accesibilidad atoa
+         JOIN Opciones_Accesibilidad oa ON oa.idAcc = atoa.idAcc
+         WHERE atoa.idAlum = ?",
+    )
+    .bind(student_id)
+    .fetch_optional(pool)
+    .await?;
+
+    Ok(independencia.unwrap_or(false))
+}
+
 pub async fn get_accessibility_options(
     pool: &SqlitePool,
     student_id: &str,
