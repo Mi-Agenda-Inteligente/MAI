@@ -19,10 +19,10 @@ Esta ruta muestra la documentación interactiva de la API generada a partir del
 esquema OpenAPI. El documento en JSON está disponible en
 <http://localhost:3000/docs/openapi.json>.
 
-También se puede exportar a un archivo sin arrancar el servidor:
+Para guardar el documento en un archivo con el servidor arrancado:
 
 ```bash
-cargo run --manifest-path api/Cargo.toml --bin export-openapi -- doc/api.json
+curl http://localhost:3000/docs/openapi.json -o doc/api.json
 ```
 
 ### Configuración del servidor
