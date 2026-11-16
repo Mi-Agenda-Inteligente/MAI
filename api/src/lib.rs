@@ -73,6 +73,34 @@ pub async fn build_app(connection_pool: SqlitePool) -> Result<Router, BuildError
     build_app_with_key(connection_pool, crypto::EncryptionKey::from_env()?).await
 }
 
+/// Construye el documento OpenAPI de la API.
+///
+/// No necesita una conexión a la base de datos ni una clave de cifrado, así
+/// que también se puede usar para exportar el esquema sin arrancar el
+/// servidor.
+pub fn openapi() -> utoipa::openapi::OpenApi {
+    let (_, mut openapi) = api_router().split_for_parts();
+    configure_openapi(&mut openapi);
+    openapi
+}
+
+fn api_router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::<AppState>::new()
+        .merge(auth::router())
+        .merge(alum::handlers::router())
+        .merge(users::handlers::router())
+}
+
+fn configure_openapi(openapi: &mut utoipa::openapi::OpenApi) {
+    auth::add_security_scheme(openapi);
+    openapi.info.title = "MAI API".to_owned();
+    openapi.info.description =
+        Some("API HTTP de MAI: autenticación, usuarios, alumnos y actividades.".to_owned());
+    openapi.info.version = env!("CARGO_PKG_VERSION").to_owned();
+    openapi.info.contact = None;
+    openapi.info.license = None;
+}
+
 /// Construye la aplicación con una clave de cifrado explícita.
 pub async fn build_app_with_key(
     connection_pool: SqlitePool,
@@ -91,18 +119,21 @@ pub async fn build_app_with_key(
     .with_expiry(Some(Expiry::OnInactivity(time::Duration::hours(1))))
     .with_bearer_token_endpoint("/auth/login");
 
-    let (router, mut openapi) = OpenApiRouter::<AppState>::new()
-        .merge(auth::router())
-        .merge(alum::handlers::router())
-        .merge(users::handlers::router())
-        .split_for_parts();
-
-    auth::add_security_scheme(&mut openapi);
+    let (router, mut openapi) = api_router().split_for_parts();
+    configure_openapi(&mut openapi);
+    let openapi_json = openapi.clone();
 
     Ok(router
         .with_state(state)
         .layer(auth_layer)
         .merge(Scalar::with_url("/docs", openapi))
+        .route(
+            "/docs/openapi.json",
+            axum::routing::get(move || {
+                let openapi = openapi_json.clone();
+                async move { axum::Json(openapi) }
+            }),
+        )
         .route("/health", axum::routing::get(|| async { "OK" }))
         .layer(cors::layer()?))
 }
