@@ -1,7 +1,7 @@
 use sqlx::SqlitePool;
 use thiserror::Error;
 
-use crate::alum::activity::{ActivityRequest, ActivityResponse};
+use crate::alum::activities::{ActivityRequest, ActivityResponse};
 
 #[derive(Debug, Error)]
 pub enum ActivityDbError {
@@ -17,8 +17,8 @@ pub async fn list(
     pool: &SqlitePool,
     student_id: &str,
 ) -> Result<Vec<ActivityResponse>, ActivityDbError> {
-    let rows = sqlx::query_as::<_, (i64, String, String, String, Option<String>)>(
-        "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion
+    let rows = sqlx::query_as::<_, (i64, String, String, String, Option<String>, bool)>(
+        "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
          WHERE ca.idAlum = ?
@@ -30,12 +30,13 @@ pub async fn list(
     Ok(rows
         .into_iter()
         .map(
-            |(id, fecha, hora_inicio, hora_final, descripcion)| ActivityResponse {
+            |(id, fecha, hora_inicio, hora_final, descripcion, completa)| ActivityResponse {
                 id,
                 fecha,
                 hora_inicio,
                 hora_final,
                 descripcion,
+                completa,
             },
         )
         .collect())
@@ -82,6 +83,7 @@ pub async fn create(
         hora_inicio: activity.hora_inicio.clone(),
         hora_final: activity.hora_final.clone(),
         descripcion: activity.descripcion.clone(),
+        completa: false,
     })
 }
 
@@ -90,8 +92,8 @@ pub async fn get(
     student_id: &str,
     activity_id: i64,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    sqlx::query_as::<_, (i64, String, String, String, Option<String>)>(
-        "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion
+    sqlx::query_as::<_, (i64, String, String, String, Option<String>, bool)>(
+        "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
          WHERE ca.idAlum = ? AND a.idActividad = ?",
@@ -101,12 +103,13 @@ pub async fn get(
     .fetch_optional(pool)
     .await?
     .map(
-        |(id, fecha, hora_inicio, hora_final, descripcion)| ActivityResponse {
+        |(id, fecha, hora_inicio, hora_final, descripcion, completa)| ActivityResponse {
             id,
             fecha,
             hora_inicio,
             hora_final,
             descripcion,
+            completa,
         },
     )
     .ok_or(ActivityDbError::ActivityNotFound)
@@ -118,7 +121,7 @@ pub async fn update(
     activity_id: i64,
     activity: &ActivityRequest,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    get(pool, student_id, activity_id).await?;
+    let current = get(pool, student_id, activity_id).await?;
     sqlx::query(
         "UPDATE Actividad
          SET Fecha = ?, HoraInicio = ?, HoraFinal = ?, Descripcion = ?
@@ -137,6 +140,30 @@ pub async fn update(
         hora_inicio: activity.hora_inicio.clone(),
         hora_final: activity.hora_final.clone(),
         descripcion: activity.descripcion.clone(),
+        completa: current.completa,
+    })
+}
+
+pub async fn set_completion(
+    pool: &SqlitePool,
+    student_id: &str,
+    activity_id: i64,
+    completa: bool,
+) -> Result<ActivityResponse, ActivityDbError> {
+    let current = get(pool, student_id, activity_id).await?;
+    sqlx::query(
+        "UPDATE Alumno_Completa_Actividad
+         SET completa = ?
+         WHERE idAlum = ? AND idActividad = ?",
+    )
+    .bind(completa)
+    .bind(student_id)
+    .bind(activity_id)
+    .execute(pool)
+    .await?;
+    Ok(ActivityResponse {
+        completa,
+        ..current
     })
 }
 

@@ -1,0 +1,258 @@
+use axum::extract::Path;
+use axum::{Json, extract::State, http::StatusCode};
+use axum_login::AuthSession;
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{
+    AppState,
+    alum::access::{ensure_can_access_student, map_alum_error},
+    auth::backend::Backend,
+    db::activity::{self, ActivityDbError},
+    db::alum,
+};
+
+use super::dto::{ActivityCompletionRequest, ActivityRequest, ActivityResponse};
+
+/// Listado de actividades de un alumno
+///
+/// Devuelve todas las actividades asociadas al alumno indicado. Solo puede
+/// acceder el propio alumno o uno de sus tutores.
+#[utoipa::path(
+    get,
+    path = "/alum/{id}/act",
+    params(("id" = String, Path, description = "Identificador del alumno")),
+    responses(
+        (status = 200, body = [ActivityResponse]),
+        (status = 401),
+        (status = 403),
+        (status = 404)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn get_activities(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<ActivityResponse>>, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_can_access_student(&state, &actor.id, &id).await?;
+    Ok(Json(
+        activity::list(&state.pool, &id)
+            .await
+            .map_err(map_activity_error)?,
+    ))
+}
+
+/// Creación de actividades de un alumno
+///
+/// Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear
+/// actividades para sus alumnos tutorizados. El propio alumno solo puede
+/// crearlas si tiene activada la opción de independencia.
+///
+/// La actividad se crea sin completar.
+#[utoipa::path(
+    post,
+    path = "/alum/{id}/act",
+    params(("id" = String, Path, description = "Identificador del alumno")),
+    request_body = ActivityRequest,
+    responses(
+        (status = 201, body = ActivityResponse),
+        (status = 401),
+        (status = 403),
+        (status = 404)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn create_activity(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(request): Json<ActivityRequest>,
+) -> Result<(StatusCode, Json<ActivityResponse>), StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_can_access_student(&state, &actor.id, &id).await?;
+    if actor.id == id {
+        let has_independence = alum::has_independence(&state.pool, &id)
+            .await
+            .map_err(map_alum_error)?;
+        if !has_independence {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    }
+    let created = activity::create(&state.pool, &id, &request)
+        .await
+        .map_err(map_activity_error)?;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+/// Detalle de una actividad de un alumno
+///
+/// Devuelve los datos de la actividad indicada si pertenece al alumno. Solo
+/// puede acceder el propio alumno o uno de sus tutores.
+#[utoipa::path(
+    get,
+    path = "/alum/{id}/act/{idAct}",
+    params(
+        ("id" = String, Path, description = "Identificador del alumno"),
+        ("idAct" = i64, Path, description = "Identificador de la actividad")
+    ),
+    responses(
+        (status = 200, body = ActivityResponse),
+        (status = 401),
+        (status = 403),
+        (status = 404)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn get_activity(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path((id, id_act)): Path<(String, i64)>,
+) -> Result<Json<ActivityResponse>, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_can_access_student(&state, &actor.id, &id).await?;
+    Ok(Json(
+        activity::get(&state.pool, &id, id_act)
+            .await
+            .map_err(map_activity_error)?,
+    ))
+}
+
+/// Actualización de una actividad de un alumno
+///
+/// Actualiza los datos de una actividad del alumno indicado. Solo puede
+/// modificarla el propio alumno o uno de sus tutores.
+///
+/// El estado de compleción solo se cambia con la ruta de compleción.
+#[utoipa::path(
+    post,
+    path = "/alum/{id}/act/{idAct}",
+    params(
+        ("id" = String, Path, description = "Identificador del alumno"),
+        ("idAct" = i64, Path, description = "Identificador de la actividad")
+    ),
+    request_body = ActivityRequest,
+    responses(
+        (status = 200, body = ActivityResponse),
+        (status = 401),
+        (status = 403),
+        (status = 404)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn update_activity(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path((id, id_act)): Path<(String, i64)>,
+    Json(request): Json<ActivityRequest>,
+) -> Result<Json<ActivityResponse>, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_can_access_student(&state, &actor.id, &id).await?;
+    Ok(Json(
+        activity::update(&state.pool, &id, id_act, &request)
+            .await
+            .map_err(map_activity_error)?,
+    ))
+}
+
+/// Compleción de una actividad de un alumno
+///
+/// Marca la actividad como completada o pendiente. Pueden hacerlo el propio
+/// alumno o sus tutores, con la misma comprobación de acceso que la edición.
+/// El alumno no necesita tener activada la opción de independencia.
+#[utoipa::path(
+    post,
+    path = "/alum/{id}/act/{idAct}/completa",
+    params(
+        ("id" = String, Path, description = "Identificador del alumno"),
+        ("idAct" = i64, Path, description = "Identificador de la actividad")
+    ),
+    request_body = ActivityCompletionRequest,
+    responses(
+        (status = 200, body = ActivityResponse),
+        (status = 401),
+        (status = 403),
+        (status = 404)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn set_activity_completion(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path((id, id_act)): Path<(String, i64)>,
+    Json(request): Json<ActivityCompletionRequest>,
+) -> Result<Json<ActivityResponse>, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_can_access_student(&state, &actor.id, &id).await?;
+    Ok(Json(
+        activity::set_completion(&state.pool, &id, id_act, request.completa)
+            .await
+            .map_err(map_activity_error)?,
+    ))
+}
+
+/// Eliminación de una actividad de un alumno
+///
+/// Elimina la actividad del alumno indicado. Un tutor puede eliminar actividades
+/// de sus alumnos tutorizados. El propio alumno solo puede eliminarlas si tiene
+/// activada la opción de independencia.
+#[utoipa::path(
+    delete,
+    path = "/alum/{id}/act/{idAct}",
+    params(
+        ("id" = String, Path, description = "Identificador del alumno"),
+        ("idAct" = i64, Path, description = "Identificador de la actividad")
+    ),
+    responses(
+        (status = 204),
+        (status = 401),
+        (status = 403),
+        (status = 404)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn delete_activity(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path((id, id_act)): Path<(String, i64)>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_can_access_student(&state, &actor.id, &id).await?;
+    if actor.id == id {
+        let has_independence = alum::has_independence(&state.pool, &id)
+            .await
+            .map_err(map_alum_error)?;
+        if !has_independence {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    }
+    activity::delete(&state.pool, &id, id_act)
+        .await
+        .map_err(map_activity_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn map_activity_error(error: ActivityDbError) -> StatusCode {
+    match error {
+        ActivityDbError::StudentNotFound | ActivityDbError::ActivityNotFound => {
+            StatusCode::NOT_FOUND
+        }
+        ActivityDbError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(get_activities))
+        .routes(routes!(create_activity))
+        .routes(routes!(get_activity))
+        .routes(routes!(update_activity))
+        .routes(routes!(set_activity_completion))
+        .routes(routes!(delete_activity))
+}

@@ -3,7 +3,7 @@ Proyecto de prácticas de DGP y MDA
 
 ## Documentación de la API
 
-**La documentación de la api se puede encontrar aquí (el enlace cambiará cada vez que cambie la api):** https://registry.scalar.com/share/apis/xdBRFGjyXZDPNgY397lsO
+**La documentación de la api se puede encontrar aquí (el enlace cambiará cada vez que cambie la api):** https://registry.scalar.com/share/apis/1TJgYFfN7H5YMriRkgOWj
 
 Para iniciar la API, ejecuta desde la raíz del proyecto:
 
@@ -16,7 +16,14 @@ Cuando el servidor esté ejecutándose, abre en el navegador:
 <http://localhost:3000/docs>
 
 Esta ruta muestra la documentación interactiva de la API generada a partir del
-esquema OpenAPI.
+esquema OpenAPI. El documento en JSON está disponible en
+<http://localhost:3000/docs/openapi.json>.
+
+Para guardar el documento en un archivo con el servidor arrancado:
+
+```bash
+curl http://localhost:3000/docs/openapi.json -o doc/api.json
+```
 
 ### Configuración del servidor
 

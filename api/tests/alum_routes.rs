@@ -26,6 +26,11 @@ async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
             "/alum/student-user/act/1",
             Some(r#"{"fecha":"2026-01-01","hora_inicio":"10:00","hora_final":"11:00"}"#),
         ),
+        (
+            "POST",
+            "/alum/student-user/act/1/completa",
+            Some(r#"{"completa":true}"#),
+        ),
         ("DELETE", "/alum/student-user/act/1", None),
     ] {
         assert_eq!(
@@ -191,6 +196,7 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
     assert_eq!(activity.status(), StatusCode::CREATED);
     let activity: serde_json::Value =
         serde_json::from_str(&response_text(activity).await).expect("activity should be JSON");
+    assert_eq!(activity["completa"], false);
     let id = activity["id"]
         .as_i64()
         .expect("activity id should be numeric");
@@ -215,6 +221,54 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
     let updated: serde_json::Value =
         serde_json::from_str(&response_text(updated).await).expect("activity should be JSON");
     assert_eq!(updated["descripcion"], "Modificada");
+    assert_eq!(
+        updated["completa"], false,
+        "omitting completion keeps it false"
+    );
+
+    let completed = send(
+        &app,
+        "POST",
+        &format!("/alum/student-user/act/{id}/completa"),
+        Some(&student),
+        Some(r#"{"completa":true}"#),
+    )
+    .await;
+    assert_eq!(completed.status(), StatusCode::OK);
+    let completed: serde_json::Value =
+        serde_json::from_str(&response_text(completed).await).expect("activity should be JSON");
+    assert_eq!(completed["completa"], true);
+
+    let updated = send(
+        &app,
+        "POST",
+        &format!("/alum/student-user/act/{id}"),
+        Some(&student),
+        Some(
+            r#"{"fecha":"2026-11-05","hora_inicio":"14:00","hora_final":"15:00","descripcion":"Sigue hecha"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(updated.status(), StatusCode::OK);
+    let updated: serde_json::Value =
+        serde_json::from_str(&response_text(updated).await).expect("activity should be JSON");
+    assert_eq!(
+        updated["completa"], true,
+        "editing the activity keeps completion"
+    );
+
+    let pending = send(
+        &app,
+        "POST",
+        &format!("/alum/student-user/act/{id}/completa"),
+        Some(&admin),
+        Some(r#"{"completa":false}"#),
+    )
+    .await;
+    assert_eq!(pending.status(), StatusCode::OK);
+    let pending: serde_json::Value =
+        serde_json::from_str(&response_text(pending).await).expect("activity should be JSON");
+    assert_eq!(pending["completa"], false);
 
     assert_eq!(
         send(

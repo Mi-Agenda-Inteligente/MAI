@@ -1,8 +1,8 @@
 mod common;
 
 use api::{
-    alum::activity::ActivityRequest,
-    db::activity::{ActivityDbError, create, delete, get, list, update},
+    alum::activities::ActivityRequest,
+    db::activity::{ActivityDbError, create, delete, get, list, set_completion, update},
 };
 use common::database;
 
@@ -86,6 +86,66 @@ async fn activity_crud_preserves_optional_description_and_orders_results() {
 }
 
 #[tokio::test]
+async fn activity_completion_is_separate_from_crud_and_starts_false() {
+    let pool = database().await;
+    add_student(&pool, "student").await;
+
+    let created = create(&pool, "student", &activity("2026-11-01", None))
+        .await
+        .expect("activity should be created");
+    assert!(!created.completa, "creation starts as not completed");
+    assert!(
+        !get(&pool, "student", created.id)
+            .await
+            .expect("activity should be queryable")
+            .completa
+    );
+    assert!(
+        !list(&pool, "student")
+            .await
+            .expect("activity list should succeed")[0]
+            .completa
+    );
+
+    let updated = update(&pool, "student", created.id, &activity("2026-11-02", None))
+        .await
+        .expect("activity should be updated");
+    assert!(
+        !updated.completa,
+        "editing the activity keeps its completion state"
+    );
+
+    let completed = set_completion(&pool, "student", created.id, true)
+        .await
+        .expect("activity should be marked as completed");
+    assert!(completed.completa);
+    assert!(
+        get(&pool, "student", created.id)
+            .await
+            .expect("activity should be queryable")
+            .completa
+    );
+
+    let updated = update(
+        &pool,
+        "student",
+        created.id,
+        &activity("2026-11-03", Some("sigue hecha")),
+    )
+    .await
+    .expect("activity should be updated");
+    assert!(
+        updated.completa,
+        "editing the activity does not reset completion"
+    );
+
+    let pending = set_completion(&pool, "student", created.id, false)
+        .await
+        .expect("activity should be marked as pending");
+    assert!(!pending.completa);
+}
+
+#[tokio::test]
 async fn activity_operations_report_missing_students_and_activity_links() {
     let pool = database().await;
     assert!(matches!(
@@ -104,6 +164,10 @@ async fn activity_operations_report_missing_students_and_activity_links() {
     ));
     assert!(matches!(
         update(&pool, "missing", 1, &activity("2026-11-01", None)).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+    assert!(matches!(
+        set_completion(&pool, "missing", 1, true).await,
         Err(ActivityDbError::ActivityNotFound)
     ));
     assert!(matches!(
@@ -173,6 +237,10 @@ async fn activity_repository_propagates_schema_errors() {
     ));
     assert!(matches!(
         update(&pool, "student", 1, &value).await,
+        Err(ActivityDbError::Database(_))
+    ));
+    assert!(matches!(
+        set_completion(&pool, "student", 1, true).await,
         Err(ActivityDbError::Database(_))
     ));
     assert!(matches!(

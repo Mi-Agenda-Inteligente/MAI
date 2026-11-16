@@ -64,6 +64,7 @@ classDiagram
         +String hora_inicio
         +String hora_final
         +Option~String~ descripcion
+        +bool completa
     }
 
     class AssignStudentRequest {

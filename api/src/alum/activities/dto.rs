@@ -9,6 +9,12 @@ pub struct ActivityRequest {
     pub descripcion: Option<String>,
 }
 
+/// Estado de compleción que se quiere asignar a una actividad.
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct ActivityCompletionRequest {
+    pub completa: bool,
+}
+
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct ActivityResponse {
     pub id: i64,
@@ -16,4 +22,5 @@ pub struct ActivityResponse {
     pub hora_inicio: String,
     pub hora_final: String,
     pub descripcion: Option<String>,
+    pub completa: bool,
 }
