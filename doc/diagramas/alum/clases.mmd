@@ -27,6 +27,7 @@ classDiagram
             +create_activity(String, ActivityRequest) Result
             +get_activity(String, i64) Result
             +update_activity(String, i64, ActivityRequest) Result
+            +set_activity_completion(String, i64, ActivityCompletionRequest) Result
             +delete_activity(String, i64) Result
             -map_activity_error(ActivityDbError) StatusCode
         }
@@ -53,7 +54,10 @@ classDiagram
             +String hora_inicio
             +String hora_final
             +Option~String~ descripcion
-            +Option~bool~ completa
+        }
+
+        class ActivityCompletionRequest {
+            +bool completa
         }
 
         class ActivityResponse {
@@ -110,6 +114,7 @@ classDiagram
             +create(String, ActivityRequest) Result~ActivityResponse~
             +get(String, i64) Result~ActivityResponse~
             +update(String, i64, ActivityRequest) Result~ActivityResponse~
+            +set_completion(String, i64, bool) Result~ActivityResponse~
             +delete(String, i64) Result
         }
 
@@ -128,6 +133,7 @@ classDiagram
     Handlers ..> Access
     ActivityHandlers --> AppState
     ActivityHandlers ..> ActivityRequest
+    ActivityHandlers ..> ActivityCompletionRequest
     ActivityHandlers ..> ActivityResponse
     ActivityHandlers --> AlumDbModule
     ActivityHandlers --> ActivityDbModule

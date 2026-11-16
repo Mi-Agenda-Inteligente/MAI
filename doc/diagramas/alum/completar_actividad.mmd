@@ -1,0 +1,45 @@
+sequenceDiagram
+    title "Completar actividad de alumno"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "alum::activities::handlers"
+    participant DbAlum as "db::alum"
+    participant DbActivity as "db::activity"
+
+    Client->>Handler: set_activity_completion(id, idAct, ActivityCompletionRequest)
+    activate Client
+    activate Handler
+    alt Sesión sin usuario
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        opt Actor no es el alumno propietario
+            Handler->>DbAlum: is_tutor_of(&state.pool, actor_id, id)
+            activate DbAlum
+            DbAlum-->>Handler: Ok(true) / Ok(false)
+            deactivate DbAlum
+        end
+        alt Actor sin permiso
+            Handler-->>Client: 403 Forbidden
+        else Alumno inexistente
+            Handler-->>Client: 404 Not Found
+        else Acceso permitido
+            Note over Handler: No se comprueba independencia: el alumno puede completar sus propias tareas.
+            Handler->>DbActivity: set_completion(&state.pool, id, id_act, completa)
+            activate DbActivity
+            DbActivity->>DbActivity: get(pool, student_id, activity_id)
+            Note right of DbActivity: Si la asociación no existe, devuelve ActivityNotFound.
+            alt Actividad no asociada al alumno
+                DbActivity-->>Handler: Err(ActivityNotFound)
+                Handler-->>Client: 404 Not Found
+            else Error de base de datos
+                DbActivity-->>Handler: Err(Database)
+                Handler-->>Client: 500 Internal Server Error
+            else Estado actualizado
+                DbActivity-->>Handler: Ok(ActivityResponse)
+                Handler-->>Client: 200 Json<ActivityResponse>
+            end
+            deactivate DbActivity
+        end
+    end
+    deactivate Handler
+    deactivate Client

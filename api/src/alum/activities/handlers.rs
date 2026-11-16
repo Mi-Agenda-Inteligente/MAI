@@ -11,7 +11,7 @@ use crate::{
     db::alum,
 };
 
-use super::dto::{ActivityRequest, ActivityResponse};
+use super::dto::{ActivityCompletionRequest, ActivityRequest, ActivityResponse};
 
 /// Listado de actividades de un alumno
 ///
@@ -50,8 +50,7 @@ pub async fn get_activities(
 /// actividades para sus alumnos tutorizados. El propio alumno solo puede
 /// crearlas si tiene activada la opción de independencia.
 ///
-/// El estado de compleción es opcional y, si no se indica, se guarda como
-/// `false`.
+/// La actividad se crea sin completar.
 #[utoipa::path(
     post,
     path = "/alum/{id}/act",
@@ -127,7 +126,7 @@ pub async fn get_activity(
 /// Actualiza los datos de una actividad del alumno indicado. Solo puede
 /// modificarla el propio alumno o uno de sus tutores.
 ///
-/// Si no se indica el estado de compleción, se conserva el valor actual.
+/// El estado de compleción solo se cambia con la ruta de compleción.
 #[utoipa::path(
     post,
     path = "/alum/{id}/act/{idAct}",
@@ -155,6 +154,43 @@ pub async fn update_activity(
     ensure_can_access_student(&state, &actor.id, &id).await?;
     Ok(Json(
         activity::update(&state.pool, &id, id_act, &request)
+            .await
+            .map_err(map_activity_error)?,
+    ))
+}
+
+/// Compleción de una actividad de un alumno
+///
+/// Marca la actividad como completada o pendiente. Pueden hacerlo el propio
+/// alumno o sus tutores, con la misma comprobación de acceso que la edición.
+/// El alumno no necesita tener activada la opción de independencia.
+#[utoipa::path(
+    post,
+    path = "/alum/{id}/act/{idAct}/completa",
+    params(
+        ("id" = String, Path, description = "Identificador del alumno"),
+        ("idAct" = i64, Path, description = "Identificador de la actividad")
+    ),
+    request_body = ActivityCompletionRequest,
+    responses(
+        (status = 200, body = ActivityResponse),
+        (status = 401),
+        (status = 403),
+        (status = 404)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn set_activity_completion(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path((id, id_act)): Path<(String, i64)>,
+    Json(request): Json<ActivityCompletionRequest>,
+) -> Result<Json<ActivityResponse>, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_can_access_student(&state, &actor.id, &id).await?;
+    Ok(Json(
+        activity::set_completion(&state.pool, &id, id_act, request.completa)
             .await
             .map_err(map_activity_error)?,
     ))
@@ -217,5 +253,6 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(create_activity))
         .routes(routes!(get_activity))
         .routes(routes!(update_activity))
+        .routes(routes!(set_activity_completion))
         .routes(routes!(delete_activity))
 }
