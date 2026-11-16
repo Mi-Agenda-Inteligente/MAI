@@ -68,14 +68,12 @@ pub async fn create(
     .execute(&mut *transaction)
     .await?;
     let id = result.last_insert_rowid();
-    let completa = activity.completa.unwrap_or(false);
     sqlx::query(
         "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
-         VALUES (?, ?, ?)",
+         VALUES (?, ?, FALSE)",
     )
     .bind(student_id)
     .bind(id)
-    .bind(completa)
     .execute(&mut *transaction)
     .await?;
     transaction.commit().await?;
@@ -85,7 +83,7 @@ pub async fn create(
         hora_inicio: activity.hora_inicio.clone(),
         hora_final: activity.hora_final.clone(),
         descripcion: activity.descripcion.clone(),
-        completa,
+        completa: false,
     })
 }
 
@@ -136,26 +134,36 @@ pub async fn update(
     .bind(activity_id)
     .execute(pool)
     .await?;
-    let completa = activity.completa.unwrap_or(current.completa);
-    if activity.completa.is_some() {
-        sqlx::query(
-            "UPDATE Alumno_Completa_Actividad
-             SET completa = ?
-             WHERE idAlum = ? AND idActividad = ?",
-        )
-        .bind(completa)
-        .bind(student_id)
-        .bind(activity_id)
-        .execute(pool)
-        .await?;
-    }
     Ok(ActivityResponse {
         id: activity_id,
         fecha: activity.fecha.clone(),
         hora_inicio: activity.hora_inicio.clone(),
         hora_final: activity.hora_final.clone(),
         descripcion: activity.descripcion.clone(),
+        completa: current.completa,
+    })
+}
+
+pub async fn set_completion(
+    pool: &SqlitePool,
+    student_id: &str,
+    activity_id: i64,
+    completa: bool,
+) -> Result<ActivityResponse, ActivityDbError> {
+    let current = get(pool, student_id, activity_id).await?;
+    sqlx::query(
+        "UPDATE Alumno_Completa_Actividad
+         SET completa = ?
+         WHERE idAlum = ? AND idActividad = ?",
+    )
+    .bind(completa)
+    .bind(student_id)
+    .bind(activity_id)
+    .execute(pool)
+    .await?;
+    Ok(ActivityResponse {
         completa,
+        ..current
     })
 }
 

@@ -3,4 +3,4 @@
 pub mod dto;
 pub mod handlers;
 
-pub use dto::{ActivityRequest, ActivityResponse};
+pub use dto::{ActivityCompletionRequest, ActivityRequest, ActivityResponse};

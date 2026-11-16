@@ -2,7 +2,7 @@ mod common;
 
 use api::{
     alum::activities::ActivityRequest,
-    db::activity::{ActivityDbError, create, delete, get, list, update},
+    db::activity::{ActivityDbError, create, delete, get, list, set_completion, update},
 };
 use common::database;
 
@@ -27,7 +27,6 @@ fn activity(fecha: &str, descripcion: Option<&str>) -> ActivityRequest {
         hora_inicio: "10:00".to_owned(),
         hora_final: "11:00".to_owned(),
         descripcion: descripcion.map(str::to_owned),
-        completa: None,
     }
 }
 
@@ -87,14 +86,14 @@ async fn activity_crud_preserves_optional_description_and_orders_results() {
 }
 
 #[tokio::test]
-async fn activity_completion_defaults_to_false_and_is_preserved_when_omitted() {
+async fn activity_completion_is_separate_from_crud_and_starts_false() {
     let pool = database().await;
     add_student(&pool, "student").await;
 
     let created = create(&pool, "student", &activity("2026-11-01", None))
         .await
         .expect("activity should be created");
-    assert!(!created.completa, "creation defaults to not completed");
+    assert!(!created.completa, "creation starts as not completed");
     assert!(
         !get(&pool, "student", created.id)
             .await
@@ -111,29 +110,39 @@ async fn activity_completion_defaults_to_false_and_is_preserved_when_omitted() {
     let updated = update(&pool, "student", created.id, &activity("2026-11-02", None))
         .await
         .expect("activity should be updated");
-    assert!(!updated.completa, "omitting completion keeps it false");
-
-    let mut completed = activity("2026-11-03", None);
-    completed.completa = Some(true);
-    let updated = update(&pool, "student", created.id, &completed)
-        .await
-        .expect("activity should be updated");
-    assert!(updated.completa, "completion can be set to true");
-
-    let updated = update(&pool, "student", created.id, &activity("2026-11-04", None))
-        .await
-        .expect("activity should be updated");
     assert!(
-        updated.completa,
-        "omitting completion keeps the previous true value"
+        !updated.completa,
+        "editing the activity keeps its completion state"
     );
 
-    let mut completed_on_create = activity("2026-11-05", Some("hecha"));
-    completed_on_create.completa = Some(true);
-    let created = create(&pool, "student", &completed_on_create)
+    let completed = set_completion(&pool, "student", created.id, true)
         .await
-        .expect("activity should be created");
-    assert!(created.completa, "creation can set completion to true");
+        .expect("activity should be marked as completed");
+    assert!(completed.completa);
+    assert!(
+        get(&pool, "student", created.id)
+            .await
+            .expect("activity should be queryable")
+            .completa
+    );
+
+    let updated = update(
+        &pool,
+        "student",
+        created.id,
+        &activity("2026-11-03", Some("sigue hecha")),
+    )
+    .await
+    .expect("activity should be updated");
+    assert!(
+        updated.completa,
+        "editing the activity does not reset completion"
+    );
+
+    let pending = set_completion(&pool, "student", created.id, false)
+        .await
+        .expect("activity should be marked as pending");
+    assert!(!pending.completa);
 }
 
 #[tokio::test]
@@ -155,6 +164,10 @@ async fn activity_operations_report_missing_students_and_activity_links() {
     ));
     assert!(matches!(
         update(&pool, "missing", 1, &activity("2026-11-01", None)).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+    assert!(matches!(
+        set_completion(&pool, "missing", 1, true).await,
         Err(ActivityDbError::ActivityNotFound)
     ));
     assert!(matches!(
@@ -224,6 +237,10 @@ async fn activity_repository_propagates_schema_errors() {
     ));
     assert!(matches!(
         update(&pool, "student", 1, &value).await,
+        Err(ActivityDbError::Database(_))
+    ));
+    assert!(matches!(
+        set_completion(&pool, "student", 1, true).await,
         Err(ActivityDbError::Database(_))
     ));
     assert!(matches!(
