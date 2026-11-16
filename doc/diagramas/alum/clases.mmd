@@ -16,13 +16,27 @@ classDiagram
             <<module>>
             +get_alum() Result
             +assign_alum(AssignStudentRequest) Result
+            -ensure_tutor(String) Result
+        }
+    }
+
+    namespace alum.activities.handlers {
+        class ActivityHandlers {
+            <<module>>
             +get_activities(String) Result
             +create_activity(String, ActivityRequest) Result
             +get_activity(String, i64) Result
             +update_activity(String, i64, ActivityRequest) Result
             +delete_activity(String, i64) Result
-            -ensure_tutor(String) Result
-            -ensure_can_access_student(String, String) Result
+            -map_activity_error(ActivityDbError) StatusCode
+        }
+    }
+
+    namespace alum.access {
+        class Access {
+            <<module>>
+            +ensure_can_access_student(String, String) Result
+            +map_alum_error(AlumDbError) StatusCode
         }
     }
 
@@ -33,7 +47,7 @@ classDiagram
         }
     }
 
-    namespace alum.activity {
+    namespace alum.activities.dto {
         class ActivityRequest {
             +String fecha
             +String hora_inicio
@@ -75,6 +89,7 @@ classDiagram
             +get_students(String) Result
             +assign_student(String, String) Result
             +is_tutor_of(String, String) Result~bool~
+            +has_independence(String) Result~bool~
         }
 
         class AlumDbError {
@@ -106,11 +121,16 @@ classDiagram
 
     Handlers --> AppState
     Handlers ..> AssignStudentRequest
-    Handlers ..> ActivityRequest
-    Handlers ..> ActivityResponse
     Handlers ..> GetUsersResponse
     Handlers --> AlumDbModule
-    Handlers --> ActivityDbModule
+    Handlers ..> Access
+    ActivityHandlers --> AppState
+    ActivityHandlers ..> ActivityRequest
+    ActivityHandlers ..> ActivityResponse
+    ActivityHandlers --> AlumDbModule
+    ActivityHandlers --> ActivityDbModule
+    ActivityHandlers ..> Access
+    ActivityHandlers ..> ActivityDbError
     GetUsersResponse --> UserRole
     AlumDbModule ..> AlumDbError
     ActivityDbModule ..> ActivityDbError

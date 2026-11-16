@@ -1,7 +1,7 @@
 use sqlx::SqlitePool;
 use thiserror::Error;
 
-use crate::alum::activity::{ActivityRequest, ActivityResponse};
+use crate::alum::activities::{ActivityRequest, ActivityResponse};
 
 #[derive(Debug, Error)]
 pub enum ActivityDbError {
