@@ -1,4 +1,5 @@
-pub mod activity;
+pub mod access;
+pub mod activities;
 pub mod dto;
 pub mod handlers;
 

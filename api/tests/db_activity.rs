@@ -1,7 +1,7 @@
 mod common;
 
 use api::{
-    alum::activity::ActivityRequest,
+    alum::activities::ActivityRequest,
     db::activity::{ActivityDbError, create, delete, get, list, update},
 };
 use common::database;
