@@ -1,0 +1,1114 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "utoipa-axum",
+    "description": "Utoipa's axum bindings for seamless integration for the two",
+    "contact": {
+      "name": "Juha Kukkonen",
+      "email": "juha7kukkonen@gmail.com"
+    },
+    "license": {
+      "name": "MIT OR Apache-2.0",
+      "identifier": "MIT OR Apache-2.0"
+    },
+    "version": "0.3.0"
+  },
+  "paths": {
+    "/alum": {
+      "get": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Listado de alumnos tutorizados",
+        "description": "Devuelve los alumnos relacionados con el tutor autenticado mediante\n`Tutoria`. El usuario debe tener un rol de tutor.",
+        "operationId": "get_alum",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetUsersResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no es tutor"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Asignación de alumnos a tutores",
+        "description": "Permite a un administrador crear una relación de tutoría entre el alumno\nindicado por `student_id` y el tutor indicado por `tutor_id`.",
+        "operationId": "assign_alum",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignStudentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no puede asignar alumnos a ese tutor"
+          },
+          "404": {
+            "description": "El tutor o el alumno no existe"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/alum/{id}/act": {
+      "get": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Listado de actividades de un alumno",
+        "description": "Devuelve todas las actividades asociadas al alumno indicado. Solo puede\nacceder el propio alumno o uno de sus tutores.",
+        "operationId": "get_activities",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del alumno",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Creación de actividades de un alumno",
+        "description": "Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear\nactividades para sus alumnos tutorizados. El propio alumno solo puede\ncrearlas si tiene activada la opción de independencia.\n\nLa actividad se crea sin completar.",
+        "operationId": "create_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del alumno",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/alum/{id}/act/{idAct}": {
+      "get": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Detalle de una actividad de un alumno",
+        "description": "Devuelve los datos de la actividad indicada si pertenece al alumno. Solo\npuede acceder el propio alumno o uno de sus tutores.",
+        "operationId": "get_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del alumno",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idAct",
+            "in": "path",
+            "description": "Identificador de la actividad",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Actualización de una actividad de un alumno",
+        "description": "Actualiza los datos de una actividad del alumno indicado. Solo puede\nmodificarla el propio alumno o uno de sus tutores.\n\nEl estado de compleción solo se cambia con la ruta de compleción.",
+        "operationId": "update_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del alumno",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idAct",
+            "in": "path",
+            "description": "Identificador de la actividad",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Eliminación de una actividad de un alumno",
+        "description": "Elimina la actividad del alumno indicado. Un tutor puede eliminar actividades\nde sus alumnos tutorizados. El propio alumno solo puede eliminarlas si tiene\nactivada la opción de independencia.",
+        "operationId": "delete_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del alumno",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idAct",
+            "in": "path",
+            "description": "Identificador de la actividad",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/alum/{id}/act/{idAct}/completa": {
+      "post": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Compleción de una actividad de un alumno",
+        "description": "Marca la actividad como completada o pendiente. Pueden hacerlo el propio\nalumno o sus tutores, con la misma comprobación de acceso que la edición.\nEl alumno no necesita tener activada la opción de independencia.",
+        "operationId": "set_activity_completion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del alumno",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idAct",
+            "in": "path",
+            "description": "Identificador de la actividad",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityCompletionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Inicio de sesión",
+        "description": "Autentica las credenciales recibidas y devuelve un token Bearer para las\nsiguientes peticiones.\n\n# Errores\n\nDevuelve `401` si las credenciales no son válidas y `500` si falla la\npersistencia de la sesión.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión creada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales inválidas"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Cierre de sesión",
+        "description": "Invalida la sesión asociada al token autenticado.\n\n# Errores\n\nDevuelve `500` si no puede eliminarse la sesión.",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Sesión cerrada"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Usuario autenticado",
+        "description": "Devuelve la identidad del usuario y si tiene permisos de administrador.\n\n# Errores\n\nDevuelve `401` si no hay una sesión válida y `500` si falla la consulta del\nrol.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Listado de usuarios",
+        "description": "Lista los usuarios y permite filtrar el resultado por nombre de usuario y\nrol. Solo pueden acceder los administradores.",
+        "operationId": "get_users",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "description": "Filtra por coincidencia parcial del nombre de usuario.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "Filtra por rol exacto.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UserRole"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetUsersResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no es administrador"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Creación de usuarios",
+        "description": "Los administradores pueden crear usuarios con cualquier rol. Los profesores\nsolo pueden crear alumnos, que se asignan automáticamente a su tutoría.",
+        "operationId": "create_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {},
+          "400": {
+            "description": "El nombre o la contraseña no son válidos"
+          },
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no puede crear usuarios con ese rol"
+          },
+          "409": {
+            "description": "El nombre de usuario ya está registrado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Consulta de un usuario",
+        "description": "El propio usuario, un administrador o un tutor del alumno pueden consultar\nsus datos.",
+        "operationId": "get_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetUserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no puede consultar este usuario"
+          },
+          "404": {
+            "description": "Usuario no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Actualización de datos de un usuario",
+        "description": "Actualiza el nombre de usuario, la clase o la foto según los datos\nproporcionados y los permisos del solicitante.",
+        "operationId": "update_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "El nombre de usuario no es válido"
+          },
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no puede editar este usuario"
+          },
+          "404": {
+            "description": "Usuario no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/users/{id}/password": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Cambio de contraseña",
+        "description": "El propio usuario debe indicar su contraseña actual; un administrador puede\ncambiarla sin proporcionarla.",
+        "operationId": "change_password",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "La contraseña actual no es válida o falta"
+          },
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no puede cambiar esta contraseña"
+          },
+          "404": {
+            "description": "Usuario no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/users/{id}/role": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Cambio de rol",
+        "description": "Solo un administrador puede cambiar el rol. El cambio elimina las\nrelaciones de clase del rol anterior y crea únicamente la relación del\nnuevo rol, sin asignar ninguna clase.",
+        "operationId": "change_role",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no es administrador"
+          },
+          "404": {
+            "description": "Usuario no encontrado"
+          },
+          "409": {
+            "description": "El cambio dejaría al sistema sin administradores"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActivityCompletionRequest": {
+        "type": "object",
+        "description": "Estado de compleción que se quiere asignar a una actividad.",
+        "required": [
+          "completa"
+        ],
+        "properties": {
+          "completa": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ActivityRequest": {
+        "type": "object",
+        "required": [
+          "fecha",
+          "hora_inicio",
+          "hora_final"
+        ],
+        "properties": {
+          "descripcion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha": {
+            "type": "string"
+          },
+          "hora_final": {
+            "type": "string"
+          },
+          "hora_inicio": {
+            "type": "string"
+          }
+        }
+      },
+      "ActivityResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "fecha",
+          "hora_inicio",
+          "hora_final",
+          "completa"
+        ],
+        "properties": {
+          "completa": {
+            "type": "boolean"
+          },
+          "descripcion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha": {
+            "type": "string"
+          },
+          "hora_final": {
+            "type": "string"
+          },
+          "hora_inicio": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AssignStudentRequest": {
+        "type": "object",
+        "required": [
+          "student_id",
+          "tutor_id"
+        ],
+        "properties": {
+          "student_id": {
+            "type": "string"
+          },
+          "tutor_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": [
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_password": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangeRoleRequest": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          }
+        }
+      },
+      "Credentials": {
+        "type": "object",
+        "description": "Credenciales que envía el cliente en `POST /auth/login`.",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Contraseña en texto recibida por HTTPS."
+          },
+          "username": {
+            "type": "string",
+            "description": "Nombre de usuario."
+          }
+        }
+      },
+      "GetUserResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "role"
+        ],
+        "properties": {
+          "class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "foto": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "contentEncoding": "base64"
+          },
+          "id": {
+            "type": "string"
+          },
+          "opciones_accesibilidad": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpcionesAccesibilidad",
+                "description": "Opciones de accesibilidad asociadas si el usuario es un alumno."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "GetUsersResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "role"
+        ],
+        "properties": {
+          "class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "description": "Respuesta de `POST /auth/login`.\n\n# Ejemplos\n\nEl handler devuelve este modelo después de crear la sesión para que el\ncliente pueda enviar el token en las siguientes peticiones:\n\n```text\n# use api::auth::dto::LoginResponse;\nlet response = LoginResponse {\n    token: \"token-de-sesion\".to_owned(),\n    token_type: \"Bearer\".to_owned(),\n};\nassert_eq!(response.token_type, \"Bearer\");\n```",
+        "required": [
+          "token",
+          "tokenType"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token Bearer opaco que debe enviarse en `Authorization`."
+          },
+          "tokenType": {
+            "type": "string"
+          }
+        }
+      },
+      "MeResponse": {
+        "type": "object",
+        "description": "Respuesta de `GET /auth/me`.\n\n# Ejemplos\n\nEl handler construye esta respuesta cuando el cliente presenta un token\nválido en `Authorization`:\n\n```text\n# use api::auth::dto::MeResponse;\nlet response = MeResponse {\n    id: \"user-uuid\".to_owned(),\n    username: \"admin\".to_owned(),\n    is_admin: true,\n};\nassert!(response.is_admin);\n```",
+        "required": [
+          "id",
+          "username",
+          "isAdmin"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador del usuario autenticado."
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string",
+            "description": "Nombre del usuario autenticado."
+          }
+        }
+      },
+      "NewUserRequest": {
+        "type": "object",
+        "description": "Datos enviados por los endpoints de usuarios.",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "foto": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "contentEncoding": "base64"
+          },
+          "opciones_accesibilidad": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpcionesAccesibilidad",
+                "description": "Opciones de accesibilidad opcionales para un alumno."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "password": {
+            "type": "string",
+            "description": "Contraseña en texto recibida por HTTPS."
+          },
+          "role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserRole",
+                "description": "Rol del usuario que se va a crear. Si se omite, se usa `Alumno`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "username": {
+            "type": "string",
+            "description": "Nombre de usuario."
+          }
+        }
+      },
+      "OpcionesAccesibilidad": {
+        "type": "object",
+        "description": "Opciones de accesibilidad para un alumno.",
+        "properties": {
+          "independencia": {
+            "type": "boolean",
+            "description": "Indica si el alumno tiene activado el modo de independencia.",
+            "default": false
+          }
+        }
+      },
+      "UpdateUserRequest": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "foto": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "contentEncoding": "base64"
+          },
+          "opciones_accesibilidad": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpcionesAccesibilidad",
+                "description": "Opciones de accesibilidad opcionales para un alumno."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UserRole": {
+        "type": "string",
+        "description": "Roles representados por las tablas de la base de datos.\n",
+        "enum": [
+          "Admin",
+          "Alumno",
+          "Profesor",
+          "Familiar"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque"
+      }
+    }
+  }
+}
