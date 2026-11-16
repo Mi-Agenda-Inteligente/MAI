@@ -49,6 +49,9 @@ pub async fn get_activities(
 /// Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear
 /// actividades para sus alumnos tutorizados. El propio alumno solo puede
 /// crearlas si tiene activada la opción de independencia.
+///
+/// El estado de compleción es opcional y, si no se indica, se guarda como
+/// `false`.
 #[utoipa::path(
     post,
     path = "/alum/{id}/act",
@@ -123,6 +126,8 @@ pub async fn get_activity(
 ///
 /// Actualiza los datos de una actividad del alumno indicado. Solo puede
 /// modificarla el propio alumno o uno de sus tutores.
+///
+/// Si no se indica el estado de compleción, se conserva el valor actual.
 #[utoipa::path(
     post,
     path = "/alum/{id}/act/{idAct}",

@@ -56,6 +56,7 @@ classDiagram
         +String hora_inicio
         +String hora_final
         +Option~String~ descripcion
+        +Option~bool~ completa
     }
 
     class ActivityResponse {
@@ -64,6 +65,7 @@ classDiagram
         +String hora_inicio
         +String hora_final
         +Option~String~ descripcion
+        +bool completa
     }
 
     class AssignStudentRequest {

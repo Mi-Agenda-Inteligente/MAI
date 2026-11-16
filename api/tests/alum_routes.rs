@@ -191,6 +191,7 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
     assert_eq!(activity.status(), StatusCode::CREATED);
     let activity: serde_json::Value =
         serde_json::from_str(&response_text(activity).await).expect("activity should be JSON");
+    assert_eq!(activity["completa"], false);
     let id = activity["id"]
         .as_i64()
         .expect("activity id should be numeric");
@@ -215,6 +216,25 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
     let updated: serde_json::Value =
         serde_json::from_str(&response_text(updated).await).expect("activity should be JSON");
     assert_eq!(updated["descripcion"], "Modificada");
+    assert_eq!(
+        updated["completa"], false,
+        "omitting completion keeps it false"
+    );
+
+    let completed = send(
+        &app,
+        "POST",
+        &format!("/alum/student-user/act/{id}"),
+        Some(&student),
+        Some(
+            r#"{"fecha":"2026-11-05","hora_inicio":"14:00","hora_final":"15:00","completa":true}"#,
+        ),
+    )
+    .await;
+    assert_eq!(completed.status(), StatusCode::OK);
+    let completed: serde_json::Value =
+        serde_json::from_str(&response_text(completed).await).expect("activity should be JSON");
+    assert_eq!(completed["completa"], true);
 
     assert_eq!(
         send(
