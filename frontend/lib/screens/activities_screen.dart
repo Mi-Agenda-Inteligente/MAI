@@ -324,7 +324,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           tooltip: 'Volver',
           icon: const Icon(Icons.arrow_back),
           // El tutor vuelve a su inicio; la administradora, al listado.
-          onPressed: () => context.go(session.isTutor ? '/tutor' : '/admin'),
+          onPressed: () =>
+              context.go(session.isTutor ? '/tutor' : '/admin'),
         )
             : null,
         actions: [
@@ -363,8 +364,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                                 ? 'Actividades de ${widget.studentName}'
                                 : '${session.displayName}, estas son tus actividades:',
                             style: text.headlineMedium,
-                            textAlign:
-                            staffView ? TextAlign.start : TextAlign.center,
+                            textAlign: staffView
+                                ? TextAlign.start
+                                : TextAlign.center,
                           ),
                         ),
                         const SizedBox(height: 56),
@@ -455,12 +457,19 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       return [
         Semantics(
           liveRegion: true,
-          child: Text(_error!, style: theme.textTheme.titleMedium, textAlign: align),
+          child: Text(
+            _error!,
+            style: theme.textTheme.titleMedium,
+            textAlign: align,
+          ),
         ),
         const SizedBox(height: 16),
         Align(
           alignment: staffView ? Alignment.centerLeft : Alignment.center,
-          child: FilledButton(onPressed: _load, child: const Text('Reintentar')),
+          child: FilledButton(
+            onPressed: _load,
+            child: const Text('Reintentar'),
+          ),
         ),
         const SizedBox(height: 36),
       ];
@@ -577,7 +586,6 @@ class ActivityCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 28),
-<<<<<<< Updated upstream
           // Hora y botones. Si caben, van en la misma línea; si la pantalla
           // es estrecha (o el texto muy grande), los botones bajan debajo de
           // la hora en vez de salirse de la tarjeta.
@@ -612,72 +620,6 @@ class ActivityCard extends StatelessWidget {
                         child: Transform.translate(
                           offset: const Offset(14, 0),
                           child: actions,
-=======
-          Row(
-            children: [
-              // Horas en recuadro pastel, sin contorno (como en el boceto).
-              Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  activity.timeRange,
-                  style: text.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              // ✓ y ✗ centrados en el espacio que queda entre la hora y
-              // el borde derecho de la tarjeta.
-              Expanded(
-                child: Center(
-                  // Desplazamiento de 14 px (la mitad del relleno de 28 px
-                  // de la tarjeta) para centrar los botones hasta el borde
-                  // de la tarjeta y no hasta su relleno.
-                  child: Transform.translate(
-                    offset: const Offset(14, 0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (activity.done)
-                          Semantics(
-                            label: 'Actividad hecha',
-                            child: SizedBox(
-                              width: 64,
-                              height: 64,
-                              child: Icon(
-                                Icons.check_circle,
-                                size: 40,
-                                color: scheme.primary,
-                              ),
-                            ),
-                          )
-                        else
-                          IconButton.filledTonal(
-                            tooltip:
-                            'Marcar "${activity.displayTitle}" como hecha',
-                            iconSize: 32,
-                            constraints: const BoxConstraints(
-                              minWidth: 64,
-                              minHeight: 64,
-                            ),
-                            onPressed: onDone,
-                            icon: const Icon(Icons.check),
-                          ),
-                        const SizedBox(width: 20),
-                        IconButton.filledTonal(
-                          tooltip: 'Eliminar "${activity.displayTitle}"',
-                          iconSize: 32,
-                          constraints: const BoxConstraints(
-                            minWidth: 64,
-                            minHeight: 64,
-                          ),
-                          onPressed: onDelete,
-                          icon: const Icon(Icons.close),
->>>>>>> Stashed changes
                         ),
                       ),
                     ),
@@ -728,31 +670,21 @@ class ActivityCard extends StatelessWidget {
             child: SizedBox(
               width: 64,
               height: 64,
-              child: Icon(
-                Icons.check_circle,
-                size: 40,
-                color: scheme.primary,
-              ),
+              child: Icon(Icons.check_circle, size: 40, color: scheme.primary),
             ),
           )
         else
           IconButton.filledTonal(
-            tooltip: 'Marcar "${activity.title}" como hecha',
+            tooltip: 'Marcar "${activity.displayTitle}" como hecha',
             iconSize: 32,
-            constraints: const BoxConstraints(
-              minWidth: 64,
-              minHeight: 64,
-            ),
+            constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
             onPressed: onDone,
             icon: const Icon(Icons.check),
           ),
         IconButton.filledTonal(
-          tooltip: 'Eliminar "${activity.title}"',
+          tooltip: 'Eliminar "${activity.displayTitle}"',
           iconSize: 32,
-          constraints: const BoxConstraints(
-            minWidth: 64,
-            minHeight: 64,
-          ),
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
           onPressed: onDelete,
           icon: const Icon(Icons.close),
         ),
