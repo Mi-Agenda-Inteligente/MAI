@@ -152,6 +152,14 @@ pub async fn update_activity(
 ) -> Result<Json<ActivityResponse>, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_can_access_student(&state, &actor.id, &id).await?;
+    if actor.id == id {
+        let has_independence = alum::has_independence(&state.pool, &id)
+            .await
+            .map_err(map_alum_error)?;
+        if !has_independence {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    }
     Ok(Json(
         activity::update(&state.pool, &id, id_act, &request)
             .await
