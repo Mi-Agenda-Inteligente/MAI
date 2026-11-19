@@ -193,8 +193,6 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       );
   }
 
-  // Pide confirmación y quita la actividad de la lista. Solo en la app:
-  // la API no tiene endpoint para borrar, así que reaparece al recargar.
   // Pide confirmación y borra la actividad en la API (DELETE). La tarjeta
   // solo desaparece de la lista si la API confirma el borrado.
   Future<void> _confirmDelete(Activity activity) async {
@@ -513,6 +511,12 @@ class ActivityCard extends StatelessWidget {
     required this.onDelete,
   });
 
+  // Medidas de la fila inferior (hora + botones).
+  // Separación mínima entre el recuadro de la hora y los botones.
+  static const _gap = 12.0;
+  // Ancho de los dos botones de 64 px y los 20 px que hay entre ellos.
+  static const _actionsWidth = 64 + 20 + 64.0;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -573,80 +577,133 @@ class ActivityCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 28),
-          Row(
-            children: [
-              // Horas en recuadro pastel, sin contorno (como en el boceto).
-              Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  activity.timeRange,
-                  style: text.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              // ✓ y ✗ centrados en el espacio que queda entre la hora y
-              // el borde derecho de la tarjeta.
-              Expanded(
-                child: Center(
-                  // Desplazamiento de 14 px (la mitad del relleno de 28 px
-                  // de la tarjeta) para centrar los botones hasta el borde
-                  // de la tarjeta y no hasta su relleno.
-                  child: Transform.translate(
-                    offset: const Offset(14, 0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (activity.done)
-                          Semantics(
-                            label: 'Actividad hecha',
-                            child: SizedBox(
-                              width: 64,
-                              height: 64,
-                              child: Icon(
-                                Icons.check_circle,
-                                size: 40,
-                                color: scheme.primary,
-                              ),
-                            ),
-                          )
-                        else
-                          IconButton.filledTonal(
-                            tooltip: 'Marcar "${activity.title}" como hecha',
-                            iconSize: 32,
-                            constraints: const BoxConstraints(
-                              minWidth: 64,
-                              minHeight: 64,
-                            ),
-                            onPressed: onDone,
-                            icon: const Icon(Icons.check),
-                          ),
-                        const SizedBox(width: 20),
-                        IconButton.filledTonal(
-                          tooltip: 'Eliminar "${activity.title}"',
-                          iconSize: 32,
-                          constraints: const BoxConstraints(
-                            minWidth: 64,
-                            minHeight: 64,
-                          ),
-                          onPressed: onDelete,
-                          icon: const Icon(Icons.close),
+          // Hora y botones. Si caben, van en la misma línea; si la pantalla
+          // es estrecha (o el texto muy grande), los botones bajan debajo de
+          // la hora en vez de salirse de la tarjeta.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final timeStyle = text.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              );
+
+              // Ancho real del recuadro de la hora: el texto (con la escala
+              // de texto del usuario) más los 14 px de relleno a cada lado.
+              final timeWidth =
+                  _textWidth(context, activity.timeRange, timeStyle) + 28;
+
+              final fitsInRow =
+                  constraints.maxWidth >= timeWidth + _gap + _actionsWidth;
+
+              final time = _buildTime(scheme, timeStyle);
+              final actions = _buildActions(scheme);
+
+              if (fitsInRow) {
+                // ✓ y ✗ centrados en el espacio que queda entre la hora y
+                // el borde derecho de la tarjeta.
+                return Row(
+                  children: [
+                    time,
+                    Expanded(
+                      child: Center(
+                        // Desplazamiento de 14 px (la mitad del relleno de
+                        // 28 px de la tarjeta) para centrar los botones
+                        // hasta el borde de la tarjeta y no hasta su relleno.
+                        child: Transform.translate(
+                          offset: const Offset(14, 0),
+                          child: actions,
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              ),
-            ],
+                  ],
+                );
+              }
+
+              // Pantalla estrecha: la hora arriba y los botones debajo.
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  time,
+                  const SizedBox(height: 20),
+                  Center(child: actions),
+                ],
+              );
+            },
           ),
         ],
       ),
     );
+  }
+
+  // Horas en recuadro pastel, sin contorno (como en el boceto).
+  Widget _buildTime(ColorScheme scheme, TextStyle? style) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(activity.timeRange, style: style),
+    );
+  }
+
+  // Los botones: ✓ (o el check de "hecha") y ✗. Van en un Wrap para que, si
+  // ni siquiera caben los dos en una línea, el segundo pase a la siguiente.
+  Widget _buildActions(ColorScheme scheme) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 20,
+      runSpacing: 12,
+      children: [
+        if (activity.done)
+          Semantics(
+            label: 'Actividad hecha',
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: Icon(
+                Icons.check_circle,
+                size: 40,
+                color: scheme.primary,
+              ),
+            ),
+          )
+        else
+          IconButton.filledTonal(
+            tooltip: 'Marcar "${activity.title}" como hecha',
+            iconSize: 32,
+            constraints: const BoxConstraints(
+              minWidth: 64,
+              minHeight: 64,
+            ),
+            onPressed: onDone,
+            icon: const Icon(Icons.check),
+          ),
+        IconButton.filledTonal(
+          tooltip: 'Eliminar "${activity.title}"',
+          iconSize: 32,
+          constraints: const BoxConstraints(
+            minWidth: 64,
+            minHeight: 64,
+          ),
+          onPressed: onDelete,
+          icon: const Icon(Icons.close),
+        ),
+      ],
+    );
+  }
+
+  // Mide lo que ocupa un texto de una línea con la escala de texto que tenga
+  // el usuario (la que fija ThemeController en main.dart).
+  double _textWidth(BuildContext context, String value, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(text: value, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
   }
 }
 
