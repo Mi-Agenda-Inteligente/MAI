@@ -27,19 +27,20 @@ pub async fn list(
     .bind(student_id)
     .fetch_all(pool)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(
-            |(id, fecha, hora_inicio, hora_final, descripcion, completa)| ActivityResponse {
-                id,
-                fecha,
-                hora_inicio,
-                hora_final,
-                descripcion,
-                completa,
-            },
-        )
-        .collect())
+    let mut actividades = Vec::with_capacity(rows.len());
+    for (id, fecha, hora_inicio, hora_final, descripcion, completa) in rows {
+        let pictogramas = obtener_pictogramas(pool, id).await?;
+        actividades.push(ActivityResponse {
+            id,
+            fecha,
+            hora_inicio,
+            hora_final,
+            descripcion,
+            completa,
+            pictogramas,
+        });
+    }
+    Ok(actividades)
 }
 
 pub async fn create(
@@ -76,6 +77,18 @@ pub async fn create(
     .bind(id)
     .execute(&mut *transaction)
     .await?;
+
+    for (orden, id_pict) in activity.pictogramas.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
+        )
+        .bind(*id_pict)
+        .bind(id)
+        .bind(orden as i64)
+        .execute(&mut *transaction)
+        .await?;
+    }
+
     transaction.commit().await?;
     Ok(ActivityResponse {
         id,
@@ -84,6 +97,7 @@ pub async fn create(
         hora_final: activity.hora_final.clone(),
         descripcion: activity.descripcion.clone(),
         completa: false,
+        pictogramas: activity.pictogramas.clone(),
     })
 }
 
@@ -92,7 +106,7 @@ pub async fn get(
     student_id: &str,
     activity_id: i64,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    sqlx::query_as::<_, (i64, String, String, String, Option<String>, bool)>(
+    let row = sqlx::query_as::<_, (i64, String, String, String, Option<String>, bool)>(
         "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
@@ -102,17 +116,20 @@ pub async fn get(
     .bind(activity_id)
     .fetch_optional(pool)
     .await?
-    .map(
-        |(id, fecha, hora_inicio, hora_final, descripcion, completa)| ActivityResponse {
-            id,
-            fecha,
-            hora_inicio,
-            hora_final,
-            descripcion,
-            completa,
-        },
-    )
-    .ok_or(ActivityDbError::ActivityNotFound)
+    .ok_or(ActivityDbError::ActivityNotFound)?;
+
+    let (id, fecha, hora_inicio, hora_final, descripcion, completa) = row;
+    let pictogramas = obtener_pictogramas(pool, id).await?;
+
+    Ok(ActivityResponse {
+        id,
+        fecha,
+        hora_inicio,
+        hora_final,
+        descripcion,
+        completa,
+        pictogramas,
+    })
 }
 
 pub async fn update(
@@ -134,6 +151,25 @@ pub async fn update(
     .bind(activity_id)
     .execute(pool)
     .await?;
+
+    sqlx::query("DELETE FROM Actividad_Tiene_Picto WHERE idActividad = ?")
+        .bind(activity_id)
+        .execute(pool)
+        .await?;
+
+    for (orden, id_pict) in activity.pictogramas.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
+        )
+        .bind(*id_pict)
+        .bind(activity_id)
+        .bind(orden as i64)
+        .execute(pool)
+        .await?;
+    }
+
+    let pictogramas = obtener_pictogramas(pool, activity_id).await?;
+
     Ok(ActivityResponse {
         id: activity_id,
         fecha: activity.fecha.clone(),
@@ -141,6 +177,7 @@ pub async fn update(
         hora_final: activity.hora_final.clone(),
         descripcion: activity.descripcion.clone(),
         completa: current.completa,
+        pictogramas,
     })
 }
 
@@ -165,6 +202,20 @@ pub async fn set_completion(
         completa,
         ..current
     })
+}
+
+async fn obtener_pictogramas(
+    pool: &SqlitePool,
+    id_actividad: i64,
+) -> Result<Vec<u32>, ActivityDbError> {
+    let pictogramas: Vec<i64> = sqlx::query_scalar(
+        "SELECT idPict FROM Actividad_Tiene_Picto WHERE idActividad = ? ORDER BY Orden",
+    )
+    .bind(id_actividad)
+    .fetch_all(pool)
+    .await?;
+
+    Ok(pictogramas.into_iter().map(|p| p as u32).collect())
 }
 
 pub async fn delete(

@@ -7,6 +7,7 @@ pub struct ActivityRequest {
     pub hora_inicio: String,
     pub hora_final: String,
     pub descripcion: Option<String>,
+    pub pictogramas: Vec<u32>,
 }
 
 /// Estado de compleción que se quiere asignar a una actividad.
@@ -23,4 +24,5 @@ pub struct ActivityResponse {
     pub hora_final: String,
     pub descripcion: Option<String>,
     pub completa: bool,
+    pub pictogramas: Vec<u32>,
 }
