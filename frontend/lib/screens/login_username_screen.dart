@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 
 // Login del alumno escribiendo su usuario y contraseña (HU-58).
 class LoginUsernameScreen extends StatefulWidget {
@@ -83,11 +84,8 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/login'),
-        ),
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: () => context.go('/login')),
       ),
       body: SafeArea(
         child: Center(

@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 
 // Login del alumno con pictogramas. La idea: cada pictograma equivale a una
 // palabra, y la secuencia elegida se traduce a texto para formar el nombre de
@@ -227,11 +228,8 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: _loading ? null : _back,
-        ),
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: _loading ? null : _back),
       ),
       body: SafeArea(
         child: Center(

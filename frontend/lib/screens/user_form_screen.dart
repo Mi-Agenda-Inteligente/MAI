@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 
 // Alta de usuario para la administradora (HU-38).
 // Solo tiene los campos que admite la API: usuario, contraseña, rol y clase.
@@ -152,6 +153,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
       //Ahora el título pasa de ser un texto fijo a uno que depende del modo.
       //Por qué: si el profesor abre una pantalla que dice “Nuevo usuario”, puede pensar que puede crear cualquier tipo de usuario.
       appBar: AppBar(
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
         title: Text(widget.studentOnly ? 'Nuevo alumno' : 'Nuevo usuario'),
       ),
       body: SafeArea(

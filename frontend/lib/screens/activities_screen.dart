@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
 import 'activity_form_screen.dart';
+import '../widgets/back_button.dart';
 
 // Actividades de un alumno. La ve el propio alumno (sin parámetros) o un
 // tutor/administradora (con el id y el nombre del alumno).
@@ -319,10 +320,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: AppBackButton.width,
         leading: staffView
-            ? IconButton(
-          tooltip: 'Volver',
-          icon: const Icon(Icons.arrow_back),
+            ? AppBackButton(
           // El tutor vuelve a su inicio; la administradora, al listado.
           onPressed: () =>
               context.go(session.isTutor ? '/tutor' : '/admin'),
@@ -675,6 +675,7 @@ class ActivityCard extends StatelessWidget {
           )
         else
           IconButton.filledTonal(
+
             tooltip: 'Marcar "${activity.displayTitle}" como hecha',
             iconSize: 32,
             constraints: const BoxConstraints(minWidth: 64, minHeight: 64),

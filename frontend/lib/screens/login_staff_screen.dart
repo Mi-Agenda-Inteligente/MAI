@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 
 // Login del personal: administración, profesores y familiares (HU-57).
 class LoginStaffScreen extends StatefulWidget {
@@ -75,12 +76,9 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: AppBackButton.width,
         // Flecha para volver a la pantalla inicial de login.
-        leading: IconButton(
-          tooltip: 'Volver',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/login'),
-        ),
+        leading: AppBackButton(onPressed: () => context.go('/login')),
       ),
       body: SafeArea(
         child: Center(

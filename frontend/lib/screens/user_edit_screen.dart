@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 
 // Edición de un usuario para la administradora (HU-40 y HU-56): nombre de
 // usuario y rol. Mismo estilo que el formulario de alta.
@@ -192,7 +193,11 @@ class _UserEditScreenState extends State<UserEditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Editar usuario')),
+      appBar: AppBar(
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
+        title: const Text('Editar usuario'),
+      ),
       body: SafeArea(
         // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(

@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/app_user.dart';
+import '../widgets/back_button.dart';
 import '../state/session.dart';
 
 // HU-43: tutores asociados a un alumno (vista de administradora).
@@ -107,11 +108,8 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/admin'),
-        ),
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: () => context.go('/admin')),
       ),
       body: SafeArea(
         // Regla general: menús de tutor/admin alineados a la izquierda.

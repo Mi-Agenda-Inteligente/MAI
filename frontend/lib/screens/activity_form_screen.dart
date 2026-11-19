@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 
 // region Datos de entrada
 
@@ -208,7 +209,10 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     final text = theme.textTheme;
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
+      ),
       body: SafeArea(
         child: Align(
           // Tutores y administración, a la izquierda; alumnos, centrado.
