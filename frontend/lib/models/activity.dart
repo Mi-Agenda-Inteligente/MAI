@@ -2,31 +2,40 @@ import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
 
 // Una actividad de la agenda de un alumno, tal y como la devuelve la API
-// (GET /alum/{id}/act). La API no tiene título ni estado de "hecha":
-//  - el título que se muestra sale de la descripción (ver `title`);
+// (GET /alum/{id}/act).
+//  - `title` y los pictogramas (`titlePictos`, `descriptionPictos`) son
+//    ids de ARASAAC; el título puede venir vacío si hay pictogramas;
 //  - `done` solo existe en la app (TODO: guardarlo cuando haya endpoint).
 class Activity implements Comparable<Activity> {
   final int id;
+  final String? title; // Texto del título (puede ser vacío si hay pictos).
+  final List<int> titlePictos; // Ids de ARASAAC del título.
   final DateTime date; // Día de la actividad (la API lo llama "fecha").
   final String start; // Hora de inicio, "08:30" (API: "hora_inicio").
   final String end; // Hora de fin, "09:00" (API: "hora_final").
   final String? description; // Opcional (API: "descripcion").
+  final List<int> descriptionPictos; // Ids de ARASAAC de la descripción.
   final bool done; // Solo local, la API aún no lo guarda.
 
   const Activity({
     required this.id,
+    this.title,
+    this.titlePictos = const [],
     required this.date,
     required this.start,
     required this.end,
     this.description,
+    this.descriptionPictos = const [],
     this.done = false,
   });
 
   // region Datos para mostrar
 
-  // La API no tiene título: se usa la descripción como texto principal.
-  // Si no hay descripción, se muestra un texto genérico.
-  String get title {
+  // Texto principal para mostrar (lo que antes era `title`): el título;
+  // si no hay, la descripción; si tampoco, un texto genérico.
+  String get displayTitle {
+    final t = title;
+    if (t != null && t.isNotEmpty) return t;
     final text = description;
     return (text == null || text.isEmpty) ? 'Actividad' : text;
   }
@@ -45,11 +54,20 @@ class Activity implements Comparable<Activity> {
   factory Activity.fromJson(Map<String, dynamic> json) {
     return Activity(
       id: json['id'] as int,
+      title: json['title'] as String?,
+      titlePictos: _parseIds(json['titlePictos']),
       date: _parseDate(json['fecha'] as String),
       start: json['hora_inicio'] as String,
       end: json['hora_final'] as String,
       description: json['descripcion'] as String?,
+      descriptionPictos: _parseIds(json['descriptionPictos']),
     );
+  }
+
+  // Lista de ids de pictogramas. Si viene nula, lista vacía.
+  static List<int> _parseIds(dynamic value) {
+    if (value is! List) return const [];
+    return value.whereType<num>().map((n) => n.toInt()).toList();
   }
 
   // Convierte "04/11/26" (o "04/11/2026") en una fecha. Si la API mandara
@@ -107,10 +125,13 @@ class Activity implements Comparable<Activity> {
   Activity copyWith({bool? done}) {
     return Activity(
       id: id,
+      title: title,
+      titlePictos: titlePictos,
       date: date,
       start: start,
       end: end,
       description: description,
+      descriptionPictos: descriptionPictos,
       done: done ?? this.done,
     );
   }

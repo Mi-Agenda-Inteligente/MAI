@@ -303,27 +303,41 @@ class ApiClient {
     return list.cast<Map<String, dynamic>>();
   }
 
-  /// GET /alum/{id}/act/{idAct} -> { id, fecha, hora_inicio, hora_final,
-  /// descripcion }
+  /// GET /alum/{id}/act/{idAct} -> { id, title, titlePictos, fecha,
+  /// hora_inicio, hora_final, descripcion, descriptionPictos }
   Future<Map<String, dynamic>> getActivity(String studentId, int activityId) {
     return _getJson('/alum/$studentId/act/$activityId');
   }
 
   /// POST /alum/{id}/act. Crea una actividad (HU-31 y HU-25) y devuelve la
   /// actividad creada. `date`, `start` y `end` ya van con el formato de la
-  /// API (ver formatDate y formatTime).
+  /// API (ver formatDate y formatTime). El título puede ir vacío si hay
+  /// pictogramas en `titlePictos`.
   Future<Map<String, dynamic>> createActivity(
       String studentId, {
+        required String title,
+        List<int> titlePictos = const [],
         required String date,
         required String start,
         required String end,
         String? description,
+        List<int> descriptionPictos = const [],
       }) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act'),
         headers: _headers,
-        body: jsonEncode(_activityBody(date, start, end, description)),
+        body: jsonEncode(
+          _activityBody(
+            title,
+            titlePictos,
+            date,
+            start,
+            end,
+            description,
+            descriptionPictos,
+          ),
+        ),
       ),
     );
     _check(res);
@@ -335,16 +349,29 @@ class ApiClient {
   Future<Map<String, dynamic>> updateActivity(
       String studentId,
       int activityId, {
+        required String title,
+        List<int> titlePictos = const [],
         required String date,
         required String start,
         required String end,
         String? description,
+        List<int> descriptionPictos = const [],
       }) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act/$activityId'),
         headers: _headers,
-        body: jsonEncode(_activityBody(date, start, end, description)),
+        body: jsonEncode(
+          _activityBody(
+            title,
+            titlePictos,
+            date,
+            start,
+            end,
+            description,
+            descriptionPictos,
+          ),
+        ),
       ),
     );
     _check(res);
@@ -364,20 +391,30 @@ class ApiClient {
   }
 
   /// Cuerpo común de crear y modificar (ActivityRequest). Los nombres de los
-  /// campos son los de la API, en español.
+  /// campos de siempre son los de la API, en español; `title`, `titlePictos`
+  /// y `descriptionPictos` van con los nombres nuevos.
   Map<String, dynamic> _activityBody(
+      String title,
+      List<int> titlePictos,
       String date,
       String start,
       String end,
       String? description,
+      List<int> descriptionPictos,
       ) {
     return {
+      // El título se envía siempre (puede ir vacío si hay pictogramas).
+      'title': title,
+      // Las listas se envían siempre, aunque estén vacías, para que al
+      // editar se puedan quitar todos los pictogramas.
+      'titlePictos': titlePictos,
       'fecha': date,
       'hora_inicio': start,
       'hora_final': end,
       // La descripción es opcional: solo se envía si tiene texto.
       if (description != null && description.isNotEmpty)
         'descripcion': description,
+      'descriptionPictos': descriptionPictos,
     };
   }
 

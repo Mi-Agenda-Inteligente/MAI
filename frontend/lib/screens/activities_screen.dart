@@ -200,7 +200,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Seguro que quieres eliminar esta actividad?'),
-        content: Text(activity.title),
+        content: Text(activity.displayTitle),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -538,7 +538,7 @@ class ActivityCard extends StatelessWidget {
             children: [
               // TODO: sustituir por el pictograma real.
               Semantics(
-                label: 'Pictograma de ${activity.title}',
+                label: 'Pictograma de ${activity.displayTitle}',
                 child: Container(
                   width: 88,
                   height: 88,
@@ -555,7 +555,7 @@ class ActivityCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Sin límite de líneas: el texto nunca se corta.
-                    Text(activity.title, style: text.titleLarge),
+                    Text(activity.displayTitle, style: text.titleLarge),
                     const SizedBox(height: 8),
                     // Día de la actividad, porque se muestran todas.
                     Text(activity.dateLabel, style: text.bodyLarge),
@@ -565,7 +565,7 @@ class ActivityCard extends StatelessWidget {
               const SizedBox(width: 12),
               // Pincel: abre el formulario para modificar la actividad.
               IconButton.filledTonal(
-                tooltip: 'Editar "${activity.title}"',
+                tooltip: 'Editar "${activity.displayTitle}"',
                 iconSize: 28,
                 constraints: const BoxConstraints(
                   minWidth: 56,
@@ -577,6 +577,7 @@ class ActivityCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 28),
+<<<<<<< Updated upstream
           // Hora y botones. Si caben, van en la misma línea; si la pantalla
           // es estrecha (o el texto muy grande), los botones bajan debajo de
           // la hora en vez de salirse de la tarjeta.
@@ -611,6 +612,72 @@ class ActivityCard extends StatelessWidget {
                         child: Transform.translate(
                           offset: const Offset(14, 0),
                           child: actions,
+=======
+          Row(
+            children: [
+              // Horas en recuadro pastel, sin contorno (como en el boceto).
+              Container(
+                padding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  activity.timeRange,
+                  style: text.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              // ✓ y ✗ centrados en el espacio que queda entre la hora y
+              // el borde derecho de la tarjeta.
+              Expanded(
+                child: Center(
+                  // Desplazamiento de 14 px (la mitad del relleno de 28 px
+                  // de la tarjeta) para centrar los botones hasta el borde
+                  // de la tarjeta y no hasta su relleno.
+                  child: Transform.translate(
+                    offset: const Offset(14, 0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (activity.done)
+                          Semantics(
+                            label: 'Actividad hecha',
+                            child: SizedBox(
+                              width: 64,
+                              height: 64,
+                              child: Icon(
+                                Icons.check_circle,
+                                size: 40,
+                                color: scheme.primary,
+                              ),
+                            ),
+                          )
+                        else
+                          IconButton.filledTonal(
+                            tooltip:
+                            'Marcar "${activity.displayTitle}" como hecha',
+                            iconSize: 32,
+                            constraints: const BoxConstraints(
+                              minWidth: 64,
+                              minHeight: 64,
+                            ),
+                            onPressed: onDone,
+                            icon: const Icon(Icons.check),
+                          ),
+                        const SizedBox(width: 20),
+                        IconButton.filledTonal(
+                          tooltip: 'Eliminar "${activity.displayTitle}"',
+                          iconSize: 32,
+                          constraints: const BoxConstraints(
+                            minWidth: 64,
+                            minHeight: 64,
+                          ),
+                          onPressed: onDelete,
+                          icon: const Icon(Icons.close),
+>>>>>>> Stashed changes
                         ),
                       ),
                     ),
