@@ -3,41 +3,48 @@ import '../api/api_client.dart';
 
 // Una actividad de la agenda de un alumno, tal y como la devuelve la API
 // (GET /alum/{id}/act).
-//  - `title` y los pictogramas (`titlePictos`, `descriptionPictos`) son
-//    ids de ARASAAC; el título puede venir vacío si hay pictogramas;
-//  - `done` solo existe en la app (TODO: guardarlo cuando haya endpoint).
+//
+// La API solo tiene UNA descripción y UNA lista de pictogramas, pero la app
+// muestra título y descripción por separado. Para eso se guardan juntos:
+//  - texto: "título\ndescripción" (la primera línea es el título);
+//  - pictogramas: [pictos del título, 0, pictos de la descripción].
+// `fromJson` los separa al leer y `encodeText` / `encodePictos` los juntan
+// al guardar. Si el equipo cambia la API, solo hay que tocar aquí.
 class Activity implements Comparable<Activity> {
+  /// Id que separa los pictogramas del título de los de la descripción.
+  /// La API admite enteros desde 0 y no es un pictograma real de ARASAAC.
+  static const pictoSeparator = 0;
+
   final int id;
-  final String? title; // Texto del título (puede ser vacío si hay pictos).
+  final String title; // Primera línea del texto guardado.
   final List<int> titlePictos; // Ids de ARASAAC del título.
+  final String description; // Resto del texto guardado (puede ser vacío).
+  final List<int> descriptionPictos; // Ids de ARASAAC de la descripción.
   final DateTime date; // Día de la actividad (la API lo llama "fecha").
   final String start; // Hora de inicio, "08:30" (API: "hora_inicio").
   final String end; // Hora de fin, "09:00" (API: "hora_final").
-  final String? description; // Opcional (API: "descripcion").
-  final List<int> descriptionPictos; // Ids de ARASAAC de la descripción.
-  final bool done; // Solo local, la API aún no lo guarda.
+  final bool done; // API: "completa".
 
   const Activity({
     required this.id,
-    this.title,
+    this.title = '',
     this.titlePictos = const [],
+    this.description = '',
+    this.descriptionPictos = const [],
     required this.date,
     required this.start,
     required this.end,
-    this.description,
-    this.descriptionPictos = const [],
     this.done = false,
   });
 
   // region Datos para mostrar
 
-  // Texto principal para mostrar (lo que antes era `title`): el título;
-  // si no hay, la descripción; si tampoco, un texto genérico.
+  // Texto principal para mostrar: el título; si no hay, la descripción; si
+  // tampoco, un texto genérico (por ejemplo, si solo hay pictogramas).
   String get displayTitle {
-    final t = title;
-    if (t != null && t.isNotEmpty) return t;
-    final text = description;
-    return (text == null || text.isEmpty) ? 'Actividad' : text;
+    if (title.isNotEmpty) return title;
+    if (description.isNotEmpty) return description;
+    return 'Actividad';
   }
 
   // Fecha para mostrar, con el mismo formato que usa la API ("04/11/26").
@@ -52,16 +59,45 @@ class Activity implements Comparable<Activity> {
 
   // Crea una Activity a partir del JSON que manda la API.
   factory Activity.fromJson(Map<String, dynamic> json) {
+    // Texto: la primera línea es el título y el resto, la descripción.
+    final text = (json['descripcion'] as String?) ?? '';
+    final newline = text.indexOf('\n');
+    final title = newline == -1 ? text : text.substring(0, newline);
+    final description = newline == -1 ? '' : text.substring(newline + 1);
+
+    // Pictogramas: lo que va antes del separador es del título y lo que va
+    // después, de la descripción. Sin separador, todos son del título.
+    final ids = _parseIds(json['pictogramas']);
+    final sep = ids.indexOf(pictoSeparator);
+    final titlePictos = sep == -1 ? ids : ids.sublist(0, sep);
+    final descriptionPictos =
+    sep == -1 ? const <int>[] : ids.sublist(sep + 1);
+
     return Activity(
       id: json['id'] as int,
-      title: json['title'] as String?,
-      titlePictos: _parseIds(json['titlePictos']),
+      title: title.trim(),
+      titlePictos: titlePictos,
+      description: description.trim(),
+      descriptionPictos: descriptionPictos,
       date: _parseDate(json['fecha'] as String),
       start: json['hora_inicio'] as String,
       end: json['hora_final'] as String,
-      description: json['descripcion'] as String?,
-      descriptionPictos: _parseIds(json['descriptionPictos']),
+      done: json['completa'] == true,
     );
+  }
+
+  // Une título y descripción en el único texto que guarda la API.
+  // El título va en una sola línea: si trajera saltos, se cambian por espacios.
+  static String encodeText(String title, String description) {
+    final t = title.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
+    final d = description.trim();
+    return d.isEmpty ? t : '$t\n$d';
+  }
+
+  // Une los pictogramas del título y de la descripción en la lista única.
+  static List<int> encodePictos(List<int> title, List<int> description) {
+    if (description.isEmpty) return title;
+    return [...title, pictoSeparator, ...description];
   }
 
   // Lista de ids de pictogramas. Si viene nula, lista vacía.
@@ -127,11 +163,11 @@ class Activity implements Comparable<Activity> {
       id: id,
       title: title,
       titlePictos: titlePictos,
+      description: description,
+      descriptionPictos: descriptionPictos,
       date: date,
       start: start,
       end: end,
-      description: description,
-      descriptionPictos: descriptionPictos,
       done: done ?? this.done,
     );
   }

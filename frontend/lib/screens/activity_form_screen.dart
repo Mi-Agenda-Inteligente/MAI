@@ -41,11 +41,11 @@ class ActivityFormScreen extends StatefulWidget {
 class _ActivityFormScreenState extends State<ActivityFormScreen> {
   // region Estado
 
-  // Título (obligatorio): texto, pictogramas o ambos.
+  // Título (obligatorio: texto, pictogramas o ambos) y descripción (opcional).
+  // La API guarda una sola descripción y una sola lista de pictogramas, así
+  // que al guardar se juntan con Activity.encodeText y Activity.encodePictos.
   final _title = TextEditingController();
   List<Picto> _titlePictos = [];
-
-  // Descripción (opcional): texto, pictogramas o ambos.
   final _description = TextEditingController();
   List<Picto> _descriptionPictos = [];
 
@@ -72,10 +72,11 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     super.initState();
     final a = widget.activity;
     if (a != null) {
-      // Edición: se rellena con los datos de la actividad.
-      _title.text = a.title ?? '';
+      // Edición: se rellena con los datos de la actividad. El modelo ya
+      // separó título y descripción al leer de la API.
+      _title.text = a.title;
       _titlePictos = a.titlePictos.map(Picto.fromId).toList();
-      _description.text = a.description ?? '';
+      _description.text = a.description;
       _descriptionPictos = a.descriptionPictos.map(Picto.fromId).toList();
       _date = a.date;
       _start = _toTimeOfDay(a.start);
@@ -127,10 +128,13 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   // Valida y guarda: crea la actividad o, si se está editando, la modifica.
   Future<void> _save() async {
     final title = _title.text.trim();
+    final description = _description.text.trim();
 
-    // Título obligatorio: vale con texto o con algún pictograma.
+    // El título es obligatorio: hace falta texto, pictogramas o ambos.
     if (title.isEmpty && _titlePictos.isEmpty) {
-      setState(() => _error = 'Escribe un título o elige algún pictograma.');
+      setState(
+            () => _error = 'Pon un título: escribe algo o elige algún pictograma.',
+      );
       return;
     }
     if (_minutes(_end) <= _minutes(_start)) {
@@ -151,18 +155,21 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       final dateText = ApiClient.formatDate(_date);
       final startText = ApiClient.formatTime(_start.hour, _start.minute);
       final endText = ApiClient.formatTime(_end.hour, _end.minute);
-      final description = _description.text.trim();
-      final titlePictos = _titlePictos.map((p) => p.id).toList();
-      final descriptionPictos = _descriptionPictos.map((p) => p.id).toList();
+
+      // La API solo tiene un texto y una lista de ids, así que se juntan
+      // título y descripción (ver Activity.encodeText y Activity.encodePictos).
+      final text = Activity.encodeText(title, description);
+      final pictogramas = Activity.encodePictos(
+        _titlePictos.map((p) => p.id).toList(),
+        _descriptionPictos.map((p) => p.id).toList(),
+      );
 
       final existing = widget.activity;
       if (existing == null) {
         await api.createActivity(
           widget.studentId,
-          title: title,
-          titlePictos: titlePictos,
-          description: description,
-          descriptionPictos: descriptionPictos,
+          pictogramas: pictogramas,
+          description: text,
           date: dateText,
           start: startText,
           end: endText,
@@ -171,10 +178,8 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
         await api.updateActivity(
           widget.studentId,
           existing.id,
-          title: title,
-          titlePictos: titlePictos,
-          description: description,
-          descriptionPictos: descriptionPictos,
+          pictogramas: pictogramas,
+          description: text,
           date: dateText,
           start: startText,
           end: endText,
@@ -231,17 +236,18 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 ),
                 const SizedBox(height: 32),
 
-                // Título (obligatorio).
+                // Título (obligatorio): texto, pictogramas o ambos.
                 _PictoTextField(
                   controller: _title,
                   label: 'Título',
+                  maxLines: 1,
                   pictos: _titlePictos,
                   onPictosChanged: (list) =>
                       setState(() => _titlePictos = list),
                 ),
                 const SizedBox(height: 24),
 
-                // Descripción (opcional).
+                // Descripción (opcional): texto, pictogramas o ambos.
                 _PictoTextField(
                   controller: _description,
                   label: 'Descripción (opcional)',
@@ -832,7 +838,7 @@ class _SelectedPicto extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            _PictoImage(picto: picto, size: size),
+            PictoImage(picto: picto, size: size),
             Positioned(
               top: -6,
               right: -6,
@@ -1061,7 +1067,7 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
               padding: const EdgeInsets.all(6),
               child: Column(
                 children: [
-                  Expanded(child: _PictoImage(picto: p)),
+                  Expanded(child: PictoImage(picto: p)),
                   const SizedBox(height: 4),
                   Text(
                     p.label,
@@ -1079,12 +1085,13 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
   }
 }
 
-// Imagen de un pictograma, con indicador de carga y aviso si falla.
-class _PictoImage extends StatelessWidget {
+// Imagen de un pictograma, con indicador de carga y aviso si falla. Es
+// pública para poder usarla también en la tarjeta de actividad.
+class PictoImage extends StatelessWidget {
   final Picto picto;
   final double? size;
 
-  const _PictoImage({required this.picto, this.size});
+  const PictoImage({super.key, required this.picto, this.size});
 
   @override
   Widget build(BuildContext context) {

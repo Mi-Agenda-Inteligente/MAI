@@ -321,42 +321,29 @@ class ApiClient {
     return list.cast<Map<String, dynamic>>();
   }
 
-  /// GET /alum/{id}/act/{idAct} -> { id, title, titlePictos, fecha,
-  /// hora_inicio, hora_final, descripcion, descriptionPictos }
+  /// GET /alum/{id}/act/{idAct} -> { id, fecha, hora_inicio, hora_final,
+  /// descripcion, pictogramas, completa }
   Future<Map<String, dynamic>> getActivity(String studentId, int activityId) {
     return _getJson('/alum/$studentId/act/$activityId');
   }
 
   /// POST /alum/{id}/act. Crea una actividad (HU-31 y HU-25) y devuelve la
-  /// actividad creada.
-  /// - `title` y `description` son texto; `titlePictos` y `descriptionPictos`
-  ///   son ids de pictogramas de ARASAAC.
-  /// - `date`, `start` y `end` ya van con el formato de la API (ver
-  ///   formatDate y formatTime).
+  /// actividad creada (201). `date`, `start` y `end` ya van con el formato de
+  /// la API (ver formatDate y formatTime). `pictogramas` son ids de ARASAAC.
   Future<Map<String, dynamic>> createActivity(
       String studentId, {
-        String? title,
-        List<int> titlePictos = const [],
-        String? description,
-        List<int> descriptionPictos = const [],
+        required List<int> pictogramas,
         required String date,
         required String start,
         required String end,
+        String? description,
       }) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act'),
         headers: _headers,
         body: jsonEncode(
-          _activityBody(
-            title: title,
-            titlePictos: titlePictos,
-            description: description,
-            descriptionPictos: descriptionPictos,
-            date: date,
-            start: start,
-            end: end,
-          ),
+          _activityBody(pictogramas, date, start, end, description),
         ),
       ),
     );
@@ -365,33 +352,22 @@ class ApiClient {
   }
 
   /// POST /alum/{id}/act/{idAct}. Modifica una actividad y devuelve la
-  /// actividad ya actualizada. Los parámetros son los mismos que en
-  /// createActivity.
+  /// actividad ya actualizada.
   Future<Map<String, dynamic>> updateActivity(
       String studentId,
       int activityId, {
-        String? title,
-        List<int> titlePictos = const [],
-        String? description,
-        List<int> descriptionPictos = const [],
+        required List<int> pictogramas,
         required String date,
         required String start,
         required String end,
+        String? description,
       }) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act/$activityId'),
         headers: _headers,
         body: jsonEncode(
-          _activityBody(
-            title: title,
-            titlePictos: titlePictos,
-            description: description,
-            descriptionPictos: descriptionPictos,
-            date: date,
-            start: start,
-            end: end,
-          ),
+          _activityBody(pictogramas, date, start, end, description),
         ),
       ),
     );
@@ -412,31 +388,24 @@ class ApiClient {
   }
 
   /// Cuerpo común de crear y modificar (ActivityRequest). Los nombres de los
-  /// campos son los mismos que lee `Activity.fromJson`: unos en español
-  /// (fecha, hora_inicio, hora_final, descripcion) y otros en inglés (title,
-  /// titlePictos, descriptionPictos).
-  /// TODO: confirmar con el backend que la petición usa estos mismos nombres.
-  Map<String, dynamic> _activityBody({
-    required String? title,
-    required List<int> titlePictos,
-    required String? description,
-    required List<int> descriptionPictos,
-    required String date,
-    required String start,
-    required String end,
-  }) {
+  /// campos son los de la API.
+  Map<String, dynamic> _activityBody(
+      List<int> pictogramas,
+      String date,
+      String start,
+      String end,
+      String? description,
+      ) {
     return {
+      // Obligatorio en la API. Se envía siempre, aunque esté vacía, para
+      // que al editar se puedan quitar todos los pictogramas.
+      'pictogramas': pictogramas,
       'fecha': date,
       'hora_inicio': start,
       'hora_final': end,
-      // Título y descripción son opcionales: solo se envían si tienen texto.
-      if (title != null && title.isNotEmpty) 'title': title,
+      // La descripción es opcional: solo se envía si tiene texto.
       if (description != null && description.isNotEmpty)
         'descripcion': description,
-      // Las listas se envían siempre (vacías si no hay pictogramas), para que
-      // al editar se puedan quitar todos.
-      'titlePictos': titlePictos,
-      'descriptionPictos': descriptionPictos,
     };
   }
 

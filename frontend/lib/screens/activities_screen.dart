@@ -505,7 +505,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
 // region Tarjeta de actividad
 
-// Una actividad: pictograma, texto, fecha, horas y los botones ✓ y ✗.
+// Una actividad: título y descripción (con sus pictogramas), fecha, horas y
+// los botones ✓ y ✗.
 class ActivityCard extends StatelessWidget {
   final Activity activity;
   final VoidCallback onDone;
@@ -526,6 +527,24 @@ class ActivityCard extends StatelessWidget {
   // Ancho de los dos botones de 64 px y los 20 px que hay entre ellos.
   static const _actionsWidth = 64 + 20 + 64.0;
 
+  // ¿Hay algo que mostrar (texto o pictogramas, en título o descripción)?
+  bool get _hasContent =>
+      activity.title.isNotEmpty ||
+          activity.titlePictos.isNotEmpty ||
+          activity.description.isNotEmpty ||
+          activity.descriptionPictos.isNotEmpty;
+
+  // Nombre para los tooltips y lectores de pantalla. Si la actividad solo
+  // tiene pictogramas, "Actividad" no dice nada, así que se avisa de eso.
+  String get _name {
+    final hasText =
+        activity.title.isNotEmpty || activity.description.isNotEmpty;
+    if (!hasText && activity.titlePictos.isNotEmpty) {
+      return 'actividad con pictogramas';
+    }
+    return activity.displayTitle;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -545,28 +564,45 @@ class ActivityCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // TODO: sustituir por el pictograma real.
-              Semantics(
-                label: 'Pictograma de ${activity.displayTitle}',
-                child: Container(
-                  width: 88,
-                  height: 88,
-                  decoration: BoxDecoration(
-                    color: scheme.surface.withAlpha(200),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(Icons.image, size: 44, color: scheme.primary),
-                ),
-              ),
-              const SizedBox(width: 24),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Sin límite de líneas: el texto nunca se corta.
-                    Text(activity.displayTitle, style: text.titleLarge),
-                    const SizedBox(height: 8),
+                    // Si no hay nada de nada, un texto genérico.
+                    if (!_hasContent)
+                      _TextBox(text: 'Actividad', style: text.titleLarge),
+
+                    // Título: el texto y los pictogramas van cada uno en su
+                    // propio recuadro. Sin límite de líneas: el texto nunca
+                    // se corta.
+                    if (activity.title.isNotEmpty)
+                      _TextBox(text: activity.title, style: text.titleLarge),
+                    if (activity.titlePictos.isNotEmpty) ...[
+                      if (activity.title.isNotEmpty) const SizedBox(height: 12),
+                      _PictoWrap(ids: activity.titlePictos, size: 72),
+                    ],
+
+                    // Descripción: texto, pictogramas o ambos (más pequeños),
+                    // separada del título por una línea.
+                    if (activity.description.isNotEmpty ||
+                        activity.descriptionPictos.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      Divider(color: scheme.outlineVariant, height: 1),
+                      const SizedBox(height: 20),
+                      if (activity.description.isNotEmpty)
+                        _TextBox(
+                          text: activity.description,
+                          style: text.bodyLarge,
+                        ),
+                      if (activity.descriptionPictos.isNotEmpty) ...[
+                        if (activity.description.isNotEmpty)
+                          const SizedBox(height: 12),
+                        _PictoWrap(ids: activity.descriptionPictos, size: 48),
+                      ],
+                    ],
+
                     // Día de la actividad, porque se muestran todas.
+                    const SizedBox(height: 20),
                     Text(activity.dateLabel, style: text.bodyLarge),
                   ],
                 ),
@@ -574,7 +610,7 @@ class ActivityCard extends StatelessWidget {
               const SizedBox(width: 12),
               // Pincel: abre el formulario para modificar la actividad.
               IconButton.filledTonal(
-                tooltip: 'Editar "${activity.displayTitle}"',
+                tooltip: 'Editar "$_name"',
                 iconSize: 28,
                 constraints: const BoxConstraints(
                   minWidth: 56,
@@ -675,15 +711,14 @@ class ActivityCard extends StatelessWidget {
           )
         else
           IconButton.filledTonal(
-
-            tooltip: 'Marcar "${activity.displayTitle}" como hecha',
+            tooltip: 'Marcar "$_name" como hecha',
             iconSize: 32,
             constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
             onPressed: onDone,
             icon: const Icon(Icons.check),
           ),
         IconButton.filledTonal(
-          tooltip: 'Eliminar "${activity.displayTitle}"',
+          tooltip: 'Eliminar "$_name"',
           iconSize: 32,
           constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
           onPressed: onDelete,
@@ -704,6 +739,75 @@ class ActivityCard extends StatelessWidget {
     final width = painter.width;
     painter.dispose();
     return width;
+  }
+}
+
+// Rectángulo con un texto dentro. Tiene el mismo aspecto que el de los
+// pictogramas (_PictoWrap), pero es otro recuadro, para que se vea que el
+// texto y los dibujos son cosas distintas.
+class _TextBox extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+
+  const _TextBox({required this.text, this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      // Ocupa todo el ancho disponible, igual que el de los pictogramas.
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant, width: 1.5),
+      ),
+      // Sin límite de líneas: el texto nunca se corta.
+      child: Text(text, style: style),
+    );
+  }
+}
+
+// Rectángulo con los pictogramas de ARASAAC dentro. Si no caben en una
+// línea, pasan a la siguiente. Son decorativos para el lector de pantalla
+// (ExcludeSemantics): el nombre de la actividad ya lo da el texto o el
+// tooltip de los botones.
+class _PictoWrap extends StatelessWidget {
+  final List<int> ids;
+  final double size;
+
+  const _PictoWrap({required this.ids, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Container(
+        // Ocupa todo el ancho disponible, para que se vea como un rectángulo.
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: scheme.outlineVariant, width: 1.5),
+        ),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final id in ids)
+            // Tamaño fijo, para que el indicador de carga no cambie el
+            // tamaño del hueco mientras llega la imagen.
+              SizedBox(
+                width: size,
+                height: size,
+                child: PictoImage(picto: Picto.fromId(id), size: size),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
