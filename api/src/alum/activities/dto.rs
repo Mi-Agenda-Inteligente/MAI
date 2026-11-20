@@ -7,6 +7,7 @@ pub struct ActivityRequest {
     pub hora_inicio: String,
     pub hora_final: String,
     pub descripcion: Option<String>,
+    #[serde(default)]
     pub pictogramas: Vec<u32>,
 }
 

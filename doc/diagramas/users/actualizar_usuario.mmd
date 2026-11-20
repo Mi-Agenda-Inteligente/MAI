@@ -4,6 +4,7 @@ sequenceDiagram
     actor Client as Cliente
     participant Handler as "users::handlers"
     participant DbUsers as "db::users"
+    participant DbAlum as "db::alum"
 
     Client->>Handler: update_user(id, UpdateUserRequest)
     activate Client
@@ -18,10 +19,15 @@ sequenceDiagram
         alt Usuario no encontrado
             Handler-->>Client: 404 Not Found
         else Usuario encontrado
-            alt Sin permiso
+            Handler->>DbAlum: is_tutor_of(&state.pool, actor_id, id)
+            activate DbAlum
+            DbAlum-->>Handler: Ok(true) / Ok(false)
+            deactivate DbAlum
+            alt Sin permiso (no es admin, no es el propio usuario no-alumno,
+                 ni tutor del alumno objetivo)
                 Handler-->>Client: 403 Forbidden
             else Permitido
-                Handler->>DbUsers: update_user(&state.pool, id, username, photo, class, role)
+                Handler->>DbUsers: update_user(..., opciones_accesibilidad, role)
                 activate DbUsers
                 DbUsers-->>Handler: Ok(())
                 deactivate DbUsers

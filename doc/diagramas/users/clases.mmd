@@ -13,8 +13,13 @@ classDiagram
         +String username
         +String password
         +UserRole role
+        +Option~OpcionesAccesibilidad~ accesibilidad
         +Option~String~ class
         +Option~Vec~u8~~ foto
+    }
+
+    class OpcionesAccesibilidad {
+        +bool independencia
     }
 
     class GetUsersResponse {
@@ -40,6 +45,7 @@ classDiagram
     class UpdateUserRequest {
         +Option~String~ username
         +Option~String~ class
+        +Option~OpcionesAccesibilidad~ accesibilidad
         +Option~Vec~u8~~ foto
     }
 
@@ -57,6 +63,7 @@ classDiagram
         +String hora_inicio
         +String hora_final
         +Option~String~ descripcion
+        +Vec~u32~ pictogramas
     }
 
     class ActivityResponse {
@@ -66,6 +73,7 @@ classDiagram
         +String hora_final
         +Option~String~ descripcion
         +bool completa
+        +Vec~u32~ pictogramas
     }
 
     class AssignStudentRequest {
@@ -120,6 +128,8 @@ classDiagram
     }
 
     NewUserRequest --> UserRole
+    NewUserRequest --> OpcionesAccesibilidad
+    UpdateUserRequest --> OpcionesAccesibilidad
     GetUsersQuery --> UserRole
     ChangeRoleRequest --> UserRole
     Backend --> User

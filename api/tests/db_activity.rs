@@ -27,6 +27,7 @@ fn activity(fecha: &str, descripcion: Option<&str>) -> ActivityRequest {
         hora_inicio: "10:00".to_owned(),
         hora_final: "11:00".to_owned(),
         descripcion: descripcion.map(str::to_owned),
+        pictogramas: vec![],
     }
 }
 

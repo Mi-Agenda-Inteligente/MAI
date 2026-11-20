@@ -32,7 +32,8 @@ sequenceDiagram
                 DbActivity-->>Handler: Err(Database)
                 Handler-->>Client: 500 Internal Server Error
             else Actividad encontrada
-                DbActivity-->>Handler: Ok(ActivityResponse)
+                DbActivity->>DbActivity: Lee pictogramas ORDER BY Orden
+                DbActivity-->>Handler: Ok(ActivityResponse con pictogramas:[u32])
                 Handler-->>Client: 200 Json<ActivityResponse>
             end
             deactivate DbActivity

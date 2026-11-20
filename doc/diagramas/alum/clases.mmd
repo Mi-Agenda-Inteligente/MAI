@@ -54,6 +54,7 @@ classDiagram
             +String hora_inicio
             +String hora_final
             +Option~String~ descripcion
+            +Vec~u32~ pictogramas
         }
 
         class ActivityCompletionRequest {
@@ -67,6 +68,13 @@ classDiagram
             +String hora_final
             +Option~String~ descripcion
             +bool completa
+            +Vec~u32~ pictogramas
+        }
+    }
+
+    namespace users.dto {
+        class OpcionesAccesibilidad {
+            +bool independencia
         }
     }
 

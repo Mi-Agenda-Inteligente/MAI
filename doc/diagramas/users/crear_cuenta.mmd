@@ -7,7 +7,7 @@ sequenceDiagram
     participant DbUsers as "db::users"
 
     Client->>Handler: create_user(NewUserRequest)
-    Note over Client,Handler: Authorization: Bearer token<br/>Body: NewUserRequest
+    Note over Client,Handler: Authorization: Bearer token<br/>Body: NewUserRequest<br/>(incluye accesibilidad.opciones)
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
@@ -20,7 +20,7 @@ sequenceDiagram
             activate DbAuth
             DbAuth-->>Handler: (is_admin, is_professor)
             deactivate DbAuth
-            Handler->>DbUsers: create_user(..., class, tutor_id)
+            Handler->>DbUsers: create_user(..., opciones_accesibilidad, class, tutor_id)
             activate DbUsers
             DbUsers-->>Handler: Result<()>
             deactivate DbUsers

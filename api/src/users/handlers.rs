@@ -19,7 +19,7 @@ use super::dto::{
     ChangePasswordRequest, ChangeRoleRequest, GetUserResponse, GetUsersQuery, GetUsersResponse,
     NewUserRequest, UpdateUserRequest,
 };
-use crate::db::{auth as auth_repository, users as repository};
+use crate::db::{auth as auth_repository, users as repository, alum};
 
 /// Creación de usuarios
 ///
@@ -232,7 +232,16 @@ pub async fn update_user(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    if !is_admin && (actor.id != id || matches!(target.role, crate::auth::UserRole::Alumno)) {
+    // Un tutor puede modificar a sus propios alumnos tutorizados.
+    let is_tutor_of_target = alum::is_tutor_of(&state.pool, &actor.id, &id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let can_edit = is_admin
+        || (actor.id == id && !matches!(target.role, crate::auth::UserRole::Alumno))
+        || (is_tutor_of_target && matches!(target.role, crate::auth::UserRole::Alumno));
+
+    if !can_edit {
         return Err(StatusCode::FORBIDDEN);
     }
     if user_data

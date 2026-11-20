@@ -7,42 +7,73 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: update_activity(id, idAct, ActivityRequest)
+    Note over Client,Handler: Body: {fecha, hora_inicio, hora_final, descripcion?, pictogramas:[u32]}
     activate Client
     activate Handler
     alt Sesión sin usuario
         Handler-->>Client: 401 Unauthorized
     else Usuario autenticado
-        opt Actor no es el alumno propietario
-            Handler->>DbAlum: is_tutor_of(&state.pool, actor_id, id)
-            activate DbAlum
-            DbAlum-->>Handler: Ok(true) / Ok(false)
-            deactivate DbAlum
-        end
-        alt Actor sin permiso
-            Handler-->>Client: 403 Forbidden
-        else Alumno inexistente
-            Handler-->>Client: 404 Not Found
-        else Acceso permitido
-            Handler->>DbActivity: update(&state.pool, id, id_act, &request)
-            activate DbActivity
-            DbActivity->>DbActivity: get(pool, student_id, activity_id)
-            Note right of DbActivity: Si la asociación no existe, devuelve ActivityNotFound.
-            alt Actividad no asociada al alumno
-                DbActivity-->>Handler: Err(ActivityNotFound)
+        Handler->>DbAlum: ensure_can_access_student(actor_id, id)
+        activate DbAlum
+        DbAlum-->>Handler: Ok(()) / Err(403) / Err(404)
+        deactivate DbAlum
+        alt Acceso denegado (403 o 404)
+            alt 403 Forbidden
+                Handler-->>Client: 403 Forbidden
+            else 404 Not Found
                 Handler-->>Client: 404 Not Found
-            else Error de base de datos
-                DbActivity-->>Handler: Err(Database)
-                Handler-->>Client: 500 Internal Server Error
-            else Actividad actualizada
-                alt Error al actualizar
+            end
+        else Acceso permitido
+            opt Actor es el propio alumno
+                Handler->>DbAlum: has_independence(&state.pool, id)
+                activate DbAlum
+                DbAlum-->>Handler: Ok(true) / Ok(false)
+                deactivate DbAlum
+                alt No independiente
+                    Handler-->>Client: 403 Forbidden
+                else Independiente
+                    Handler->>DbActivity: update(&state.pool, id, id_act, &request)
+                    activate DbActivity
+                    DbActivity->>DbActivity: get(pool, id, id_act) → verifica asociación
+                    alt Actividad no encontrada o no asociada
+                        DbActivity-->>Handler: Err(ActivityNotFound)
+                        Handler-->>Client: 404 Not Found
+                    else Error de base de datos
+                        DbActivity-->>Handler: Err(Database)
+                        Handler-->>Client: 500 Internal Server Error
+                    else Actividad encontrada
+                        DbActivity->>DbActivity: UPDATE Actividad
+                        DbActivity->>DbActivity: DELETE FROM Actividad_Tiene_Picto WHERE idActividad
+                        DbActivity->>DbActivity: INSERT pictogramas con Orden (0, 1, 2...)
+                        DbActivity->>DbActivity: SELECT pictogramas ORDER BY Orden
+                        DbActivity-->>Handler: Ok(ActivityResponse con pictogramas)
+                    end
+                    deactivate DbActivity
+                        Handler-->>Client: 200 Json<ActivityResponse>
+                    end
+                end
+            end
+            opt Actor es tutor del alumno
+                Handler->>DbActivity: update(&state.pool, id, id_act, &request)
+                activate DbActivity
+                DbActivity->>DbActivity: get(pool, id, id_act) → verifica asociación
+                alt Actividad no encontrada o no asociada
+                    DbActivity-->>Handler: Err(ActivityNotFound)
+                    Handler-->>Client: 404 Not Found
+                else Error de base de datos
                     DbActivity-->>Handler: Err(Database)
                     Handler-->>Client: 500 Internal Server Error
-                else Actualización completada
-                    DbActivity-->>Handler: Ok(ActivityResponse)
+                else Actividad encontrada
+                    DbActivity->>DbActivity: UPDATE Actividad
+                    DbActivity->>DbActivity: DELETE FROM Actividad_Tiene_Picto WHERE idActividad
+                    DbActivity->>DbActivity: INSERT pictogramas con Orden (0, 1, 2...)
+                    DbActivity->>DbActivity: SELECT pictogramas ORDER BY Orden
+                    DbActivity-->>Handler: Ok(ActivityResponse con pictogramas)
+                end
+                deactivate DbActivity
                     Handler-->>Client: 200 Json<ActivityResponse>
                 end
             end
-            deactivate DbActivity
         end
     end
     deactivate Handler

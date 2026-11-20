@@ -620,3 +620,183 @@ async fn accessibility_options_on_create_and_update_routes() {
         serde_json::from_str(&common::response_text(admin_detail).await).unwrap();
     assert!(admin_detail["opciones_accesibilidad"].is_null());
 }
+
+#[tokio::test]
+async fn tutor_can_modify_own_students_but_not_others() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    // Crear un profesor/tutor
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"tutor-prof","password":"secret","role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let tutor_token = login_token(&app, "tutor-prof", "secret").await;
+
+    // El profesor crea un alumno: se convierte en su tutor automáticamente
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&tutor_token),
+            Some(r#"{"username":"tutee","password":"secret"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+
+    // Obtener el id del alumno creado
+    let students = send(&app, "GET", "/alum", Some(&tutor_token), None).await;
+    assert_eq!(students.status(), StatusCode::OK);
+    let students: serde_json::Value =
+        serde_json::from_str(&common::response_text(students).await).expect("JSON list");
+    let tutee_id = students[0]["id"].as_str().expect("tutee id should be a string");
+
+    // Crear otro profesor que NO es tutor del alumno
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"other-prof","password":"secret","role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let other_tutor_token = login_token(&app, "other-prof", "secret").await;
+
+    // El tutor puede modificar a su propio alumno (cambiar clase, por ejemplo a "1" = Primero)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{tutee_id}"),
+            Some(&tutor_token),
+            Some(r#"{"username":"tutee","class":"1"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    // Otro profesor NO puede modificar al alumno (no es su tutor)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{tutee_id}"),
+            Some(&other_tutor_token),
+            Some(r#"{"username":"tutee","class":"1"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    // El alumno no puede modificarse a sí mismo
+    let tutee_token = login_token(&app, "tutee", "secret").await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{tutee_id}"),
+            Some(&tutee_token),
+            Some(r#"{"username":"tutee","class":"1"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    // El tutor también puede modificar las opciones de accesibilidad de su alumno
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{tutee_id}"),
+            Some(&tutor_token),
+            Some(r#"{"opciones_accesibilidad":{"independencia":true}}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    let detail = send(&app, "GET", &format!("/users/{tutee_id}"), Some(&admin), None).await;
+    let detail: serde_json::Value =
+        serde_json::from_str(&common::response_text(detail).await).unwrap();
+    assert_eq!(detail["opciones_accesibilidad"]["independencia"], true);
+}
+
+#[tokio::test]
+async fn tutor_cannot_modify_non_student_users() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    // Crear un profesor
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"tutor-prof","password":"secret","role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let tutor_token = login_token(&app, "tutor-prof", "secret").await;
+
+    // Crear otro profesor (no alumno)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"other-prof","password":"secret","role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let other_prof_id: String = {
+        let res = send(
+            &app,
+            "GET",
+            "/users?username=other-prof",
+            Some(&admin),
+            None,
+        )
+        .await;
+        let list: serde_json::Value = serde_json::from_str(&common::response_text(res).await).unwrap();
+        list[0]["id"].as_str().unwrap().to_string()
+    };
+
+    // Un tutor no puede modificar a otro profesor (solo a sus alumnos)
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{other_prof_id}"),
+            Some(&tutor_token),
+            Some(r#"{"username":"other-prof"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+}

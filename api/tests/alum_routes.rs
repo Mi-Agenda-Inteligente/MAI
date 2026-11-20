@@ -207,6 +207,20 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
         serde_json::from_str(&response_text(listed).await).expect("activity list should be JSON");
     assert_eq!(listed.as_array().map(Vec::len), Some(1));
 
+    // El estudiante necesita independencia para modificar sus propias actividades
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user",
+            Some(&admin),
+            Some(r#"{"opciones_accesibilidad":{"independencia":true}}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
     let updated = send(
         &app,
         "POST",
