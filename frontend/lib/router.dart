@@ -5,6 +5,7 @@ import 'screens/login_pictograms_screen.dart';
 import 'screens/login_staff_screen.dart';
 import 'screens/login_student_screen.dart';
 import 'screens/login_username_screen.dart';
+import 'screens/student_accessibility_screen.dart';
 import 'screens/student_tutors_screen.dart';
 import 'screens/tutor_home_screen.dart';
 import 'screens/user_edit_screen.dart';
@@ -60,18 +61,20 @@ GoRouter buildRouter(Session session) {
         return '/tutor';
       }
 
-      // Crear y editar usuarios: solo administración.
+      // Crear y editar usuarios: solo administración. Incluye la segunda
+      // pantalla del alta de alumnos (/admin/users/new/accessibility).
       if (session.loggedIn &&
           !session.isAdmin &&
-          (loc == '/admin/users/new' || loc.endsWith('/edit'))) {
+          (loc.startsWith('/admin/users/new') || loc.contains('/edit'))) {
         return '/tutor';
       }
 
       // Crear alumnos desde el inicio del tutor: solo profesores. La
       // administradora va a su listado y los familiares, a su inicio.
+      // Incluye la segunda pantalla (/tutor/users/new/accessibility).
       if (session.loggedIn &&
           !session.isTeacher &&
-          loc == '/tutor/users/new') {
+          loc.startsWith('/tutor/users/new')) {
         return session.isAdmin ? '/admin' : '/tutor';
       }
 
@@ -168,6 +171,21 @@ GoRouter buildRouter(Session session) {
           GoRoute(
             path: 'users/new',
             builder: (_, _) => const UserFormScreen(studentOnly: true),
+            routes: [
+              // Segundo paso del alta de un alumno: opciones de accesibilidad.
+              // Aquí se crea la cuenta. Devuelve true si se creó.
+              GoRoute(
+                path: 'accessibility',
+                // Si se recarga la página (web), `extra` se pierde: se vuelve
+                // al primer paso.
+                redirect: (_, state) => state.extra is AccessibilityArgs
+                    ? null
+                    : '/tutor/users/new',
+                builder: (_, state) => StudentAccessibilityScreen(
+                  args: state.extra as AccessibilityArgs,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -187,6 +205,21 @@ GoRouter buildRouter(Session session) {
           GoRoute(
             path: 'users/new',
             builder: (_, _) => const UserFormScreen(),
+            routes: [
+              // Segundo paso del alta de un alumno: opciones de accesibilidad.
+              // Aquí se crea la cuenta. Devuelve true si se creó.
+              GoRoute(
+                path: 'accessibility',
+                // Si se recarga la página (web), `extra` se pierde: se vuelve
+                // al primer paso.
+                redirect: (_, state) => state.extra is AccessibilityArgs
+                    ? null
+                    : '/admin/users/new',
+                builder: (_, state) => StudentAccessibilityScreen(
+                  args: state.extra as AccessibilityArgs,
+                ),
+              ),
+            ],
           ),
           // Actividades de un alumno concreto. El id va en la ruta y el
           // nombre llega en `extra`.
@@ -213,6 +246,22 @@ GoRouter buildRouter(Session session) {
             path: 'users/:id/edit',
             builder: (_, state) =>
                 UserEditScreen(userId: state.pathParameters['id']!),
+            routes: [
+              // Al pasar un usuario a Alumno hay que elegir sus opciones de
+              // accesibilidad (igual que en el alta). Aquí se guardan el
+              // cambio de rol y las opciones. Devuelve true si se guardó.
+              GoRoute(
+                path: 'accessibility',
+                // Si se recarga la página (web), `extra` se pierde: se vuelve
+                // a la edición del usuario.
+                redirect: (_, state) => state.extra is AccessibilityArgs
+                    ? null
+                    : '/admin/users/${state.pathParameters['id']}/edit',
+                builder: (_, state) => StudentAccessibilityScreen(
+                  args: state.extra as AccessibilityArgs,
+                ),
+              ),
+            ],
           ),
         ],
       ),

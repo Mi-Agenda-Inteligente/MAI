@@ -17,11 +17,14 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
-import '../widgets/back_button.dart';
+import 'student_accessibility_screen.dart';
 
-// Alta de usuario para la administradora (HU-38).
-// Solo tiene los campos que admite la API: usuario, contraseña, rol y clase.
-// La clase es opcional para alumnos y profesores (así lo indica ya la API).
+// Alta de usuario para la administradora (HU-38) y, en modo `studentOnly`,
+// para el profesor (solo alumnos).
+// Campos: usuario, contraseña, rol y clase.
+// - Si el rol es Alumno, el botón es "Siguiente": lleva a la pantalla de
+//   opciones de accesibilidad, y la cuenta se crea allí.
+// - Con cualquier otro rol, el botón es "Crear usuario" y crea la cuenta aquí.
 // Al crear el usuario se cierra devolviendo `true`, para que el listado se recargue.
 class UserFormScreen extends StatefulWidget {
   // Si es true (profesor), solo se pueden crear alumnos: el rol va fijado
@@ -58,6 +61,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
   bool get _asksClass =>
       _role == UserRole.student || _role == UserRole.teacher;
 
+  // Los alumnos pasan por la pantalla de accesibilidad antes de crearse.
+  bool get _isStudent => _role == UserRole.student;
+
   // endregion
 
   // region Ciclo de vida
@@ -85,7 +91,102 @@ class _UserFormScreenState extends State<UserFormScreen> {
 
   // region Envío
 
-  // Valida el formulario y crea el usuario con POST /users.
+  // La API da un 500 si el nombre ya existe en algunos casos, así que se
+  // comprueba antes para poder avisar con un mensaje amable. Solo puede
+  // hacerlo la administradora (GET /users es solo de administración).
+  Future<bool> _usernameTaken(ApiClient api, String username) async {
+    final existing = await api.getUsers(username: username);
+    return existing.any(
+          (u) =>
+      (u['username'] as String).toLowerCase() == username.toLowerCase(),
+    );
+  }
+
+  // Alumnos: valida esta pantalla y pasa a la de opciones de accesibilidad,
+  // donde se crea la cuenta. Si allí se crea, se cierra esta también.
+  Future<void> _next() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _error = null);
+    final session = context.read<Session>();
+    final username = _username.text.trim();
+
+    // La administradora comprueba aquí que el nombre esté libre. El profesor
+    // no puede consultar GET /users, así que se lo salta: si el nombre existe,
+    // la API contestará 409 al crear y la otra pantalla lo explicará.
+    if (!widget.studentOnly) {
+      setState(() => _saving = true);
+      try {
+        if (await _usernameTaken(session.api, username)) {
+          if (!mounted) return;
+          setState(
+                () => _error =
+            'Ya existe un usuario con ese nombre. Prueba con otro.',
+          );
+          return;
+        }
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() => _error = e.message);
+        // Si la sesión caducó, se cierra y el router vuelve al login.
+        if (e.isUnauthorized) session.logout();
+        return;
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+    }
+
+    if (!mounted) return;
+
+    // Segunda pantalla. Esta se queda debajo, así que con "Atrás" no se
+    // pierde nada de lo escrito.
+    // La cuenta se crea al confirmar en la segunda pantalla, con lo escrito
+    // aquí y las opciones de accesibilidad que se elijan allí.
+    final api = session.api;
+    final password = _password.text;
+
+    final created = await context.push<bool>(
+      widget.studentOnly
+          ? '/tutor/users/new/accessibility'
+          : '/admin/users/new/accessibility',
+      extra: AccessibilityArgs(
+        username: username,
+        confirmLabel: 'Crear alumno',
+        onConfirm: (options) async {
+          try {
+            await api.createUser(
+              username: username,
+              password: password,
+              role: UserRole.student.apiName,
+              accessibilityOptions: options,
+            );
+          } on ApiException catch (e) {
+            // 409 y 400 se arreglan en la primera pantalla: se avisa de ello.
+            if (e.statusCode == 409) {
+              throw ApiException(
+                'Ya existe un usuario con ese nombre. '
+                    'Vuelve atrás y prueba con otro.',
+                statusCode: 409,
+              );
+            }
+            if (e.statusCode == 400) {
+              throw ApiException(
+                'El nombre o la contraseña no son válidos. '
+                    'Vuelve atrás y revísalos.',
+                statusCode: 400,
+              );
+            }
+            rethrow;
+          }
+        },
+      ),
+    );
+    // Si la cuenta se creó, volvemos al listado avisando de ello.
+    if (created == true && mounted) context.pop(true);
+  }
+
+  // Resto de roles: valida el formulario y crea el usuario con POST /users.
+  // (Los alumnos no pasan por aquí: se crean desde la pantalla siguiente.)
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -100,33 +201,19 @@ class _UserFormScreenState extends State<UserFormScreen> {
     try {
       final api = session.api;
 
-      // La API da un 500 si el nombre ya existe, así que lo comprobamos antes
-      // para poder avisar con un mensaje amable. El profesor no puede consultar
-      // GET /users, así que se lo salta: si el nombre existe, la API contestará
-      // 409 y createUser ya lo traduce.
-      if (!widget.studentOnly) {
-        final existing = await api.getUsers(username: username);
-        final taken = existing.any(
-              (u) =>
-          (u['username'] as String).toLowerCase() ==
-              username.toLowerCase(),
+      if (await _usernameTaken(api, username)) {
+        if (!mounted) return;
+        setState(
+              () => _error =
+          'Ya existe un usuario con ese nombre. Prueba con otro.',
         );
-        if (taken) {
-          if (!mounted) return;
-          setState(
-                () => _error =
-            'Ya existe un usuario con ese nombre. Prueba con otro.',
-          );
-          return;
-        }
+        return;
       }
 
-      // Si la clase está vacía, `createUser` no la envía.
       await api.createUser(
         username: username,
         password: _password.text,
         role: _role!.apiName,
-        className: _asksClass ? _className.text.trim() : null,
       );
       if (!mounted) return;
       // Volvemos al listado avisando de que se ha creado.
@@ -153,8 +240,6 @@ class _UserFormScreenState extends State<UserFormScreen> {
       //Ahora el título pasa de ser un texto fijo a uno que depende del modo.
       //Por qué: si el profesor abre una pantalla que dice “Nuevo usuario”, puede pensar que puede crear cualquier tipo de usuario.
       appBar: AppBar(
-        leadingWidth: AppBackButton.width,
-        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
         title: Text(widget.studentOnly ? 'Nuevo alumno' : 'Nuevo usuario'),
       ),
       body: SafeArea(
@@ -185,8 +270,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
                     ],
 
                     // region Campos del prototipo que la API aún no tiene
-                    // TODO: foto del usuario (la API admite `foto`, falta decidir
-                    //  cómo se elige).
+                    // TODO: foto del usuario (la API admite `foto` en base64,
+                    //  falta decidir cómo se elige).
                     // TODO: nombre y correo (la API solo tiene `username`).
                     // TODO: ajustes por defecto, tipografía y colores (HU-21).
                     // endregion
@@ -262,10 +347,11 @@ class _UserFormScreenState extends State<UserFormScreen> {
     );
   }
 
-  // Clase: opcional para alumnos y para profesores. Antes la API daba un 500
-  // si faltaba en un alumno; ahora su documentación dice que es opcional.
+  // Clase: opcional para alumnos y para profesores.
+  // OJO: la API actual ya no admite `class` al crear un usuario (solo al
+  // editarlo), así que lo que se escriba aquí NO se envía.
   // TODO: decidir qué es `class` (la tabla Clase está vacía y el listado
-  //  mostrará "ninguna" aunque se rellene).
+  //  mostrará "ninguna" aunque se rellene) y si este campo se queda.
   Widget _buildClassField() {
     return TextFormField(
       controller: _className,
@@ -274,21 +360,22 @@ class _UserFormScreenState extends State<UserFormScreen> {
     );
   }
 
-  // Botones de crear y cancelar (altura mínima de 56 px).
+  // Botones de siguiente/crear y cancelar (altura mínima de 56 px).
+  // Con rol Alumno (también en modo profesor) el botón dice "Siguiente";
+  // con cualquier otro rol, "Crear usuario".
   Widget _buildButtons() {
     return Row(
       children: [
         FilledButton(
-          onPressed: _saving ? null : _submit,
+          onPressed: _saving ? null : (_isStudent ? _next : _submit),
           style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
           child: _saving
               ? const SizedBox(
             width: 20,
             height: 20,
             child: CircularProgressIndicator(strokeWidth: 2),
-            //El botón debe decir lo que de verdad va a hacer. Y por la misma razón que antes, se quita el const.
           )
-              : Text(widget.studentOnly ? 'Crear alumno' : 'Crear usuario'),
+              : Text(_isStudent ? 'Siguiente' : 'Crear usuario'),
         ),
         const SizedBox(width: 12),
         TextButton(

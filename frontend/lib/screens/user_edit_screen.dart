@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
+import '../models/accessibility_options.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
-import '../widgets/back_button.dart';
+import 'student_accessibility_screen.dart';
 
 // Edición de un usuario para la administradora (HU-40 y HU-56): nombre de
 // usuario y rol. Mismo estilo que el formulario de alta.
 // La clase se deja fuera por ahora (ver el TODO del formulario).
+// Si el rol elegido es Alumno (lo fuera ya o vaya a serlo), el botón es
+// "Siguiente" y lleva a la pantalla de opciones de accesibilidad, donde se
+// guarda todo. Con cualquier otro rol, el botón es "Guardar".
 // Al guardar con éxito vuelve atrás con `true`, para que el listado se recargue.
 class UserEditScreen extends StatefulWidget {
   /// Usuario que se edita. Sus datos se piden a la API con este id.
@@ -30,6 +34,9 @@ class _UserEditScreenState extends State<UserEditScreen> {
   // Sirven para saber qué ha cambiado la administradora.
   AppUser? _original;
 
+  // Opciones de accesibilidad guardadas (solo tienen valores si ya es alumno).
+  Map<String, AccessibilityValue>? _originalOptions;
+
   // Rol elegido en el desplegable.
   UserRole? _role;
 
@@ -44,6 +51,10 @@ class _UserEditScreenState extends State<UserEditScreen> {
 
   // Mensaje de error al guardar (null = sin error).
   String? _error;
+
+  // true si el rol elegido es Alumno: en ese caso hay que pasar por las
+  // opciones de accesibilidad antes de guardar (aunque ya fuera alumno).
+  bool get _isStudentRole => _role == UserRole.student;
 
   // endregion
 
@@ -65,7 +76,8 @@ class _UserEditScreenState extends State<UserEditScreen> {
 
   // region Carga de datos
 
-  // Pide el usuario a GET /users/{id} y rellena el formulario.
+  // Pide el usuario a GET /users/{id} y rellena el formulario. Si es alumno,
+  // la respuesta trae también sus opciones de accesibilidad.
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -77,10 +89,14 @@ class _UserEditScreenState extends State<UserEditScreen> {
       final data = await api.getUser(widget.userId);
       if (!mounted) return;
       final user = AppUser.fromJson(data);
+      final options = data['opciones_accesibilidad'];
       setState(() {
         _original = user;
         _role = user.role;
         _username.text = user.username;
+        _originalOptions = accessibilityFromApi(
+          options is Map<String, dynamic> ? options : null,
+        );
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -96,7 +112,22 @@ class _UserEditScreenState extends State<UserEditScreen> {
 
   // region Guardar
 
-  // Valida y guarda solo lo que ha cambiado:
+  // La API da un 500 si el nombre ya existe en algunos casos, así que se
+  // comprueba antes (igual que en el alta). Se ignora al propio usuario.
+  Future<bool> _usernameTaken(
+      ApiClient api,
+      String username,
+      String ownId,
+      ) async {
+    final existing = await api.getUsers(username: username);
+    return existing.any(
+          (u) =>
+      u['id'] != ownId &&
+          (u['username'] as String).toLowerCase() == username.toLowerCase(),
+    );
+  }
+
+  // Guarda solo lo que ha cambiado (para roles que no son Alumno):
   //  1) el nombre, comprobando antes que no esté cogido;
   //  2) el rol (POST /users/{id}/role), que es lo que más puede fallar;
   //  3) el nombre (POST /users/{id}).
@@ -128,24 +159,14 @@ class _UserEditScreenState extends State<UserEditScreen> {
     try {
       final api = session.api;
 
-      // La API da un 500 si el nombre ya existe, así que se comprueba antes
-      // para poder avisar con un mensaje amable (igual que en el alta).
-      if (usernameChanged) {
-        final existing = await api.getUsers(username: username);
-        final taken = existing.any(
-              (u) =>
-          u['id'] != original.id &&
-              (u['username'] as String).toLowerCase() ==
-                  username.toLowerCase(),
+      if (usernameChanged &&
+          await _usernameTaken(api, username, original.id)) {
+        if (!mounted) return;
+        setState(
+              () => _error =
+          'Ya existe un usuario con ese nombre. Prueba con otro.',
         );
-        if (taken) {
-          if (!mounted) return;
-          setState(
-                () => _error =
-            'Ya existe un usuario con ese nombre. Prueba con otro.',
-          );
-          return;
-        }
+        return;
       }
 
       // Rol. No se envía clase (se deja para más adelante).
@@ -171,6 +192,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
       context.pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
+      // Los textos de 409 y 422 ya vienen listos desde ApiClient.changeRole.
       setState(() {
         // 422: ese rol necesita datos que aquí no se piden (la clase).
         // TODO: quitar este caso cuando se resuelva el tema de las clases.
@@ -186,6 +208,89 @@ class _UserEditScreenState extends State<UserEditScreen> {
     }
   }
 
+  // Cuando el rol elegido es Alumno: se valida el nombre y se abre la pantalla
+  // de opciones de accesibilidad. Allí, al confirmar, se guardan a la vez el
+  // nombre (si cambió) y las opciones, y antes el cambio de rol si el usuario
+  // no era alumno. Si ya lo era, la pantalla arranca con sus opciones
+  // guardadas, así que se puede continuar sin tocar nada.
+  // Si se guarda, se cierra esta pantalla también.
+  Future<void> _next() async {
+    final original = _original;
+    if (original == null) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final username = _username.text.trim();
+    final usernameChanged = username != original.username;
+    final alreadyStudent = original.role == UserRole.student;
+    final session = context.read<Session>();
+    final api = session.api;
+
+    // El nombre se comprueba aquí, antes de pasar a la otra pantalla.
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      if (usernameChanged &&
+          await _usernameTaken(api, username, original.id)) {
+        if (!mounted) return;
+        setState(
+              () => _error =
+          'Ya existe un usuario con ese nombre. Prueba con otro.',
+        );
+        return;
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) session.logout();
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+
+    if (!mounted) return;
+
+    // Se recuerda si el rol ya se cambió, para que un reintento (si falla la
+    // segunda llamada) no lo repita.
+    var roleAlreadyChanged = false;
+
+    final saved = await context.push<bool>(
+      '/admin/users/${original.id}/edit/accessibility',
+      extra: AccessibilityArgs(
+        username: username,
+        confirmLabel: 'Guardar cambios',
+        // Si ya era alumno, se ven sus opciones guardadas; si no, todas en
+        // "Vacío" para que las elija.
+        initialValues: alreadyStudent ? _originalOptions : null,
+        onConfirm: (options) async {
+          // 1) Rol: pasa a Alumno (solo si no lo era).
+          if (!alreadyStudent && !roleAlreadyChanged) {
+            await api.changeRole(original.id, UserRole.student.apiName);
+            roleAlreadyChanged = true;
+            _original = AppUser(
+              id: original.id,
+              username: original.username,
+              role: UserRole.student,
+              className: original.className,
+            );
+          }
+          // 2) Opciones de accesibilidad (y el nombre, si cambió). Solo se
+          // pueden guardar cuando el usuario ya es alumno.
+          await api.updateUser(
+            original.id,
+            username: usernameChanged ? username : null,
+            accessibilityOptions: options,
+          );
+        },
+      ),
+    );
+
+    // Si se guardó, volvemos al listado avisando de ello.
+    if (saved == true && mounted) context.pop(true);
+  }
+
   // endregion
 
   // region Interfaz
@@ -193,11 +298,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leadingWidth: AppBackButton.width,
-        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
-        title: const Text('Editar usuario'),
-      ),
+      appBar: AppBar(title: const Text('Editar usuario')),
       body: SafeArea(
         // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
@@ -250,8 +351,8 @@ class _UserEditScreenState extends State<UserEditScreen> {
             // region Campos que la pantalla aún no tiene
             // TODO: clase (pendiente de aclarar con el backend qué es y cómo
             //  se elige).
-            // TODO: foto del usuario (la API admite `foto`, falta decidir
-            //  cómo se elige).
+            // TODO: foto del usuario (la API admite `foto` en base64, falta
+            //  decidir cómo se elige).
             // TODO: cambiar la contraseña (la API tiene POST /users/{id}/password).
             // endregion
 
@@ -308,12 +409,13 @@ class _UserEditScreenState extends State<UserEditScreen> {
     );
   }
 
-  // Botones de guardar y cancelar (altura mínima de 56 px).
+  // Botones de guardar y cancelar (altura mínima de 56 px). Con rol Alumno,
+  // el botón dice "Siguiente" y abre las opciones de accesibilidad.
   Widget _buildButtons() {
     return Row(
       children: [
         FilledButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving ? null : (_isStudentRole ? _next : _save),
           style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
           child: _saving
               ? const SizedBox(
@@ -321,7 +423,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
             height: 20,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
-              : const Text('Guardar'),
+              : Text(_isStudentRole ? 'Siguiente' : 'Guardar'),
         ),
         const SizedBox(width: 12),
         TextButton(

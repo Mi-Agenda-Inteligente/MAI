@@ -118,17 +118,21 @@ class ApiClient {
     return list.cast<Map<String, dynamic>>();
   }
 
-  /// GET /users/{id} -> { id, username, role, class, foto }
+  /// GET /users/{id} -> { id, username, role, class, foto (base64),
+  /// opciones_accesibilidad (solo alumnos) }
   Future<Map<String, dynamic>> getUser(String id) => _getJson('/users/$id');
 
   /// POST /users. Crea un usuario.
-  /// `className` es la clase (obligatoria en la práctica para los alumnos).
+  /// - `accessibilityOptions`: solo para alumnos. Es el JSON de
+  ///   `opciones_accesibilidad` (ver `accessibilityToApi`).
+  /// - `foto`: imagen en base64.
+  /// La API ya no admite `class` al crear (solo al editar con updateUser).
   Future<void> createUser({
     required String username,
     required String password,
     required String role,
-    String? className,
-    List<int>? foto,
+    String? foto,
+    Map<String, dynamic>? accessibilityOptions,
   }) async {
     final res = await _send(
           () => http.post(
@@ -139,16 +143,24 @@ class ApiClient {
           'password': password,
           'role': role,
           // Los campos opcionales solo se envían si tienen valor.
-          if (className != null && className.isNotEmpty) 'class': className,
           if (foto != null) 'foto': foto,
+          if (accessibilityOptions != null)
+            'opciones_accesibilidad': accessibilityOptions,
         }),
       ),
     );
-    // La API no documenta este caso: comprobar con una prueba real.
+    // 409: el nombre de usuario ya está registrado.
     if (res.statusCode == 409) {
       throw ApiException(
         'Ya existe un usuario con ese nombre.',
         statusCode: 409,
+      );
+    }
+    // 400: el nombre o la contraseña no son válidos.
+    if (res.statusCode == 400) {
+      throw ApiException(
+        'El nombre o la contraseña no son válidos. Revísalos.',
+        statusCode: 400,
       );
     }
     _check(res);
@@ -183,12 +195,16 @@ class ApiClient {
     _check(res);
   }
 
-  /// POST /users/{id}. Modifica nombre, clase o foto (solo lo que envíes).
+  /// POST /users/{id}. Modifica nombre, clase, foto u opciones de
+  /// accesibilidad (solo lo que envíes). `foto` va en base64.
+  /// `accessibilityOptions` es el JSON de `opciones_accesibilidad` (ver
+  /// `accessibilityToApi`) y solo tiene sentido si el usuario ya es alumno.
   Future<void> updateUser(
       String id, {
         String? username,
         String? className,
-        List<int>? foto,
+        String? foto,
+        Map<String, dynamic>? accessibilityOptions,
       }) async {
     final res = await _send(
           () => http.post(
@@ -198,6 +214,8 @@ class ApiClient {
           if (username != null) 'username': username,
           if (className != null) 'class': className,
           if (foto != null) 'foto': foto,
+          if (accessibilityOptions != null)
+            'opciones_accesibilidad': accessibilityOptions,
         }),
       ),
     );
@@ -310,18 +328,20 @@ class ApiClient {
   }
 
   /// POST /alum/{id}/act. Crea una actividad (HU-31 y HU-25) y devuelve la
-  /// actividad creada. `date`, `start` y `end` ya van con el formato de la
-  /// API (ver formatDate y formatTime). El título puede ir vacío si hay
-  /// pictogramas en `titlePictos`.
+  /// actividad creada.
+  /// - `title` y `description` son texto; `titlePictos` y `descriptionPictos`
+  ///   son ids de pictogramas de ARASAAC.
+  /// - `date`, `start` y `end` ya van con el formato de la API (ver
+  ///   formatDate y formatTime).
   Future<Map<String, dynamic>> createActivity(
       String studentId, {
-        required String title,
+        String? title,
         List<int> titlePictos = const [],
+        String? description,
+        List<int> descriptionPictos = const [],
         required String date,
         required String start,
         required String end,
-        String? description,
-        List<int> descriptionPictos = const [],
       }) async {
     final res = await _send(
           () => http.post(
@@ -329,13 +349,13 @@ class ApiClient {
         headers: _headers,
         body: jsonEncode(
           _activityBody(
-            title,
-            titlePictos,
-            date,
-            start,
-            end,
-            description,
-            descriptionPictos,
+            title: title,
+            titlePictos: titlePictos,
+            description: description,
+            descriptionPictos: descriptionPictos,
+            date: date,
+            start: start,
+            end: end,
           ),
         ),
       ),
@@ -345,17 +365,18 @@ class ApiClient {
   }
 
   /// POST /alum/{id}/act/{idAct}. Modifica una actividad y devuelve la
-  /// actividad ya actualizada.
+  /// actividad ya actualizada. Los parámetros son los mismos que en
+  /// createActivity.
   Future<Map<String, dynamic>> updateActivity(
       String studentId,
       int activityId, {
-        required String title,
+        String? title,
         List<int> titlePictos = const [],
+        String? description,
+        List<int> descriptionPictos = const [],
         required String date,
         required String start,
         required String end,
-        String? description,
-        List<int> descriptionPictos = const [],
       }) async {
     final res = await _send(
           () => http.post(
@@ -363,13 +384,13 @@ class ApiClient {
         headers: _headers,
         body: jsonEncode(
           _activityBody(
-            title,
-            titlePictos,
-            date,
-            start,
-            end,
-            description,
-            descriptionPictos,
+            title: title,
+            titlePictos: titlePictos,
+            description: description,
+            descriptionPictos: descriptionPictos,
+            date: date,
+            start: start,
+            end: end,
           ),
         ),
       ),
@@ -391,29 +412,30 @@ class ApiClient {
   }
 
   /// Cuerpo común de crear y modificar (ActivityRequest). Los nombres de los
-  /// campos de siempre son los de la API, en español; `title`, `titlePictos`
-  /// y `descriptionPictos` van con los nombres nuevos.
-  Map<String, dynamic> _activityBody(
-      String title,
-      List<int> titlePictos,
-      String date,
-      String start,
-      String end,
-      String? description,
-      List<int> descriptionPictos,
-      ) {
+  /// campos son los mismos que lee `Activity.fromJson`: unos en español
+  /// (fecha, hora_inicio, hora_final, descripcion) y otros en inglés (title,
+  /// titlePictos, descriptionPictos).
+  /// TODO: confirmar con el backend que la petición usa estos mismos nombres.
+  Map<String, dynamic> _activityBody({
+    required String? title,
+    required List<int> titlePictos,
+    required String? description,
+    required List<int> descriptionPictos,
+    required String date,
+    required String start,
+    required String end,
+  }) {
     return {
-      // El título se envía siempre (puede ir vacío si hay pictogramas).
-      'title': title,
-      // Las listas se envían siempre, aunque estén vacías, para que al
-      // editar se puedan quitar todos los pictogramas.
-      'titlePictos': titlePictos,
       'fecha': date,
       'hora_inicio': start,
       'hora_final': end,
-      // La descripción es opcional: solo se envía si tiene texto.
+      // Título y descripción son opcionales: solo se envían si tienen texto.
+      if (title != null && title.isNotEmpty) 'title': title,
       if (description != null && description.isNotEmpty)
         'descripcion': description,
+      // Las listas se envían siempre (vacías si no hay pictogramas), para que
+      // al editar se puedan quitar todos.
+      'titlePictos': titlePictos,
       'descriptionPictos': descriptionPictos,
     };
   }
