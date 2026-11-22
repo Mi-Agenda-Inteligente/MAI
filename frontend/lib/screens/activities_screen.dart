@@ -6,6 +6,8 @@ import '../models/activity.dart';
 import '../state/session.dart';
 import 'activity_form_screen.dart';
 import '../widgets/back_button.dart';
+import '../widgets/complete_activity_dialogs.dart';
+import '../widgets/discard_activity_dialogs.dart';
 
 // Actividades de un alumno. La ve el propio alumno (sin parámetros) o un
 // tutor/administradora (con el id y el nombre del alumno).
@@ -47,6 +49,15 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   // el usuario que ha entrado.
   String? get _studentId =>
       widget.studentId ?? context.read<Session>().user?.id;
+
+  // ¿Es la vista del propio alumno? (La de tutor/administradora lleva nombre.)
+  bool get _studentView => widget.studentName == null;
+
+  // Actividades que se enseñan en esta lista. El alumno solo ve las
+  // pendientes: al marcar una como hecha pasa a "Tareas completadas" (HU-23,
+  // CA-02). Tutor y administradora ven todas.
+  List<Activity> get _visibleActivities =>
+      _studentView ? _activities.where((a) => !a.done).toList() : _activities;
 
   // endregion
 
@@ -147,14 +158,64 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
   // region Acciones
 
-  // Marca la actividad como hecha. Solo en la app: la API no tiene dónde
-  // guardarlo, así que al recargar la pantalla se pierde.
-  void _markDone(Activity activity) {
-    setState(() {
-      final i = _activities.indexWhere((a) => a.id == activity.id);
-      _activities[i] = activity.copyWith(done: true);
-    });
-    // TODO: avisar a la API cuando exista un endpoint para "hecha".
+  // Marca la actividad como hecha en la API (POST .../completa) y la deja
+  // marcada en la lista solo si la API lo confirma (HU-23).
+  // - Alumno: antes pregunta "¿Has terminado esta tarea?" y, al guardar,
+  //   sale el "¡Bien hecho!" con confeti. La tarea pasa a "Tareas completadas".
+  // - Tutor/administradora: se marca directamente y sale un aviso pequeño.
+  Future<void> _markDone(Activity activity) async {
+    final studentView = _studentView;
+
+    // Alumno: primero se pide confirmación.
+    if (studentView) {
+      final confirmed = await askStudentToComplete(context);
+      if (!confirmed || !mounted) return;
+    }
+
+    final studentId = _studentId;
+    if (studentId == null) return;
+    // Se guarda la sesión antes del await para no usar el context después.
+    final session = context.read<Session>();
+
+    try {
+      final data = await session.api.setActivityCompletion(
+        studentId,
+        activity.id,
+        done: true,
+      );
+      if (!mounted) return;
+      // La API devuelve la actividad ya actualizada: se usa su estado.
+      setState(() {
+        final i = _activities.indexWhere((a) => a.id == activity.id);
+        if (i != -1) {
+          _activities[i] = _activities[i].copyWith(
+            done: data['completa'] == true,
+          );
+        }
+      });
+
+      if (studentView) {
+        await showCelebration(context);
+      } else {
+        _showDoneSnackBar();
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // La actividad se queda como estaba y se avisa del motivo.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Semantics(liveRegion: true, child: Text(e.message)),
+          ),
+        );
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) session.logout();
+    }
+  }
+
+  // Aviso pequeño de "¡Bien hecho!" (vista de tutor/administradora).
+  void _showDoneSnackBar() {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -197,23 +258,31 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   // Pide confirmación y borra la actividad en la API (DELETE). La tarjeta
   // solo desaparece de la lista si la API confirma el borrado.
   Future<void> _confirmDelete(Activity activity) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('¿Seguro que quieres eliminar esta actividad?'),
-        content: Text(activity.displayTitle),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
-    );
+    // Vista del alumno: dos avisos grandes y con palabras sencillas
+    // ("¿Descartamos esta tarea?" y "Ok, vamos a quitarla."). Vista de
+    // tutor/administradora: el aviso de siempre.
+    final bool? ok;
+    if (_studentView) {
+      ok = await askStudentToDiscard(context);
+    } else {
+      ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('¿Seguro que quieres eliminar esta actividad?'),
+          content: Text(activity.displayTitle),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Eliminar'),
+            ),
+          ],
+        ),
+      );
+    }
 
     if (ok != true || !mounted) return;
 
@@ -306,6 +375,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     if (saved == true && mounted) _load();
   }
 
+  // Abre la lista de tareas completadas (HU-23, CA-02).
+  void _openCompleted() => context.push('/activities/completed');
+
   // endregion
 
   // region Interfaz
@@ -388,6 +460,15 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                             ),
                           ),
                         ),
+                        // Alumno: botón verde para ver las tareas ya hechas
+                        // (abajo a la izquierda, como en el boceto).
+                        if (!staffView) ...[
+                          const SizedBox(height: 24),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _CompletedButton(onPressed: _openCompleted),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -475,6 +556,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       ];
     }
 
+    // Sin ninguna actividad.
     if (_activities.isEmpty) {
       return [
         Text(
@@ -486,10 +568,27 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       ];
     }
 
+    // Lo que se enseña: al alumno, solo las pendientes.
+    final activities = _visibleActivities;
+
+    // Hay actividades, pero todas están hechas (solo pasa en la vista del
+    // alumno, que oculta las hechas).
+    // TODO: confirmar este texto con el grupo (no está en el prototipo).
+    if (activities.isEmpty) {
+      return [
+        Text(
+          'No tienes tareas pendientes.',
+          style: theme.textTheme.titleMedium,
+          textAlign: align,
+        ),
+        const SizedBox(height: 36),
+      ];
+    }
+
     return [
-      for (final activity in _activities) ...[
+      for (final activity in activities) ...[
         ActivityCard(
-          key: activity.id == _activities.first.id ? _firstCardKey : null,
+          key: activity.id == activities.first.id ? _firstCardKey : null,
           activity: activity,
           onDone: () => _markDone(activity),
           onEdit: () => _editActivity(activity),
@@ -503,22 +602,61 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 // endregion
 }
 
+// region Botón "Tareas completadas"
+
+// Botón verde "Tareas completadas ✓" (HU-23, CA-02). Abre la lista de las
+// tareas ya hechas. Es el verde del boceto; con texto negro el contraste es
+// de unos 9:1.
+class _CompletedButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _CompletedButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    return Semantics(
+      button: true,
+      label: 'Botón: ver tareas completadas',
+      excludeSemantics: true,
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: completedGreen,
+          foregroundColor: Colors.black,
+          minimumSize: const Size(0, 64),
+          textStyle: text.titleLarge,
+        ),
+        onPressed: onPressed,
+        // El check va detrás del texto, como en el boceto.
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(Icons.check, size: 32),
+        label: const Text('Tareas completadas'),
+      ),
+    );
+  }
+}
+
+// endregion
+
 // region Tarjeta de actividad
 
 // Una actividad: título y descripción (con sus pictogramas), fecha, horas y
 // los botones ✓ y ✗.
+// Los tres botones son opcionales: si una acción es null, su botón no sale.
+// Así la lista de completadas puede usar la misma tarjeta sin botones.
 class ActivityCard extends StatelessWidget {
   final Activity activity;
-  final VoidCallback onDone;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onDone;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const ActivityCard({
     super.key,
     required this.activity,
-    required this.onDone,
-    required this.onEdit,
-    required this.onDelete,
+    this.onDone,
+    this.onEdit,
+    this.onDelete,
   });
 
   // Medidas de la fila inferior (hora + botones).
@@ -607,18 +745,20 @@ class ActivityCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
               // Pincel: abre el formulario para modificar la actividad.
-              IconButton.filledTonal(
-                tooltip: 'Editar "$_name"',
-                iconSize: 28,
-                constraints: const BoxConstraints(
-                  minWidth: 56,
-                  minHeight: 56,
+              if (onEdit != null) ...[
+                const SizedBox(width: 12),
+                IconButton.filledTonal(
+                  tooltip: 'Editar "$_name"',
+                  iconSize: 28,
+                  constraints: const BoxConstraints(
+                    minWidth: 56,
+                    minHeight: 56,
+                  ),
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit),
                 ),
-                onPressed: onEdit,
-                icon: const Icon(Icons.edit),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 28),
@@ -693,6 +833,7 @@ class ActivityCard extends StatelessWidget {
 
   // Los botones: ✓ (o el check de "hecha") y ✗. Van en un Wrap para que, si
   // ni siquiera caben los dos en una línea, el segundo pase a la siguiente.
+  // Si la acción es null, su botón no sale.
   Widget _buildActions(ColorScheme scheme) {
     return Wrap(
       alignment: WrapAlignment.center,
@@ -709,7 +850,7 @@ class ActivityCard extends StatelessWidget {
               child: Icon(Icons.check_circle, size: 40, color: scheme.primary),
             ),
           )
-        else
+        else if (onDone != null)
           IconButton.filledTonal(
             tooltip: 'Marcar "$_name" como hecha',
             iconSize: 32,
@@ -717,13 +858,14 @@ class ActivityCard extends StatelessWidget {
             onPressed: onDone,
             icon: const Icon(Icons.check),
           ),
-        IconButton.filledTonal(
-          tooltip: 'Eliminar "$_name"',
-          iconSize: 32,
-          constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
-          onPressed: onDelete,
-          icon: const Icon(Icons.close),
-        ),
+        if (onDelete != null)
+          IconButton.filledTonal(
+            tooltip: 'Eliminar "$_name"',
+            iconSize: 32,
+            constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+            onPressed: onDelete,
+            icon: const Icon(Icons.close),
+          ),
       ],
     );
   }

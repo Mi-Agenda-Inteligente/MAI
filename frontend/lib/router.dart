@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'screens/activities_screen.dart';
 import 'screens/activity_form_screen.dart';
+import 'screens/completed_activities_screen.dart';
 import 'screens/login_pictograms_screen.dart';
 import 'screens/login_staff_screen.dart';
 import 'screens/login_student_screen.dart';
@@ -120,6 +121,11 @@ GoRouter buildRouter(Session session) {
         path: '/activities',
         builder: (_, _) => const ActivitiesScreen(),
         routes: [
+          // HU-23 (CA-02): tareas que el alumno ya ha completado.
+          GoRoute(
+            path: 'completed',
+            builder: (_, _) => const CompletedActivitiesScreen(),
+          ),
           // HU-31 y HU-25: formulario para crear (o editar) una actividad.
           // Lo pueden abrir alumnos, tutores y administración. Los datos
           // (alumno y, si se edita, la actividad) llegan en `extra`.

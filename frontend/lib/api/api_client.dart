@@ -375,6 +375,26 @@ class ApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// POST /alum/{id}/act/{idAct}/completa. Marca una actividad como hecha
+  /// (`done: true`) o como pendiente (`false`) y devuelve la actividad ya
+  /// actualizada (HU-23). Puede hacerlo el propio alumno (aunque no tenga
+  /// activada la independencia) o sus tutores.
+  Future<Map<String, dynamic>> setActivityCompletion(
+      String studentId,
+      int activityId, {
+        required bool done,
+      }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/alum/$studentId/act/$activityId/completa'),
+        headers: _headers,
+        body: jsonEncode({'completa': done}),
+      ),
+    );
+    _check(res);
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// DELETE /alum/{id}/act/{idAct}. Borra una actividad. Responde 204, sin
   /// cuerpo, así que no hay nada que leer: solo se comprueba que no falle.
   Future<void> deleteActivity(String studentId, int activityId) async {
