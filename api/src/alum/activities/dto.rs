@@ -1,11 +1,19 @@
 use serde::{Deserialize, Serialize};
+use time::PlainDateTime;
 use utoipa::ToSchema;
+
+time::serde::format_description!(
+    mod iso8601_local [time::PlainDateTime] = crate::alum::activities::date_time::ISO_FORMAT
+);
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ActivityRequest {
-    pub fecha: String,
-    pub hora_inicio: String,
-    pub hora_final: String,
+    #[serde(with = "iso8601_local")]
+    #[schema(value_type = String, example = "2026-11-03T10:00:00")]
+    pub fecha_inicio: PlainDateTime,
+    #[serde(with = "iso8601_local")]
+    #[schema(value_type = String, example = "2026-11-03T11:00:00")]
+    pub fecha_fin: PlainDateTime,
     pub descripcion: Option<String>,
     #[serde(default)]
     pub pictogramas: Vec<u32>,
@@ -20,9 +28,12 @@ pub struct ActivityCompletionRequest {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct ActivityResponse {
     pub id: i64,
-    pub fecha: String,
-    pub hora_inicio: String,
-    pub hora_final: String,
+    #[serde(with = "iso8601_local")]
+    #[schema(value_type = String, example = "2026-11-03T10:00:00")]
+    pub fecha_inicio: PlainDateTime,
+    #[serde(with = "iso8601_local")]
+    #[schema(value_type = String, example = "2026-11-03T11:00:00")]
+    pub fecha_fin: PlainDateTime,
     pub descripcion: Option<String>,
     pub completa: bool,
     pub pictogramas: Vec<u32>,

@@ -1,12 +1,15 @@
 use sqlx::SqlitePool;
 use thiserror::Error;
+use time::PlainDateTime;
 
-use crate::alum::activities::{ActivityRequest, ActivityResponse};
+use crate::alum::activities::{ActivityRequest, ActivityResponse, date_time};
 
 #[derive(Debug, Error)]
 pub enum ActivityDbError {
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
+    #[error("fecha de actividad inválida")]
+    InvalidDateTime(#[from] time::error::Parse),
     #[error("alumno no encontrado")]
     StudentNotFound,
     #[error("actividad no encontrada")]
@@ -17,24 +20,23 @@ pub async fn list(
     pool: &SqlitePool,
     student_id: &str,
 ) -> Result<Vec<ActivityResponse>, ActivityDbError> {
-    let rows = sqlx::query_as::<_, (i64, String, String, String, Option<String>, bool)>(
-        "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion, ca.completa
+    let rows = sqlx::query_as::<_, (i64, String, String, Option<String>, bool)>(
+        "SELECT a.idActividad, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
          WHERE ca.idAlum = ?
-         ORDER BY a.Fecha, a.HoraInicio, a.idActividad",
+         ORDER BY a.FechaInicio, a.idActividad",
     )
     .bind(student_id)
     .fetch_all(pool)
     .await?;
     let mut actividades = Vec::with_capacity(rows.len());
-    for (id, fecha, hora_inicio, hora_final, descripcion, completa) in rows {
+    for (id, fecha_inicio, fecha_fin, descripcion, completa) in rows {
         let pictogramas = obtener_pictogramas(pool, id).await?;
         actividades.push(ActivityResponse {
             id,
-            fecha,
-            hora_inicio,
-            hora_final,
+            fecha_inicio: parse_datetime(&fecha_inicio)?,
+            fecha_fin: parse_datetime(&fecha_fin)?,
             descripcion,
             completa,
             pictogramas,
@@ -59,12 +61,11 @@ pub async fn create(
     }
 
     let result = sqlx::query(
-        "INSERT INTO Actividad (Fecha, HoraInicio, HoraFinal, Descripcion)
-         VALUES (?, ?, ?, ?)",
+        "INSERT INTO Actividad (FechaInicio, FechaFin, Descripcion)
+         VALUES (?, ?, ?)",
     )
-    .bind(&activity.fecha)
-    .bind(&activity.hora_inicio)
-    .bind(&activity.hora_final)
+    .bind(date_time::to_iso(activity.fecha_inicio))
+    .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
     .execute(&mut *transaction)
     .await?;
@@ -92,9 +93,8 @@ pub async fn create(
     transaction.commit().await?;
     Ok(ActivityResponse {
         id,
-        fecha: activity.fecha.clone(),
-        hora_inicio: activity.hora_inicio.clone(),
-        hora_final: activity.hora_final.clone(),
+        fecha_inicio: activity.fecha_inicio,
+        fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
         completa: false,
         pictogramas: activity.pictogramas.clone(),
@@ -106,8 +106,8 @@ pub async fn get(
     student_id: &str,
     activity_id: i64,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    let row = sqlx::query_as::<_, (i64, String, String, String, Option<String>, bool)>(
-        "SELECT a.idActividad, a.Fecha, a.HoraInicio, a.HoraFinal, a.Descripcion, ca.completa
+    let row = sqlx::query_as::<_, (i64, String, String, Option<String>, bool)>(
+        "SELECT a.idActividad, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
          WHERE ca.idAlum = ? AND a.idActividad = ?",
@@ -118,14 +118,13 @@ pub async fn get(
     .await?
     .ok_or(ActivityDbError::ActivityNotFound)?;
 
-    let (id, fecha, hora_inicio, hora_final, descripcion, completa) = row;
+    let (id, fecha_inicio, fecha_fin, descripcion, completa) = row;
     let pictogramas = obtener_pictogramas(pool, id).await?;
 
     Ok(ActivityResponse {
         id,
-        fecha,
-        hora_inicio,
-        hora_final,
+        fecha_inicio: parse_datetime(&fecha_inicio)?,
+        fecha_fin: parse_datetime(&fecha_fin)?,
         descripcion,
         completa,
         pictogramas,
@@ -141,12 +140,11 @@ pub async fn update(
     let current = get(pool, student_id, activity_id).await?;
     sqlx::query(
         "UPDATE Actividad
-         SET Fecha = ?, HoraInicio = ?, HoraFinal = ?, Descripcion = ?
+         SET FechaInicio = ?, FechaFin = ?, Descripcion = ?
          WHERE idActividad = ?",
     )
-    .bind(&activity.fecha)
-    .bind(&activity.hora_inicio)
-    .bind(&activity.hora_final)
+    .bind(date_time::to_iso(activity.fecha_inicio))
+    .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
     .bind(activity_id)
     .execute(pool)
@@ -172,9 +170,8 @@ pub async fn update(
 
     Ok(ActivityResponse {
         id: activity_id,
-        fecha: activity.fecha.clone(),
-        hora_inicio: activity.hora_inicio.clone(),
-        hora_final: activity.hora_final.clone(),
+        fecha_inicio: activity.fecha_inicio,
+        fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
         completa: current.completa,
         pictogramas,
@@ -202,6 +199,10 @@ pub async fn set_completion(
         completa,
         ..current
     })
+}
+
+fn parse_datetime(value: &str) -> Result<PlainDateTime, ActivityDbError> {
+    date_time::from_iso(value).map_err(ActivityDbError::from)
 }
 
 async fn obtener_pictogramas(

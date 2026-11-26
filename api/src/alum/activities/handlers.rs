@@ -251,7 +251,9 @@ fn map_activity_error(error: ActivityDbError) -> StatusCode {
         ActivityDbError::StudentNotFound | ActivityDbError::ActivityNotFound => {
             StatusCode::NOT_FOUND
         }
-        ActivityDbError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        ActivityDbError::Database(_) | ActivityDbError::InvalidDateTime(_) => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 //! Actividades de los alumnos: DTOs y handlers HTTP.
 
+pub mod date_time;
 pub mod dto;
 pub mod handlers;
 

@@ -18,13 +18,13 @@ async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
         (
             "POST",
             "/alum/student-user/act",
-            Some(r#"{"fecha":"2026-01-01","hora_inicio":"10:00","hora_final":"11:00"}"#),
+            Some(r#"{"fecha_inicio":"2026-01-01T10:00:00","fecha_fin":"2026-01-01T11:00:00"}"#),
         ),
         ("GET", "/alum/student-user/act/1", None),
         (
             "POST",
             "/alum/student-user/act/1",
-            Some(r#"{"fecha":"2026-01-01","hora_inicio":"10:00","hora_final":"11:00"}"#),
+            Some(r#"{"fecha_inicio":"2026-01-01T10:00:00","fecha_fin":"2026-01-01T11:00:00"}"#),
         ),
         (
             "POST",
@@ -59,7 +59,19 @@ async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
             "POST",
             "/alum/student-user/act",
             Some(&admin),
-            Some(r#"{"fecha":"2026-01-01"}"#)
+            Some(r#"{"fecha_inicio":"2026-01-01T10:00:00"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum/student-user/act",
+            Some(&admin),
+            Some(r#"{"fecha_inicio":"no-es-una-fecha","fecha_fin":"2026-01-01T11:00:00"}"#)
         )
         .await
         .status(),
@@ -189,7 +201,7 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
         "/alum/student-user/act",
         Some(&admin),
         Some(
-            r#"{"fecha":"2026-11-03","hora_inicio":"10:00","hora_final":"11:00","descripcion":"Actividad inicial"}"#,
+            r#"{"fecha_inicio":"2026-11-03T10:00:00","fecha_fin":"2026-11-03T11:00:00","descripcion":"Actividad inicial"}"#,
         ),
     )
     .await;
@@ -197,6 +209,8 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
     let activity: serde_json::Value =
         serde_json::from_str(&response_text(activity).await).expect("activity should be JSON");
     assert_eq!(activity["completa"], false);
+    assert_eq!(activity["fecha_inicio"], "2026-11-03T10:00:00");
+    assert_eq!(activity["fecha_fin"], "2026-11-03T11:00:00");
     let id = activity["id"]
         .as_i64()
         .expect("activity id should be numeric");
@@ -227,7 +241,7 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
         &format!("/alum/student-user/act/{id}"),
         Some(&student),
         Some(
-            r#"{"fecha":"2026-11-04","hora_inicio":"12:00","hora_final":"13:00","descripcion":"Modificada"}"#,
+            r#"{"fecha_inicio":"2026-11-04T12:00:00","fecha_fin":"2026-11-04T13:00:00","descripcion":"Modificada"}"#,
         ),
     )
     .await;
@@ -259,7 +273,7 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
         &format!("/alum/student-user/act/{id}"),
         Some(&student),
         Some(
-            r#"{"fecha":"2026-11-05","hora_inicio":"14:00","hora_final":"15:00","descripcion":"Sigue hecha"}"#,
+            r#"{"fecha_inicio":"2026-11-05T14:00:00","fecha_fin":"2026-11-05T15:00:00","descripcion":"Sigue hecha"}"#,
         ),
     )
     .await;
@@ -311,7 +325,7 @@ async fn activities_support_owner_and_tutor_crud_with_not_found_edges() {
     for (method, body) in [
         (
             "POST",
-            Some(r#"{"fecha":"2026-01-01","hora_inicio":"10:00","hora_final":"11:00"}"#),
+            Some(r#"{"fecha_inicio":"2026-01-01T10:00:00","fecha_fin":"2026-01-01T11:00:00"}"#),
         ),
         ("DELETE", None),
     ] {
@@ -360,7 +374,7 @@ async fn unrelated_tutor_cannot_access_another_students_activities() {
         (
             "POST",
             "/alum/student-user/act",
-            Some(r#"{"fecha":"x","hora_inicio":"x","hora_final":"x"}"#),
+            Some(r#"{"fecha_inicio":"2026-01-01T10:00:00","fecha_fin":"2026-01-01T11:00:00"}"#),
         ),
     ] {
         assert_eq!(
@@ -429,7 +443,7 @@ async fn student_can_create_and_delete_activities_according_to_independence() {
             &format!("/alum/{dependent_id}/act"),
             Some(&dependent),
             Some(
-                r#"{"fecha":"2026-11-15","hora_inicio":"09:00","hora_final":"10:00","descripcion":"Mi tarea"}"#
+                r#"{"fecha_inicio":"2026-11-15T09:00:00","fecha_fin":"2026-11-15T10:00:00","descripcion":"Mi tarea"}"#
             )
         )
         .await
@@ -444,7 +458,7 @@ async fn student_can_create_and_delete_activities_according_to_independence() {
         &format!("/alum/{dependent_id}/act"),
         Some(&admin),
         Some(
-            r#"{"fecha":"2026-11-15","hora_inicio":"09:00","hora_final":"10:00","descripcion":"Tarea del tutor"}"#
+            r#"{"fecha_inicio":"2026-11-15T09:00:00","fecha_fin":"2026-11-15T10:00:00","descripcion":"Tarea del tutor"}"#
         ),
     )
     .await;
@@ -488,7 +502,7 @@ async fn student_can_create_and_delete_activities_according_to_independence() {
         &format!("/alum/{dependent_id}/act"),
         Some(&dependent),
         Some(
-            r#"{"fecha":"2026-11-16","hora_inicio":"10:00","hora_final":"11:00","descripcion":"Tarea propia"}"#
+            r#"{"fecha_inicio":"2026-11-16T10:00:00","fecha_fin":"2026-11-16T11:00:00","descripcion":"Tarea propia"}"#
         ),
     )
     .await;

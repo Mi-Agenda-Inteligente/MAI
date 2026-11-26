@@ -115,9 +115,8 @@ CREATE TABLE Clase_Tiene_Alumno (
 
 CREATE TABLE Actividad (
     idActividad INTEGER PRIMARY KEY AUTOINCREMENT,
-    Fecha TEXT NOT NULL,
-    HoraInicio TEXT NOT NULL,
-    HoraFinal TEXT NOT NULL,
+    FechaInicio TEXT NOT NULL,
+    FechaFin TEXT NOT NULL,
     Descripcion TEXT
 );
 

@@ -5,6 +5,7 @@ use api::{
     db::activity::{ActivityDbError, create, delete, get, list, set_completion, update},
 };
 use common::database;
+use time::{Duration, PlainDateTime, macros::datetime};
 
 async fn add_student(pool: &sqlx::SqlitePool, id: &str) {
     sqlx::query("INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES (?, ?, 'hash')")
@@ -21,11 +22,10 @@ async fn add_student(pool: &sqlx::SqlitePool, id: &str) {
         .expect("student should be inserted");
 }
 
-fn activity(fecha: &str, descripcion: Option<&str>) -> ActivityRequest {
+fn activity(fecha_inicio: PlainDateTime, descripcion: Option<&str>) -> ActivityRequest {
     ActivityRequest {
-        fecha: fecha.to_owned(),
-        hora_inicio: "10:00".to_owned(),
-        hora_final: "11:00".to_owned(),
+        fecha_inicio,
+        fecha_fin: fecha_inicio + Duration::hours(1),
         descripcion: descripcion.map(str::to_owned),
         pictogramas: vec![],
     }
@@ -42,14 +42,35 @@ async fn activity_crud_preserves_optional_description_and_orders_results() {
             .is_empty()
     );
 
-    let later = create(&pool, "student", &activity("2026-11-02", None))
-        .await
-        .expect("activity should be created");
-    let earlier = create(&pool, "student", &activity("2026-11-01", Some("inicio")))
-        .await
-        .expect("activity should be created");
+    let later = create(
+        &pool,
+        "student",
+        &activity(datetime!(2026-11-02 10:00), None),
+    )
+    .await
+    .expect("activity should be created");
+    let earlier = create(
+        &pool,
+        "student",
+        &activity(datetime!(2026-11-01 10:00), Some("inicio")),
+    )
+    .await
+    .expect("activity should be created");
     assert_eq!(later.descripcion, None);
     assert_eq!(earlier.descripcion.as_deref(), Some("inicio"));
+    let stored: (String, String) =
+        sqlx::query_as("SELECT FechaInicio, FechaFin FROM Actividad WHERE idActividad = ?")
+            .bind(later.id)
+            .fetch_one(&pool)
+            .await
+            .expect("activity dates should be stored");
+    assert_eq!(
+        stored,
+        (
+            "2026-11-02T10:00:00".to_owned(),
+            "2026-11-02T11:00:00".to_owned()
+        )
+    );
 
     let listed = list(&pool, "student")
         .await
@@ -62,11 +83,11 @@ async fn activity_crud_preserves_optional_description_and_orders_results() {
         &pool,
         "student",
         later.id,
-        &activity("2026-11-03", Some("actualizada")),
+        &activity(datetime!(2026-11-03 10:00), Some("actualizada")),
     )
     .await
     .expect("activity should be updated");
-    assert_eq!(updated.fecha, "2026-11-03");
+    assert_eq!(updated.fecha_inicio, datetime!(2026-11-03 10:00));
     assert_eq!(updated.descripcion.as_deref(), Some("actualizada"));
     assert_eq!(
         get(&pool, "student", later.id)
@@ -91,9 +112,13 @@ async fn activity_completion_is_separate_from_crud_and_starts_false() {
     let pool = database().await;
     add_student(&pool, "student").await;
 
-    let created = create(&pool, "student", &activity("2026-11-01", None))
-        .await
-        .expect("activity should be created");
+    let created = create(
+        &pool,
+        "student",
+        &activity(datetime!(2026-11-01 10:00), None),
+    )
+    .await
+    .expect("activity should be created");
     assert!(!created.completa, "creation starts as not completed");
     assert!(
         !get(&pool, "student", created.id)
@@ -108,9 +133,14 @@ async fn activity_completion_is_separate_from_crud_and_starts_false() {
             .completa
     );
 
-    let updated = update(&pool, "student", created.id, &activity("2026-11-02", None))
-        .await
-        .expect("activity should be updated");
+    let updated = update(
+        &pool,
+        "student",
+        created.id,
+        &activity(datetime!(2026-11-02 10:00), None),
+    )
+    .await
+    .expect("activity should be updated");
     assert!(
         !updated.completa,
         "editing the activity keeps its completion state"
@@ -131,7 +161,7 @@ async fn activity_completion_is_separate_from_crud_and_starts_false() {
         &pool,
         "student",
         created.id,
-        &activity("2026-11-03", Some("sigue hecha")),
+        &activity(datetime!(2026-11-03 10:00), Some("sigue hecha")),
     )
     .await
     .expect("activity should be updated");
@@ -150,7 +180,12 @@ async fn activity_completion_is_separate_from_crud_and_starts_false() {
 async fn activity_operations_report_missing_students_and_activity_links() {
     let pool = database().await;
     assert!(matches!(
-        create(&pool, "missing", &activity("2026-11-01", None)).await,
+        create(
+            &pool,
+            "missing",
+            &activity(datetime!(2026-11-01 10:00), None)
+        )
+        .await,
         Err(ActivityDbError::StudentNotFound)
     ));
     assert!(
@@ -164,7 +199,13 @@ async fn activity_operations_report_missing_students_and_activity_links() {
         Err(ActivityDbError::ActivityNotFound)
     ));
     assert!(matches!(
-        update(&pool, "missing", 1, &activity("2026-11-01", None)).await,
+        update(
+            &pool,
+            "missing",
+            1,
+            &activity(datetime!(2026-11-01 10:00), None)
+        )
+        .await,
         Err(ActivityDbError::ActivityNotFound)
     ));
     assert!(matches!(
@@ -182,9 +223,13 @@ async fn deleting_one_students_link_keeps_activity_used_by_another_student() {
     let pool = database().await;
     add_student(&pool, "student-one").await;
     add_student(&pool, "student-two").await;
-    let created = create(&pool, "student-one", &activity("2026-11-01", None))
-        .await
-        .expect("activity should be created");
+    let created = create(
+        &pool,
+        "student-one",
+        &activity(datetime!(2026-11-01 10:00), None),
+    )
+    .await
+    .expect("activity should be created");
     sqlx::query(
         "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
          VALUES ('student-two', ?, FALSE)",
@@ -222,7 +267,7 @@ async fn activity_repository_propagates_schema_errors() {
         .execute(&pool)
         .await
         .expect("activity relationship table should be dropped");
-    let value = activity("2026-11-01", None);
+    let value = activity(datetime!(2026-11-01 10:00), None);
 
     assert!(matches!(
         list(&pool, "student").await,
