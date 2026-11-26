@@ -128,7 +128,7 @@ CREATE TABLE Actividad_Tiene_Picto (
     idPict INTEGER,
     idActividad INTEGER,
     Orden INTEGER NOT NULL,
-    PRIMARY KEY (idPict, idActividad),
+    PRIMARY KEY (idPict, idActividad, Orden),
     FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad)
 );
 
