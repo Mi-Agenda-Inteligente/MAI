@@ -17,15 +17,24 @@ CREATE TABLE Alumno (
 );
 
 
--- CREATE TABLE Opciones_Personalizacion (
---     idOpc INTEGER PRIMARY KEY AUTOINCREMENT,
---     configuracion_1 BOOLEAN
--- );
---
---
+CREATE TABLE Opciones_Personalizacion (
+    idOpc INTEGER PRIMARY KEY AUTOINCREMENT,
+    Confeti BOOLEAN,
+    tamano_letra BOOLEAN,
+    tema TEXT,
+    recordatorio BOOLEAN
+);
+
+
 CREATE TABLE Opciones_Accesibilidad (
      idAcc INTEGER PRIMARY KEY AUTOINCREMENT,
-     independencia BOOLEAN
+     independencia BOOLEAN,
+     menos_estimulos BOOLEAN,
+     alumno_pictogramas BOOLEAN,
+     alumno_texto BOOLEAN, --si ambas estan activadas se muestran las 2 al crear tareas
+     contraste_alto BOOLEAN,
+     transiciones_lentas BOOLEAN
+
 );
 
 
@@ -38,13 +47,13 @@ CREATE TABLE Alumno_Tiene_Opciones_Accesibilidad (
 );
 
 
--- CREATE TABLE Alumno_Tiene_Opciones_Personalizacion (
---     idAlum TEXT,
---     idOpc INTEGER,
---     PRIMARY KEY (idAlum, idOpc),
---     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
---     FOREIGN KEY (idOpc) REFERENCES Opciones_Personalizacion(idOpc)
--- );
+ CREATE TABLE Alumno_Tiene_Opciones_Personalizacion (
+     idAlum TEXT,
+     idOpc INTEGER,
+     PRIMARY KEY (idAlum, idOpc),
+     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
+     FOREIGN KEY (idOpc) REFERENCES Opciones_Personalizacion(idOpc)
+ );
 
 
 CREATE TABLE Tutor (
