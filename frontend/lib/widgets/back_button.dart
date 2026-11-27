@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-// Botón de "Volver" para la esquina superior izquierda del AppBar. Se ve
-// claramente como botón (caja con borde) y se pone rojo al pasar el ratón
-// por encima, al pulsarlo o al llegar a él con el teclado.
+// Botón de "Volver" para la esquina superior izquierda del AppBar. Es grande,
+// de un rojo pastel y se pone rojo chillón al pasar el ratón por encima, al
+// pulsarlo o al llegar a él con el teclado.
 class AppBackButton extends StatelessWidget {
   // Ancho que debe reservar el AppBar para este botón (leadingWidth).
-  static const double width = 72;
+  static const double width = 88;
 
   // Qué hacer al pulsarlo. Si es null, el botón se ve desactivado.
   final VoidCallback? onPressed;
@@ -15,53 +15,51 @@ class AppBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // Rojo oscuro: el icono blanco encima tiene un contraste de unos 5,6:1.
-    const red = Color(0xFFC62828);
+
+    // Rojo pastel (reposo) y rojo chillón (hover / pulsado / foco).
+    const pastelRed = Color(0xFFFFCDD2);
+    const pastelRedBorder = Color(0xFFEF9A9A);
+    const vividRed = Color(0xFFFF1744);
+    const darkRed = Color(0xFFB71C1C);
+
+    bool isHot(Set<WidgetState> states) =>
+        states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.pressed) ||
+            states.contains(WidgetState.focused);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: IconButton(
         tooltip: 'Volver',
-        iconSize: 28,
+        iconSize: 36,
         onPressed: onPressed,
         icon: const Icon(Icons.arrow_back_rounded),
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+          minimumSize: const WidgetStatePropertyAll(Size(64, 64)),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           ),
-          // Fondo: pastel normal y rojo si el ratón está encima, se pulsa o
-          // tiene el foco del teclado.
+          // Fondo: rojo pastel en reposo, rojo chillón en hover/pulsado/foco.
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) {
               return scheme.surfaceContainerHighest;
             }
-            if (states.contains(WidgetState.hovered) ||
-                states.contains(WidgetState.pressed) ||
-                states.contains(WidgetState.focused)) {
-              return red;
-            }
-            return scheme.primaryContainer;
+            return isHot(states) ? vividRed : pastelRed;
           }),
-          // Icono: blanco sobre el rojo y del color principal el resto del tiempo.
+          // Icono: rojo oscuro sobre el pastel y blanco sobre el rojo chillón.
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) {
               return scheme.onSurface.withAlpha(97);
             }
-            if (states.contains(WidgetState.hovered) ||
-                states.contains(WidgetState.pressed) ||
-                states.contains(WidgetState.focused)) {
-              return Colors.white;
-            }
-            return scheme.primary;
+            return isHot(states) ? Colors.white : darkRed;
           }),
-          // Borde: es lo que hace que se note que es un botón.
+          // Borde: refuerza que se vea como botón.
           side: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) return null;
-            final hot = states.contains(WidgetState.hovered) ||
-                states.contains(WidgetState.pressed) ||
-                states.contains(WidgetState.focused);
-            return BorderSide(color: hot ? red : scheme.primary, width: 2);
+            return BorderSide(
+              color: isHot(states) ? vividRed : pastelRedBorder,
+              width: 2.5,
+            );
           }),
         ),
       ),
