@@ -17,7 +17,11 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
+import '../widgets/login_pictos.dart';
 import 'student_accessibility_screen.dart';
+
+// Cómo va a entrar el alumno que crea el profesor.
+enum _CredentialMode { pictos, text }
 
 // Alta de usuario para la administradora (HU-38) y, en modo `studentOnly`,
 // para el profesor (solo alumnos).
@@ -25,6 +29,13 @@ import 'student_accessibility_screen.dart';
 // - Si el rol es Alumno, el botón es "Siguiente": lleva a la pantalla de
 //   opciones de accesibilidad, y la cuenta se crea allí.
 // - Con cualquier otro rol, el botón es "Crear usuario" y crea la cuenta aquí.
+// - En modo profesor (studentOnly), lo primero que se elige es cómo va a
+//   entrar el alumno: con pictogramas o con texto.
+//   · Con pictogramas: usuario y contraseña se eligen como los usa el alumno
+//     para entrar (login con pictogramas). Se traducen a texto con
+//     loginTextOf, así que la cuenta creada aquí es la misma con la que el
+//     alumno entra allí.
+//   · Con texto: usuario y contraseña se escriben, como siempre.
 // Al crear el usuario se cierra devolviendo `true`, para que el listado se recargue.
 class UserFormScreen extends StatefulWidget {
   // Si es true (profesor), solo se pueden crear alumnos: el rol va fijado
@@ -45,6 +56,15 @@ class _UserFormScreenState extends State<UserFormScreen> {
   final _password = TextEditingController();
   final _className = TextEditingController();
 
+  // Modo profesor: pictogramas elegidos para el usuario y la contraseña
+  // (posiciones de loginPictos).
+  List<int> _userPictos = [];
+  List<int> _passPictos = [];
+
+  // Modo profesor: cómo va a entrar el alumno (null = todavía sin elegir; es
+  // lo primero que se pregunta).
+  _CredentialMode? _mode;
+
   // Rol elegido (null hasta que se elige uno).
   UserRole? _role;
 
@@ -63,6 +83,22 @@ class _UserFormScreenState extends State<UserFormScreen> {
 
   // Los alumnos pasan por la pantalla de accesibilidad antes de crearse.
   bool get _isStudent => _role == UserRole.student;
+
+  // true si el profesor ha elegido crear la cuenta con pictogramas.
+  bool get _usesPictos =>
+      widget.studentOnly && _mode == _CredentialMode.pictos;
+
+  // La pregunta inicial y la creación con pictogramas van centradas (es para
+  // tablet). La creación con texto y la de la administradora, a la izquierda.
+  bool get _centerLayout =>
+      widget.studentOnly && _mode != _CredentialMode.text;
+
+  // Usuario y contraseña tal y como se envían a la API. Con pictogramas
+  // salen de ellos; si no, de lo escrito.
+  String get _usernameValue =>
+      _usesPictos ? loginTextOf(_userPictos) : _username.text.trim();
+  String get _passwordValue =>
+      _usesPictos ? loginTextOf(_passPictos) : _password.text;
 
   // endregion
 
@@ -107,9 +143,21 @@ class _UserFormScreenState extends State<UserFormScreen> {
   Future<void> _next() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    // Modo profesor: hacen falta todos los pictogramas de usuario y contraseña.
+    if (_usesPictos &&
+        (_userPictos.length != loginPictoLength ||
+            _passPictos.length != loginPictoLength)) {
+      setState(
+            () => _error =
+        'Elige $loginPictoLength pictogramas para el usuario y '
+            '$loginPictoLength para la contraseña.',
+      );
+      return;
+    }
+
     setState(() => _error = null);
     final session = context.read<Session>();
-    final username = _username.text.trim();
+    final username = _usernameValue;
 
     // La administradora comprueba aquí que el nombre esté libre. El profesor
     // no puede consultar GET /users, así que se lo salta: si el nombre existe,
@@ -143,7 +191,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
     // La cuenta se crea al confirmar en la segunda pantalla, con lo escrito
     // aquí y las opciones de accesibilidad que se elijan allí.
     final api = session.api;
-    final password = _password.text;
+    final password = _passwordValue;
 
     final created = await context.push<bool>(
       widget.studentOnly
@@ -164,7 +212,10 @@ class _UserFormScreenState extends State<UserFormScreen> {
             // 409 y 400 se arreglan en la primera pantalla: se avisa de ello.
             if (e.statusCode == 409) {
               throw ApiException(
-                'Ya existe un usuario con ese nombre. '
+                _usesPictos
+                    ? 'Ya existe un alumno con ese usuario. '
+                    'Vuelve atrás y elige otros pictogramas.'
+                    : 'Ya existe un usuario con ese nombre. '
                     'Vuelve atrás y prueba con otro.',
                 statusCode: 409,
               );
@@ -196,7 +247,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
     });
 
     final session = context.read<Session>();
-    final username = _username.text.trim();
+    final username = _usernameValue;
 
     try {
       final api = session.api;
@@ -212,7 +263,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
 
       await api.createUser(
         username: username,
-        password: _password.text,
+        password: _passwordValue,
         role: _role!.apiName,
       );
       if (!mounted) return;
@@ -245,51 +296,95 @@ class _UserFormScreenState extends State<UserFormScreen> {
       body: SafeArea(
         // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
-          alignment: Alignment.topLeft,
+          alignment: _centerLayout ? Alignment.topCenter : Alignment.topLeft,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            // Con pictogramas hace falta más ancho para poner usuario y
+            // contraseña uno al lado del otro.
+            constraints: BoxConstraints(maxWidth: _usesPictos ? 1100 : 600),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Form(
                 key: _formKey,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: _centerLayout
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
                   children: [
-                    //Si el desplegable siguiera visible, el profesor podría cambiarlo a “Administradora”, y aunque la API
-                    // lo rechazaría, la pantalla estaría ofreciendo algo que no puede hacer.
-                    if (!widget.studentOnly) ...[
-                      _buildRoleField(),
-                      const SizedBox(height: 16),
-                    ],
-                    _buildUsernameField(),
-                    const SizedBox(height: 16),
-                    _buildPasswordField(),
-                    if (_asksClass) ...[
-                      const SizedBox(height: 16),
-                      _buildClassField(),
-                    ],
-
-                    // region Campos del prototipo que la API aún no tiene
-                    // TODO: foto del usuario (la API admite `foto` en base64,
-                    //  falta decidir cómo se elige).
-                    // TODO: nombre y correo (la API solo tiene `username`).
-                    // TODO: ajustes por defecto, tipografía y colores (HU-21).
-                    // endregion
-
-                    const SizedBox(height: 24),
-                    if (_error != null) ...[
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          _error!,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.error,
+                    // Profesor: lo primero es elegir cómo va a entrar el
+                    // alumno (con pictogramas o con texto).
+                    if (widget.studentOnly && _mode == null)
+                      ..._buildModeChooser(theme)
+                    else ...[
+                      // Profesor: permite volver a cambiar la forma de entrar.
+                      if (widget.studentOnly) ...[
+                        Align(
+                          alignment: _usesPictos
+                              ? Alignment.center
+                              : Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => setState(() {
+                              _mode = null;
+                              _error = null;
+                            }),
+                            icon: const Icon(Icons.swap_horiz),
+                            label: Text(
+                              _usesPictos
+                                  ? 'Cambiar: crear con texto'
+                                  : 'Cambiar: crear con pictogramas',
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 8),
+                      ],
+
+                      //Si el desplegable siguiera visible, el profesor podría cambiarlo a “Administradora”, y aunque la API
+                      // lo rechazaría, la pantalla estaría ofreciendo algo que no puede hacer.
+                      if (!widget.studentOnly) ...[
+                        _buildRoleField(),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Con pictogramas: usuario y contraseña con pictogramas.
+                      // Con texto (o administradora): escritos.
+                      if (_usesPictos)
+                        ..._buildPictoCredentials(theme)
+                      else ...[
+                        _buildUsernameField(),
+                        const SizedBox(height: 16),
+                        _buildPasswordField(),
+                      ],
+                      if (_asksClass) ...[
+                        const SizedBox(height: 16),
+                        _buildClassField(),
+                      ],
+
+                      // region Campos del prototipo que la API aún no tiene
+                      // TODO: foto del usuario (la API admite `foto` en base64,
+                      //  falta decidir cómo se elige).
+                      // TODO: nombre y correo (la API solo tiene `username`).
+                      // TODO: ajustes por defecto, tipografía y colores (HU-21).
+                      // endregion
+
+                      const SizedBox(height: 24),
+                      if (_error != null) ...[
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _error!,
+                            textAlign: _usesPictos
+                                ? TextAlign.center
+                                : TextAlign.start,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      _buildButtons(),
                     ],
-                    _buildButtons(),
                   ],
                 ),
               ),
@@ -298,6 +393,125 @@ class _UserFormScreenState extends State<UserFormScreen> {
         ),
       ),
     );
+  }
+
+  // Modo profesor: dos selectores de pictogramas, uno para el usuario y otro
+  // para la contraseña. Se enseña la traducción a texto de los dos, porque
+  // el profesor tiene que saber con qué combinación entrará el alumno (en
+  // el login del alumno la contraseña no se enseña).
+  //
+  // En tablet (ancho suficiente) van uno al lado del otro: el usuario a la
+  // izquierda y la contraseña a la derecha. Si la pantalla es estrecha, uno
+  // debajo del otro.
+  List<Widget> _buildPictoCredentials(ThemeData theme) {
+    final user = _buildCredentialBlock(
+      theme,
+      title: 'Pictogramas del usuario',
+      textLabel: 'Usuario',
+      value: _userPictos,
+      onChanged: (list) => setState(() {
+        _error = null;
+        _userPictos = list;
+      }),
+    );
+    final password = _buildCredentialBlock(
+      theme,
+      title: 'Pictogramas de la contraseña',
+      textLabel: 'Contraseña',
+      value: _passPictos,
+      onChanged: (list) => setState(() {
+        _error = null;
+        _passPictos = list;
+      }),
+    );
+
+    return [
+      LayoutBuilder(
+        builder: (context, constraints) {
+          // Cada bloque necesita unos 340 px (tres casillas y el botón de
+          // borrar), más 32 px de separación.
+          if (constraints.maxWidth >= 720) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: user),
+                const SizedBox(width: 32),
+                Expanded(child: password),
+              ],
+            );
+          }
+          return Column(
+            children: [user, const SizedBox(height: 40), password],
+          );
+        },
+      ),
+    ];
+  }
+
+  // Título y selector de pictogramas de un campo (usuario o contraseña).
+  Widget _buildCredentialBlock(
+      ThemeData theme, {
+        required String title,
+        required String textLabel,
+        required List<int> value,
+        required ValueChanged<List<int>> onChanged,
+      }) {
+    return Column(
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: theme.textTheme.titleLarge,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 16),
+        PictoSequencePicker(
+          value: value,
+          onChanged: onChanged,
+          enabled: !_saving,
+          textLabel: textLabel,
+        ),
+      ],
+    );
+  }
+
+  // Modo profesor, lo primero que se ve: elegir cómo va a entrar el alumno.
+  List<Widget> _buildModeChooser(ThemeData theme) {
+    return [
+      Semantics(
+        header: true,
+        child: Text(
+          '¿Cómo va a entrar el alumno?',
+          style: theme.textTheme.titleLarge,
+        ),
+      ),
+      const SizedBox(height: 24),
+      FilledButton.icon(
+        onPressed: () => setState(() => _mode = _CredentialMode.pictos),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(double.infinity, 72),
+        ),
+        icon: const Icon(Icons.image, size: 28),
+        label: const Text('Con pictogramas'),
+      ),
+      const SizedBox(height: 16),
+      FilledButton.tonalIcon(
+        onPressed: () => setState(() => _mode = _CredentialMode.text),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(double.infinity, 72),
+        ),
+        icon: const Icon(Icons.keyboard, size: 28),
+        label: const Text('Con texto'),
+      ),
+      const SizedBox(height: 24),
+      TextButton(
+        onPressed: () => context.pop(),
+        style: TextButton.styleFrom(minimumSize: const Size(0, 56)),
+        child: const Text('Cancelar'),
+      ),
+    ];
   }
 
   // Desplegable de rol.
@@ -365,6 +579,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
   // con cualquier otro rol, "Crear usuario".
   Widget _buildButtons() {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         FilledButton(
           onPressed: _saving ? null : (_isStudent ? _next : _submit),

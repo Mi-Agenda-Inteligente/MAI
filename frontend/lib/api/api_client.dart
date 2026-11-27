@@ -290,11 +290,21 @@ class ApiClient {
 
   // region Actividades
 
-  // Formato que se envía a la API. La API solo dice "string", así que esto
-  // está por confirmar con el backend. Si cambia, solo hay que tocar estos
-  // dos métodos.
+  // Formato que se envía a la API: fecha y hora juntas en ISO, sin zona
+  // horaria ("2026-11-04T08:30:00"). Si cambia, solo hay que tocar estos
+  // métodos.
 
-  /// Fecha como la espera la API: "04/11/26" (DD/MM/AA).
+  /// Fecha y hora para ENVIAR a la API, juntas: "2026-11-04T08:30:00".
+  static String formatApiDateTime(DateTime date, int hour, int minute) {
+    final y = date.year.toString().padLeft(4, '0');
+    final mo = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    final h = hour.toString().padLeft(2, '0');
+    final mi = minute.toString().padLeft(2, '0');
+    return '$y-$mo-${d}T$h:$mi:00';
+  }
+
+  /// Fecha para MOSTRAR en pantalla: "04/11/26" (DD/MM/AA).
   static String formatDate(DateTime date) {
     final d = date.day.toString().padLeft(2, '0');
     final m = date.month.toString().padLeft(2, '0');
@@ -321,19 +331,19 @@ class ApiClient {
     return list.cast<Map<String, dynamic>>();
   }
 
-  /// GET /alum/{id}/act/{idAct} -> { id, fecha, hora_inicio, hora_final,
-  /// descripcion, pictogramas, completa }
+  /// GET /alum/{id}/act/{idAct} -> { id, fecha_inicio, fecha_fin,
+  /// descripcion, pictogramas, completa } (las fechas llevan también la hora)
   Future<Map<String, dynamic>> getActivity(String studentId, int activityId) {
     return _getJson('/alum/$studentId/act/$activityId');
   }
 
   /// POST /alum/{id}/act. Crea una actividad (HU-31 y HU-25) y devuelve la
-  /// actividad creada (201). `date`, `start` y `end` ya van con el formato de
-  /// la API (ver formatDate y formatTime). `pictogramas` son ids de ARASAAC.
+  /// actividad creada (201). `start` y `end` son fecha y hora juntas, ya con
+  /// el formato de la API (ver formatApiDateTime). `pictogramas` son ids de
+  /// ARASAAC.
   Future<Map<String, dynamic>> createActivity(
       String studentId, {
         required List<int> pictogramas,
-        required String date,
         required String start,
         required String end,
         String? description,
@@ -342,9 +352,7 @@ class ApiClient {
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act'),
         headers: _headers,
-        body: jsonEncode(
-          _activityBody(pictogramas, date, start, end, description),
-        ),
+        body: jsonEncode(_activityBody(pictogramas, start, end, description)),
       ),
     );
     _check(res);
@@ -357,7 +365,6 @@ class ApiClient {
       String studentId,
       int activityId, {
         required List<int> pictogramas,
-        required String date,
         required String start,
         required String end,
         String? description,
@@ -366,9 +373,7 @@ class ApiClient {
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act/$activityId'),
         headers: _headers,
-        body: jsonEncode(
-          _activityBody(pictogramas, date, start, end, description),
-        ),
+        body: jsonEncode(_activityBody(pictogramas, start, end, description)),
       ),
     );
     _check(res);
@@ -411,18 +416,17 @@ class ApiClient {
   /// campos son los de la API.
   Map<String, dynamic> _activityBody(
       List<int> pictogramas,
-      String date,
       String start,
       String end,
       String? description,
       ) {
     return {
-      // Obligatorio en la API. Se envía siempre, aunque esté vacía, para
-      // que al editar se puedan quitar todos los pictogramas.
+      // Se envía siempre, aunque esté vacía, para que al editar se puedan
+      // quitar todos los pictogramas.
       'pictogramas': pictogramas,
-      'fecha': date,
-      'hora_inicio': start,
-      'hora_final': end,
+      // Fecha y hora juntas: "2026-11-03T10:00:00".
+      'fecha_inicio': start,
+      'fecha_fin': end,
       // La descripción es opcional: solo se envía si tiene texto.
       if (description != null && description.isNotEmpty)
         'descripcion': description,

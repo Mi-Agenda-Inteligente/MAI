@@ -20,9 +20,12 @@ class Activity implements Comparable<Activity> {
   final List<int> titlePictos; // Ids de ARASAAC del título.
   final String description; // Resto del texto guardado (puede ser vacío).
   final List<int> descriptionPictos; // Ids de ARASAAC de la descripción.
-  final DateTime date; // Día de la actividad (la API lo llama "fecha").
-  final String start; // Hora de inicio, "08:30" (API: "hora_inicio").
-  final String end; // Hora de fin, "09:00" (API: "hora_final").
+  // La API manda fecha y hora juntas ("fecha_inicio" y "fecha_fin"); aquí se
+  // separan en día y hora para usarlos más cómodamente.
+  final DateTime startDate; // Día de inicio (sin hora).
+  final DateTime endDate; // Día de fin (sin hora).
+  final String start; // Hora de inicio, "08:30".
+  final String end; // Hora de fin, "09:00".
   final bool done; // API: "completa".
 
   const Activity({
@@ -31,7 +34,8 @@ class Activity implements Comparable<Activity> {
     this.titlePictos = const [],
     this.description = '',
     this.descriptionPictos = const [],
-    required this.date,
+    required this.startDate,
+    required this.endDate,
     required this.start,
     required this.end,
     this.done = false,
@@ -47,8 +51,21 @@ class Activity implements Comparable<Activity> {
     return 'Actividad';
   }
 
+  // true si la actividad empieza y acaba el mismo día.
+  bool get isSingleDay => startDate == endDate;
+
   // Fecha para mostrar, con el mismo formato que usa la API ("04/11/26").
-  String get dateLabel => ApiClient.formatDate(date);
+  // Si abarca varios días, se muestra el rango: "04/11/26 - 06/11/26".
+  String get dateLabel => isSingleDay
+      ? ApiClient.formatDate(startDate)
+      : '${ApiClient.formatDate(startDate)} - ${ApiClient.formatDate(endDate)}';
+
+  // true si la actividad está activa en el día indicado (entre el día de
+  // inicio y el de fin, ambos incluidos).
+  bool occursOn(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return !d.isBefore(startDate) && !d.isAfter(endDate);
+  }
 
   // Horas para mostrar: "08:30 - 09:00".
   String get timeRange => '${_short(start)} - ${_short(end)}';
@@ -73,15 +90,20 @@ class Activity implements Comparable<Activity> {
     final descriptionPictos =
     sep == -1 ? const <int>[] : ids.sublist(sep + 1);
 
+    // La API manda fecha y hora juntas: "2026-11-03T10:00:00".
+    final startAt = _parseDateTime(json['fecha_inicio'] as String);
+    final endAt = _parseDateTime(json['fecha_fin'] as String);
+
     return Activity(
       id: json['id'] as int,
       title: title.trim(),
       titlePictos: titlePictos,
       description: description.trim(),
       descriptionPictos: descriptionPictos,
-      date: _parseDate(json['fecha'] as String),
-      start: json['hora_inicio'] as String,
-      end: json['hora_final'] as String,
+      startDate: DateTime(startAt.year, startAt.month, startAt.day),
+      endDate: DateTime(endAt.year, endAt.month, endAt.day),
+      start: _hhmm(startAt),
+      end: _hhmm(endAt),
       done: json['completa'] == true,
     );
   }
@@ -128,16 +150,28 @@ class Activity implements Comparable<Activity> {
     return DateTime.fromMillisecondsSinceEpoch(0);
   }
 
+  // Convierte "2026-11-03T10:00:00" en fecha y hora. Si no se reconoce, se
+  // prueba con el formato antiguo ("04/11/26").
+  static DateTime _parseDateTime(String value) {
+    return DateTime.tryParse(value) ?? _parseDate(value);
+  }
+
+  // Hora de una fecha como "08:30".
+  static String _hhmm(DateTime t) {
+    return '${t.hour.toString().padLeft(2, '0')}:'
+        '${t.minute.toString().padLeft(2, '0')}';
+  }
+
   // endregion
 
   // region Orden
 
-  // Ordena por fecha y, dentro del mismo día, por hora de inicio.
+  // Ordena por día de inicio y, dentro del mismo día, por hora de inicio.
   // Se compara como fecha y minutos, no como texto: con "DD/MM/AA" el
   // orden alfabético saldría mal.
   @override
   int compareTo(Activity other) {
-    final byDate = date.compareTo(other.date);
+    final byDate = startDate.compareTo(other.startDate);
     if (byDate != 0) return byDate;
     final byStart = _minutes(start).compareTo(_minutes(other.start));
     if (byStart != 0) return byStart;
@@ -165,7 +199,8 @@ class Activity implements Comparable<Activity> {
       titlePictos: titlePictos,
       description: description,
       descriptionPictos: descriptionPictos,
-      date: date,
+      startDate: startDate,
+      endDate: endDate,
       start: start,
       end: end,
       done: done ?? this.done,

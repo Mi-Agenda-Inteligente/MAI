@@ -49,8 +49,9 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   final _description = TextEditingController();
   List<Picto> _descriptionPictos = [];
 
-  // Día y horas. Las horas empiezan en 08:00 - 09:00.
-  late DateTime _date;
+  // Día de inicio, día de fin y horas. Las horas empiezan en 08:00 - 09:00.
+  late DateTime _startDate;
+  late DateTime _endDate;
   TimeOfDay _start = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 9, minute: 0);
 
@@ -78,13 +79,15 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       _titlePictos = a.titlePictos.map(Picto.fromId).toList();
       _description.text = a.description;
       _descriptionPictos = a.descriptionPictos.map(Picto.fromId).toList();
-      _date = a.date;
+      _startDate = a.startDate;
+      _endDate = a.endDate;
       _start = _toTimeOfDay(a.start);
       _end = _toTimeOfDay(a.end);
     } else {
-      // Alta: el día empieza en hoy.
+      // Alta: los dos días empiezan en hoy.
       final now = DateTime.now();
-      _date = DateTime(now.year, now.month, now.day);
+      _startDate = DateTime(now.year, now.month, now.day);
+      _endDate = _startDate;
     }
   }
 
@@ -97,16 +100,32 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
   // endregion
 
-  // region Día y horas
+  // region Días y horas
 
-  Future<void> _pickDate() async {
+  Future<void> _pickStartDate() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
+      initialDate: _startDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked == null) return;
+    setState(() {
+      _startDate = picked;
+      // Si el inicio pasa del fin, el fin se mueve con él.
+      if (_endDate.isBefore(_startDate)) _endDate = _startDate;
+    });
+  }
+
+  Future<void> _pickEndDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _endDate,
+      // El fin no puede ser antes del inicio.
+      firstDate: _startDate,
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) setState(() => _endDate = picked);
   }
 
   // "08:30" (o "08:30:00") -> TimeOfDay.
@@ -137,7 +156,14 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       );
       return;
     }
-    if (_minutes(_end) <= _minutes(_start)) {
+    if (_endDate.isBefore(_startDate)) {
+      setState(
+            () => _error = 'El día de fin no puede ser antes del de inicio.',
+      );
+      return;
+    }
+    // La hora de fin solo se compara con la de inicio si es el mismo día.
+    if (_endDate == _startDate && _minutes(_end) <= _minutes(_start)) {
       setState(
             () => _error = 'La hora de fin tiene que ser después de la de inicio.',
       );
@@ -151,10 +177,17 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
     try {
       final api = context.read<Session>().api;
-      // Formato de la API (se define en ApiClient.formatDate y formatTime).
-      final dateText = ApiClient.formatDate(_date);
-      final startText = ApiClient.formatTime(_start.hour, _start.minute);
-      final endText = ApiClient.formatTime(_end.hour, _end.minute);
+      // La API recibe fecha y hora juntas: "2026-11-03T10:00:00".
+      final startText = ApiClient.formatApiDateTime(
+        _startDate,
+        _start.hour,
+        _start.minute,
+      );
+      final endText = ApiClient.formatApiDateTime(
+        _endDate,
+        _end.hour,
+        _end.minute,
+      );
 
       // La API solo tiene un texto y una lista de ids, así que se juntan
       // título y descripción (ver Activity.encodeText y Activity.encodePictos).
@@ -170,7 +203,6 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
           widget.studentId,
           pictogramas: pictogramas,
           description: text,
-          date: dateText,
           start: startText,
           end: endText,
         );
@@ -180,7 +212,6 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
           existing.id,
           pictogramas: pictogramas,
           description: text,
-          date: dateText,
           start: startText,
           end: endText,
         );
@@ -258,12 +289,27 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Día.
-                _PickerButton(
-                  icon: Icons.calendar_today,
-                  label: 'Día',
-                  value: ApiClient.formatDate(_date),
-                  onPressed: _pickDate,
+                // Día de inicio y de fin.
+                Row(
+                  children: [
+                    Expanded(
+                      child: _PickerButton(
+                        icon: Icons.calendar_today,
+                        label: 'Desde',
+                        value: ApiClient.formatDate(_startDate),
+                        onPressed: _pickStartDate,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _PickerButton(
+                        icon: Icons.event,
+                        label: 'Hasta',
+                        value: ApiClient.formatDate(_endDate),
+                        onPressed: _pickEndDate,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 24),
 
@@ -337,7 +383,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
 // region Botón de selector
 
-// Botón grande que muestra lo elegido ("Día: 04/11/26") y abre su selector.
+// Botón grande que muestra lo elegido ("Desde: 04/11/26") y abre su selector.
 class _PickerButton extends StatelessWidget {
   final IconData icon;
   final String label;
