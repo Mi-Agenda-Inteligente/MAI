@@ -58,7 +58,7 @@ class AppBackButton extends StatelessWidget {
             if (states.contains(WidgetState.disabled)) return null;
             return BorderSide(
               color: isHot(states) ? vividRed : pastelRedBorder,
-              width: 2.5,
+              width: 4,
             );
           }),
         ),

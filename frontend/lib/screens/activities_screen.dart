@@ -25,8 +25,15 @@ class ActivitiesScreen extends StatefulWidget {
   State<ActivitiesScreen> createState() => _ActivitiesScreenState();
 }
 
-class _ActivitiesScreenState extends State<ActivitiesScreen> {
+class _ActivitiesScreenState extends State<ActivitiesScreen>
+    with SingleTickerProviderStateMixin {
   // region Estado
+
+  // Pestañas de la vista del alumno: 0 = actuales, 1 = completadas.
+  late final TabController _tabs = TabController(length: 2, vsync: this);
+
+  // Pestaña que se está mostrando (para redibujar solo cuando cambia).
+  int _shownTab = 0;
 
   // Actividades cargadas de la API, ordenadas por fecha y hora.
   List<Activity> _activities = [];
@@ -53,9 +60,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   // ¿Es la vista del propio alumno? (La de tutor/administradora lleva nombre.)
   bool get _studentView => widget.studentName == null;
 
-  // Actividades que se enseñan en esta lista. El alumno solo ve las
-  // pendientes: al marcar una como hecha pasa a "Tareas completadas" (HU-23,
-  // CA-02). Tutor y administradora ven todas.
+  // Actividades que se enseñan en la lista de "actuales". El alumno solo ve
+  // las pendientes: al marcar una como hecha pasa a la pestaña "Tareas
+  // completadas" (HU-23, CA-02). Tutor y administradora ven todas.
   List<Activity> get _visibleActivities =>
       _studentView ? _activities.where((a) => !a.done).toList() : _activities;
 
@@ -67,6 +74,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_updateMoreBelow);
+    _tabs.addListener(_onTabChanged);
     _load();
     // Comprueba el estado inicial, cuando ya se ha dibujado la pantalla.
     _updateMoreBelow();
@@ -74,8 +82,18 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
   @override
   void dispose() {
+    _tabs.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  // Al cambiar de pestaña se redibuja y se vuelve arriba del todo.
+  void _onTabChanged() {
+    if (_tabs.index == _shownTab) return;
+    _shownTab = _tabs.index;
+    setState(() {});
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _updateMoreBelow();
   }
 
   // endregion
@@ -375,9 +393,6 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     if (saved == true && mounted) _load();
   }
 
-  // Abre la lista de tareas completadas (HU-23, CA-02).
-  void _openCompleted() => context.push('/activities/completed');
-
   // endregion
 
   // region Interfaz
@@ -389,6 +404,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     final text = theme.textTheme;
     final staffView = widget.studentName != null;
     final background = theme.scaffoldBackgroundColor;
+
+    // Pestaña "Tareas completadas" activa (solo existe en la vista del alumno).
+    final showCompleted = !staffView && _tabs.index == 1;
 
     return Scaffold(
       appBar: AppBar(
@@ -404,6 +422,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           if (!staffView)
             TextButton(onPressed: session.logout, child: const Text('Salir')),
         ],
+        // Pestañas del alumno: la activa lleva subrayado grueso y color.
+        bottom: staffView
+            ? null
+            : TabBar(
+          controller: _tabs,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicatorWeight: 5,
+          indicatorColor: theme.colorScheme.primary,
+          labelColor: theme.colorScheme.primary,
+          unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+          labelStyle:
+          text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          unselectedLabelStyle: text.titleMedium,
+          dividerColor: theme.colorScheme.outlineVariant,
+          tabs: const [
+            Tab(text: 'Tareas actuales'),
+            Tab(text: 'Tareas completadas'),
+          ],
+        ),
       ),
       body: SafeArea(
         child: Align(
@@ -434,6 +471,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                           child: Text(
                             staffView
                                 ? 'Actividades de ${widget.studentName}'
+                                : showCompleted
+                                ? '${session.displayName}, estas son tus tareas completadas:'
                                 : '${session.displayName}, estas son tus actividades:',
                             style: text.headlineMedium,
                             textAlign: staffView
@@ -443,32 +482,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                         ),
                         const SizedBox(height: 56),
                         // Cargando, error, vacío o las tarjetas.
-                        ..._buildActivityList(staffView),
+                        ..._buildActivityList(staffView, showCompleted),
                         const SizedBox(height: 16),
-                        Align(
-                          alignment: staffView
-                              ? Alignment.centerLeft
-                              : Alignment.center,
-                          child: Semantics(
-                            button: true,
-                            label: 'Botón: añadir actividad',
-                            excludeSemantics: true,
-                            child: FilledButton.icon(
-                              onPressed: _addActivity,
-                              icon: const Icon(Icons.add, size: 28),
-                              label: const Text('Añadir'),
+                        // "Añadir" no sale en la pestaña de completadas.
+                        if (!showCompleted)
+                          Align(
+                            alignment: staffView
+                                ? Alignment.centerLeft
+                                : Alignment.center,
+                            child: Semantics(
+                              button: true,
+                              label: 'Botón: añadir actividad',
+                              excludeSemantics: true,
+                              child: FilledButton.icon(
+                                onPressed: _addActivity,
+                                icon: const Icon(Icons.add, size: 28),
+                                label: const Text('Añadir'),
+                              ),
                             ),
                           ),
-                        ),
-                        // Alumno: botón verde para ver las tareas ya hechas
-                        // (abajo a la izquierda, como en el boceto).
-                        if (!staffView) ...[
-                          const SizedBox(height: 24),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: _CompletedButton(onPressed: _openCompleted),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -519,9 +551,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   }
 
   // Contenido entre el título y el botón "Añadir": cargando, error,
-  // vacío o la lista de tarjetas. El botón "Añadir" sale siempre, también
-  // sin actividades, para poder crear la primera.
-  List<Widget> _buildActivityList(bool staffView) {
+  // vacío o la lista de tarjetas. El botón "Añadir" sale siempre en la
+  // pestaña de actuales, también sin actividades, para poder crear la primera.
+  List<Widget> _buildActivityList(bool staffView, bool showCompleted) {
     final theme = Theme.of(context);
     final align = staffView ? TextAlign.start : TextAlign.center;
 
@@ -553,6 +585,30 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           ),
         ),
         const SizedBox(height: 36),
+      ];
+    }
+
+    // Pestaña "Tareas completadas": solo las hechas, sin botones.
+    if (showCompleted) {
+      final done = _activities.where((a) => a.done).toList();
+      if (done.isEmpty) {
+        return [
+          Text(
+            'Todavía no has completado ninguna tarea.',
+            style: theme.textTheme.titleMedium,
+            textAlign: align,
+          ),
+          const SizedBox(height: 36),
+        ];
+      }
+      return [
+        for (final activity in done) ...[
+          ActivityCard(
+            key: activity.id == done.first.id ? _firstCardKey : null,
+            activity: activity,
+          ),
+          const SizedBox(height: 36),
+        ],
       ];
     }
 
@@ -602,49 +658,12 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 // endregion
 }
 
-// region Botón "Tareas completadas"
-
-// Botón verde "Tareas completadas ✓" (HU-23, CA-02). Abre la lista de las
-// tareas ya hechas. Es el verde del boceto; con texto negro el contraste es
-// de unos 9:1.
-class _CompletedButton extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _CompletedButton({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-
-    return Semantics(
-      button: true,
-      label: 'Botón: ver tareas completadas',
-      excludeSemantics: true,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: completedGreen,
-          foregroundColor: Colors.black,
-          minimumSize: const Size(0, 64),
-          textStyle: text.titleLarge,
-        ),
-        onPressed: onPressed,
-        // El check va detrás del texto, como en el boceto.
-        iconAlignment: IconAlignment.end,
-        icon: const Icon(Icons.check, size: 32),
-        label: const Text('Tareas completadas'),
-      ),
-    );
-  }
-}
-
-// endregion
-
 // region Tarjeta de actividad
 
 // Una actividad: título y descripción (con sus pictogramas), fecha, horas y
 // los botones ✓ y ✗.
 // Los tres botones son opcionales: si una acción es null, su botón no sale.
-// Así la lista de completadas puede usar la misma tarjeta sin botones.
+// Así la pestaña de completadas usa la misma tarjeta sin botones.
 class ActivityCard extends StatelessWidget {
   final Activity activity;
   final VoidCallback? onDone;
