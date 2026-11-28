@@ -204,6 +204,7 @@ pub async fn get_user(
 ///
 /// Actualiza el perfil y las opciones de accesibilidad y personalización
 /// según los datos proporcionados y los permisos del solicitante.
+/// Los alumnos solo pueden cambiar sus propias opciones de personalización.
 #[utoipa::path(
     post,
     path = "/users/{id}",
@@ -239,9 +240,17 @@ pub async fn update_user(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
+    let is_student_self = actor.id == id && matches!(target.role, crate::auth::UserRole::Alumno);
+    let can_edit_own_personalization = is_student_self
+        && user_data.opciones_personalizacion.is_some()
+        && user_data.opciones_accesibilidad.is_none()
+        && user_data.username.is_none()
+        && user_data.class.is_none()
+        && user_data.foto.is_none();
     let can_edit = is_admin
         || (actor.id == id && !matches!(target.role, crate::auth::UserRole::Alumno))
-        || (is_tutor_of_target && matches!(target.role, crate::auth::UserRole::Alumno));
+        || (is_tutor_of_target && matches!(target.role, crate::auth::UserRole::Alumno))
+        || can_edit_own_personalization;
 
     if !can_edit {
         return Err(StatusCode::FORBIDDEN);

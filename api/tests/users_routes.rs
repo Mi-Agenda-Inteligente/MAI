@@ -1285,3 +1285,45 @@ async fn updating_non_student_ignores_student_options() {
     assert!(detail["opciones_accesibilidad"].is_null());
     assert!(detail["opciones_personalizacion"].is_null());
 }
+
+#[tokio::test]
+async fn student_can_update_own_personalization_but_not_accessibility() {
+    let app = app().await;
+    let student = student_token(&app).await;
+
+    update_user_options(
+        &app,
+        &student,
+        "student-user",
+        r#"{"opciones_personalizacion":{"confeti":true,"tema":"oscuro"}}"#,
+    )
+    .await;
+
+    let detail = get_option_test_detail(&app, &student, "student-user").await;
+    assert_eq!(
+        detail["opciones_personalizacion"],
+        serde_json::json!({
+            "confeti": true,
+            "tamano_letra": false,
+            "tema": "oscuro",
+            "recordatorio": false
+        })
+    );
+    assert_eq!(detail["opciones_accesibilidad"]["independencia"], false);
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user",
+            Some(&student),
+            Some(r#"{"opciones_accesibilidad":{"independencia":true}}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    let detail = get_option_test_detail(&app, &student, "student-user").await;
+    assert_eq!(detail["opciones_accesibilidad"]["independencia"], false);
+}
