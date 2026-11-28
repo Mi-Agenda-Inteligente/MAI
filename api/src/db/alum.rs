@@ -98,10 +98,7 @@ pub async fn is_tutor_of(
     .await?)
 }
 
-pub async fn has_independence(
-    pool: &SqlitePool,
-    student_id: &str,
-) -> Result<bool, AlumDbError> {
+pub async fn has_independence(pool: &SqlitePool, student_id: &str) -> Result<bool, AlumDbError> {
     let student_exists: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
             .bind(student_id)
@@ -137,8 +134,19 @@ pub async fn get_accessibility_options(
         return Err(AlumDbError::StudentNotFound);
     }
 
-    let independencia: Option<bool> = sqlx::query_scalar(
-        "SELECT o.independencia
+    let options = sqlx::query_as::<
+        _,
+        (
+            Option<bool>,
+            Option<bool>,
+            Option<bool>,
+            Option<bool>,
+            Option<bool>,
+            Option<bool>,
+        ),
+    >(
+        "SELECT o.independencia, o.menos_estimulos, o.alumno_pictogramas,
+                o.alumno_texto, o.contraste_alto, o.transiciones_lentas
          FROM Alumno_Tiene_Opciones_Accesibilidad a
          JOIN Opciones_Accesibilidad o ON o.idAcc = a.idAcc
          WHERE a.idAlum = ?",
@@ -147,7 +155,26 @@ pub async fn get_accessibility_options(
     .fetch_optional(pool)
     .await?;
 
-    Ok(independencia.map(|independencia| OpcionesAccesibilidad { independencia }))
+    Ok(options.map(
+        |(
+            independencia,
+            menos_estimulos,
+            alumno_pictogramas,
+            alumno_texto,
+            contraste_alto,
+            transiciones_lentas,
+        )| {
+            let defaults = OpcionesAccesibilidad::default();
+            OpcionesAccesibilidad {
+                independencia: independencia.unwrap_or(defaults.independencia),
+                menos_estimulos: menos_estimulos.unwrap_or(defaults.menos_estimulos),
+                alumno_pictogramas: alumno_pictogramas.unwrap_or(defaults.alumno_pictogramas),
+                alumno_texto: alumno_texto.unwrap_or(defaults.alumno_texto),
+                contraste_alto: contraste_alto.unwrap_or(defaults.contraste_alto),
+                transiciones_lentas: transiciones_lentas.unwrap_or(defaults.transiciones_lentas),
+            }
+        },
+    ))
 }
 
 pub async fn set_accessibility_options(
@@ -173,22 +200,44 @@ pub async fn set_accessibility_options(
     .await?;
 
     if let Some(id_acc) = existing_id_acc {
-        sqlx::query("UPDATE Opciones_Accesibilidad SET independencia = ? WHERE idAcc = ?")
-            .bind(options.independencia)
-            .bind(id_acc)
-            .execute(&mut *transaction)
-            .await?;
+        sqlx::query(
+            "UPDATE Opciones_Accesibilidad
+             SET independencia = ?, menos_estimulos = ?, alumno_pictogramas = ?,
+                 alumno_texto = ?, contraste_alto = ?, transiciones_lentas = ?
+             WHERE idAcc = ?",
+        )
+        .bind(options.independencia)
+        .bind(options.menos_estimulos)
+        .bind(options.alumno_pictogramas)
+        .bind(options.alumno_texto)
+        .bind(options.contraste_alto)
+        .bind(options.transiciones_lentas)
+        .bind(id_acc)
+        .execute(&mut *transaction)
+        .await?;
     } else {
-        let res = sqlx::query("INSERT INTO Opciones_Accesibilidad (independencia) VALUES (?)")
-            .bind(options.independencia)
-            .execute(&mut *transaction)
-            .await?;
+        let res = sqlx::query(
+            "INSERT INTO Opciones_Accesibilidad
+             (independencia, menos_estimulos, alumno_pictogramas, alumno_texto,
+              contraste_alto, transiciones_lentas)
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(options.independencia)
+        .bind(options.menos_estimulos)
+        .bind(options.alumno_pictogramas)
+        .bind(options.alumno_texto)
+        .bind(options.contraste_alto)
+        .bind(options.transiciones_lentas)
+        .execute(&mut *transaction)
+        .await?;
         let id_acc = res.last_insert_rowid();
-        sqlx::query("INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)")
-            .bind(student_id)
-            .bind(id_acc)
-            .execute(&mut *transaction)
-            .await?;
+        sqlx::query(
+            "INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)",
+        )
+        .bind(student_id)
+        .bind(id_acc)
+        .execute(&mut *transaction)
+        .await?;
     }
 
     transaction.commit().await?;

@@ -164,7 +164,14 @@ async fn accessibility_options_crud_and_validation() {
     ));
 
     // Set accessibility options
-    let custom = OpcionesAccesibilidad { independencia: true };
+    let custom = OpcionesAccesibilidad {
+        independencia: true,
+        menos_estimulos: true,
+        alumno_pictogramas: true,
+        alumno_texto: false,
+        contraste_alto: true,
+        transiciones_lentas: true,
+    };
     set_accessibility_options(&pool, "student", custom)
         .await
         .expect("set options should succeed");
@@ -177,7 +184,14 @@ async fn accessibility_options_crud_and_validation() {
     );
 
     // Update options
-    let updated = OpcionesAccesibilidad { independencia: false };
+    let updated = OpcionesAccesibilidad {
+        independencia: false,
+        menos_estimulos: false,
+        alumno_pictogramas: false,
+        alumno_texto: true,
+        contraste_alto: false,
+        transiciones_lentas: false,
+    };
     set_accessibility_options(&pool, "student", updated)
         .await
         .expect("update options should succeed");

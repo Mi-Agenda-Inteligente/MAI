@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_with::{base64::Base64, serde_as};
 use utoipa::{IntoParams, ToSchema};
 
-use crate::alum::dto::OpcionesAccesibilidad;
+use crate::alum::dto::{OpcionesAccesibilidad, OpcionesPersonalizacion};
 
 /// Datos enviados por los endpoints de usuarios.
 #[serde_as]
@@ -18,8 +18,21 @@ pub struct NewUserRequest {
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
     /// Opciones de accesibilidad opcionales para un alumno.
-    #[serde(default, alias = "opcionesAccesibilidad", alias = "accessibility_options", alias = "accessibilityOptions")]
+    #[serde(
+        default,
+        alias = "opcionesAccesibilidad",
+        alias = "accessibility_options",
+        alias = "accessibilityOptions"
+    )]
     pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    /// Opciones de personalización opcionales para un alumno.
+    #[serde(
+        default,
+        alias = "opcionesPersonalizacion",
+        alias = "personalization_options",
+        alias = "personalizationOptions"
+    )]
+    pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
@@ -52,6 +65,9 @@ pub struct GetUserResponse {
     /// Opciones de accesibilidad asociadas si el usuario es un alumno.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    /// Opciones de personalización asociadas si el usuario es un alumno.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
 #[serde_as]
@@ -63,8 +79,21 @@ pub struct UpdateUserRequest {
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
     /// Opciones de accesibilidad opcionales para un alumno.
-    #[serde(default, alias = "opcionesAccesibilidad", alias = "accessibility_options", alias = "accessibilityOptions")]
+    #[serde(
+        default,
+        alias = "opcionesAccesibilidad",
+        alias = "accessibility_options",
+        alias = "accessibilityOptions"
+    )]
     pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    /// Opciones de personalización opcionales para un alumno.
+    #[serde(
+        default,
+        alias = "opcionesPersonalizacion",
+        alias = "personalization_options",
+        alias = "personalizationOptions"
+    )]
+    pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]

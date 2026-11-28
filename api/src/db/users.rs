@@ -2,7 +2,7 @@ use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::alum::dto::OpcionesAccesibilidad;
+use crate::alum::dto::{OpcionesAccesibilidad, OpcionesPersonalizacion};
 use crate::auth::UserRole;
 
 /// Usuario con los datos que necesita la administración.
@@ -22,6 +22,7 @@ pub struct UserDetailRecord {
     pub foto: Option<Vec<u8>>,
     pub class: Option<String>,
     pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
 #[derive(Debug, Error)]
@@ -51,6 +52,29 @@ pub async fn create_user(
     tutor_id: Option<&str>,
     opciones_accesibilidad: Option<OpcionesAccesibilidad>,
 ) -> std::result::Result<(), AdminDbError> {
+    create_user_with_options(
+        pool,
+        username,
+        password_hash,
+        encrypted_photo,
+        role,
+        tutor_id,
+        opciones_accesibilidad,
+        None,
+    )
+    .await
+}
+
+pub async fn create_user_with_options(
+    pool: &SqlitePool,
+    username: &str,
+    password_hash: &str,
+    encrypted_photo: Option<Vec<u8>>,
+    role: UserRole,
+    tutor_id: Option<&str>,
+    opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    opciones_personalizacion: Option<OpcionesPersonalizacion>,
+) -> std::result::Result<(), AdminDbError> {
     let user_id = Uuid::new_v4().to_string();
     let mut transaction = pool.begin().await?;
     sqlx::query("INSERT INTO Usuario (uuid, foto, Usuario, Contrasena) VALUES (?, ?, ?, ?)")
@@ -76,16 +100,49 @@ pub async fn create_user(
                     .await?;
             }
             let opciones = opciones_accesibilidad.unwrap_or_default();
-            let res = sqlx::query("INSERT INTO Opciones_Accesibilidad (independencia) VALUES (?)")
-                .bind(opciones.independencia)
-                .execute(&mut *transaction)
-                .await?;
+            let res = sqlx::query(
+                "INSERT INTO Opciones_Accesibilidad
+                 (independencia, menos_estimulos, alumno_pictogramas, alumno_texto,
+                  contraste_alto, transiciones_lentas)
+                 VALUES (?, ?, ?, ?, ?, ?)",
+            )
+            .bind(opciones.independencia)
+            .bind(opciones.menos_estimulos)
+            .bind(opciones.alumno_pictogramas)
+            .bind(opciones.alumno_texto)
+            .bind(opciones.contraste_alto)
+            .bind(opciones.transiciones_lentas)
+            .execute(&mut *transaction)
+            .await?;
             let id_acc = res.last_insert_rowid();
-            sqlx::query("INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)")
-                .bind(&user_id)
-                .bind(id_acc)
-                .execute(&mut *transaction)
-                .await?;
+            sqlx::query(
+                "INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)",
+            )
+            .bind(&user_id)
+            .bind(id_acc)
+            .execute(&mut *transaction)
+            .await?;
+            let opciones = opciones_personalizacion.unwrap_or_default();
+            let result = sqlx::query(
+                "INSERT INTO Opciones_Personalizacion
+                 (Confeti, tamano_letra, tema, recordatorio)
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(opciones.confeti)
+            .bind(opciones.tamano_letra)
+            .bind(opciones.tema)
+            .bind(opciones.recordatorio)
+            .execute(&mut *transaction)
+            .await?;
+            let id_opc = result.last_insert_rowid();
+            sqlx::query(
+                "INSERT INTO Alumno_Tiene_Opciones_Personalizacion (idAlum, idOpc)
+                 VALUES (?, ?)",
+            )
+            .bind(&user_id)
+            .bind(id_opc)
+            .execute(&mut *transaction)
+            .await?;
         }
         UserRole::Admin | UserRole::Profesor | UserRole::Familiar => {
             sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")
@@ -223,6 +280,16 @@ pub async fn get_user(
             Option<String>,
             Option<String>,
             Option<bool>,
+            Option<bool>,
+            Option<bool>,
+            Option<bool>,
+            Option<bool>,
+            Option<bool>,
+            Option<i64>,
+            Option<bool>,
+            Option<bool>,
+            Option<String>,
+            Option<bool>,
         ),
     >(
         "SELECT
@@ -248,7 +315,17 @@ pub async fn get_user(
                     WHERE cp.idProfesor = p.idTutor
                 )
             END,
-            oa.independencia
+            oa.independencia,
+            oa.menos_estimulos,
+            oa.alumno_pictogramas,
+            oa.alumno_texto,
+            oa.contraste_alto,
+            oa.transiciones_lentas,
+            op.idOpc,
+            op.Confeti,
+            op.tamano_letra,
+            op.tema,
+            op.recordatorio
          FROM Usuario u
          LEFT JOIN Alumno al ON al.idAlum = u.uuid
          LEFT JOIN Profesor p ON p.idTutor = u.uuid
@@ -256,37 +333,81 @@ pub async fn get_user(
          LEFT JOIN Administrador ad ON ad.idTutor = u.uuid
          LEFT JOIN Alumno_Tiene_Opciones_Accesibilidad atoa ON atoa.idAlum = al.idAlum
          LEFT JOIN Opciones_Accesibilidad oa ON oa.idAcc = atoa.idAcc
+         LEFT JOIN Alumno_Tiene_Opciones_Personalizacion atop ON atop.idAlum = al.idAlum
+         LEFT JOIN Opciones_Personalizacion op ON op.idOpc = atop.idOpc
          WHERE u.uuid = ?",
     )
     .bind(id)
     .fetch_optional(pool)
     .await?;
 
-    row.map(|(id, username, foto, role, class, independencia)| {
-        let role = match role.as_deref() {
-            Some("Admin") => UserRole::Admin,
-            Some("Profesor") => UserRole::Profesor,
-            Some("Familiar") => UserRole::Familiar,
-            Some("Alumno") => UserRole::Alumno,
-            None | Some(_) => {
-                return Err(AdminDbError::UnknownRole { user_id: id });
-            }
-        };
-        let opciones_accesibilidad = match role {
-            UserRole::Alumno => Some(OpcionesAccesibilidad {
-                independencia: independencia.unwrap_or_default(),
-            }),
-            _ => None,
-        };
-        Ok(UserDetailRecord {
+    row.map(
+        |(
             id,
             username,
-            role,
             foto,
+            role,
             class,
-            opciones_accesibilidad,
-        })
-    })
+            independencia,
+            menos_estimulos,
+            alumno_pictogramas,
+            alumno_texto,
+            contraste_alto,
+            transiciones_lentas,
+            id_opc,
+            confeti,
+            tamano_letra,
+            tema,
+            recordatorio,
+        )| {
+            let role = match role.as_deref() {
+                Some("Admin") => UserRole::Admin,
+                Some("Profesor") => UserRole::Profesor,
+                Some("Familiar") => UserRole::Familiar,
+                Some("Alumno") => UserRole::Alumno,
+                None | Some(_) => {
+                    return Err(AdminDbError::UnknownRole { user_id: id });
+                }
+            };
+            let opciones_accesibilidad = match role {
+                UserRole::Alumno => {
+                    let defaults = OpcionesAccesibilidad::default();
+                    Some(OpcionesAccesibilidad {
+                        independencia: independencia.unwrap_or(defaults.independencia),
+                        menos_estimulos: menos_estimulos.unwrap_or(defaults.menos_estimulos),
+                        alumno_pictogramas: alumno_pictogramas
+                            .unwrap_or(defaults.alumno_pictogramas),
+                        alumno_texto: alumno_texto.unwrap_or(defaults.alumno_texto),
+                        contraste_alto: contraste_alto.unwrap_or(defaults.contraste_alto),
+                        transiciones_lentas: transiciones_lentas
+                            .unwrap_or(defaults.transiciones_lentas),
+                    })
+                }
+                _ => None,
+            };
+            let opciones_personalizacion = match role {
+                UserRole::Alumno => Some(match id_opc {
+                    Some(_) => OpcionesPersonalizacion {
+                        confeti: confeti.unwrap_or_default(),
+                        tamano_letra: tamano_letra.unwrap_or_default(),
+                        tema,
+                        recordatorio: recordatorio.unwrap_or_default(),
+                    },
+                    None => OpcionesPersonalizacion::default(),
+                }),
+                _ => None,
+            };
+            Ok(UserDetailRecord {
+                id,
+                username,
+                role,
+                foto,
+                class,
+                opciones_accesibilidad,
+                opciones_personalizacion,
+            })
+        },
+    )
     .transpose()
 }
 
@@ -297,6 +418,29 @@ pub async fn update_user(
     encrypted_photo: Option<&[u8]>,
     class: Option<&str>,
     opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    role: UserRole,
+) -> std::result::Result<(), AdminDbError> {
+    update_user_with_options(
+        pool,
+        id,
+        username,
+        encrypted_photo,
+        class,
+        opciones_accesibilidad,
+        None,
+        role,
+    )
+    .await
+}
+
+pub async fn update_user_with_options(
+    pool: &SqlitePool,
+    id: &str,
+    username: Option<&str>,
+    encrypted_photo: Option<&[u8]>,
+    class: Option<&str>,
+    opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    opciones_personalizacion: Option<OpcionesPersonalizacion>,
     role: UserRole,
 ) -> std::result::Result<(), AdminDbError> {
     let mut transaction = pool.begin().await?;
@@ -323,22 +467,89 @@ pub async fn update_user(
         .await?;
 
         if let Some(id_acc) = existing_id_acc {
-            sqlx::query("UPDATE Opciones_Accesibilidad SET independencia = ? WHERE idAcc = ?")
-                .bind(opciones.independencia)
-                .bind(id_acc)
-                .execute(&mut *transaction)
-                .await?;
+            sqlx::query(
+                "UPDATE Opciones_Accesibilidad
+                 SET independencia = ?, menos_estimulos = ?, alumno_pictogramas = ?,
+                     alumno_texto = ?, contraste_alto = ?, transiciones_lentas = ?
+                 WHERE idAcc = ?",
+            )
+            .bind(opciones.independencia)
+            .bind(opciones.menos_estimulos)
+            .bind(opciones.alumno_pictogramas)
+            .bind(opciones.alumno_texto)
+            .bind(opciones.contraste_alto)
+            .bind(opciones.transiciones_lentas)
+            .bind(id_acc)
+            .execute(&mut *transaction)
+            .await?;
         } else {
-            let res = sqlx::query("INSERT INTO Opciones_Accesibilidad (independencia) VALUES (?)")
-                .bind(opciones.independencia)
-                .execute(&mut *transaction)
-                .await?;
+            let res = sqlx::query(
+                "INSERT INTO Opciones_Accesibilidad
+                 (independencia, menos_estimulos, alumno_pictogramas, alumno_texto,
+                  contraste_alto, transiciones_lentas)
+                 VALUES (?, ?, ?, ?, ?, ?)",
+            )
+            .bind(opciones.independencia)
+            .bind(opciones.menos_estimulos)
+            .bind(opciones.alumno_pictogramas)
+            .bind(opciones.alumno_texto)
+            .bind(opciones.contraste_alto)
+            .bind(opciones.transiciones_lentas)
+            .execute(&mut *transaction)
+            .await?;
             let id_acc = res.last_insert_rowid();
-            sqlx::query("INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)")
-                .bind(id)
-                .bind(id_acc)
-                .execute(&mut *transaction)
-                .await?;
+            sqlx::query(
+                "INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)",
+            )
+            .bind(id)
+            .bind(id_acc)
+            .execute(&mut *transaction)
+            .await?;
+        }
+    }
+
+    if let (Some(opciones), UserRole::Alumno) = (opciones_personalizacion, role) {
+        let existing_id_opc: Option<i64> = sqlx::query_scalar(
+            "SELECT idOpc FROM Alumno_Tiene_Opciones_Personalizacion WHERE idAlum = ?",
+        )
+        .bind(id)
+        .fetch_optional(&mut *transaction)
+        .await?;
+
+        if let Some(id_opc) = existing_id_opc {
+            sqlx::query(
+                "UPDATE Opciones_Personalizacion
+                 SET Confeti = ?, tamano_letra = ?, tema = ?, recordatorio = ?
+                 WHERE idOpc = ?",
+            )
+            .bind(opciones.confeti)
+            .bind(opciones.tamano_letra)
+            .bind(opciones.tema)
+            .bind(opciones.recordatorio)
+            .bind(id_opc)
+            .execute(&mut *transaction)
+            .await?;
+        } else {
+            let result = sqlx::query(
+                "INSERT INTO Opciones_Personalizacion
+                 (Confeti, tamano_letra, tema, recordatorio)
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(opciones.confeti)
+            .bind(opciones.tamano_letra)
+            .bind(opciones.tema)
+            .bind(opciones.recordatorio)
+            .execute(&mut *transaction)
+            .await?;
+            let id_opc = result.last_insert_rowid();
+            sqlx::query(
+                "INSERT INTO Alumno_Tiene_Opciones_Personalizacion (idAlum, idOpc)
+                 VALUES (?, ?)",
+            )
+            .bind(id)
+            .bind(id_opc)
+            .execute(&mut *transaction)
+            .await?;
         }
     }
 
@@ -459,6 +670,25 @@ pub async fn update_role(
         .execute(&mut *transaction)
         .await
         .map_err(UpdateRoleError::Database)?;
+    let personalization_id: Option<i64> = sqlx::query_scalar(
+        "SELECT idOpc FROM Alumno_Tiene_Opciones_Personalizacion WHERE idAlum = ?",
+    )
+    .bind(id)
+    .fetch_optional(&mut *transaction)
+    .await
+    .map_err(UpdateRoleError::Database)?;
+    sqlx::query("DELETE FROM Alumno_Tiene_Opciones_Personalizacion WHERE idAlum = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(UpdateRoleError::Database)?;
+    if let Some(personalization_id) = personalization_id {
+        sqlx::query("DELETE FROM Opciones_Personalizacion WHERE idOpc = ?")
+            .bind(personalization_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(UpdateRoleError::Database)?;
+    }
     sqlx::query("DELETE FROM Alumno WHERE idAlum = ?")
         .bind(id)
         .execute(&mut *transaction)
@@ -484,19 +714,54 @@ pub async fn update_role(
 
             if !has_options {
                 let default_opts = OpcionesAccesibilidad::default();
-                let res = sqlx::query("INSERT INTO Opciones_Accesibilidad (independencia) VALUES (?)")
-                    .bind(default_opts.independencia)
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(UpdateRoleError::Database)?;
+                let res = sqlx::query(
+                    "INSERT INTO Opciones_Accesibilidad
+                     (independencia, menos_estimulos, alumno_pictogramas, alumno_texto,
+                      contraste_alto, transiciones_lentas)
+                     VALUES (?, ?, ?, ?, ?, ?)",
+                )
+                .bind(default_opts.independencia)
+                .bind(default_opts.menos_estimulos)
+                .bind(default_opts.alumno_pictogramas)
+                .bind(default_opts.alumno_texto)
+                .bind(default_opts.contraste_alto)
+                .bind(default_opts.transiciones_lentas)
+                .execute(&mut *transaction)
+                .await
+                .map_err(UpdateRoleError::Database)?;
                 let id_acc = res.last_insert_rowid();
-                sqlx::query("INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)")
-                    .bind(id)
-                    .bind(id_acc)
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(UpdateRoleError::Database)?;
+                sqlx::query(
+                    "INSERT INTO Alumno_Tiene_Opciones_Accesibilidad (idAlum, idAcc) VALUES (?, ?)",
+                )
+                .bind(id)
+                .bind(id_acc)
+                .execute(&mut *transaction)
+                .await
+                .map_err(UpdateRoleError::Database)?;
             }
+
+            let default_options = OpcionesPersonalizacion::default();
+            let result = sqlx::query(
+                "INSERT INTO Opciones_Personalizacion
+                 (Confeti, tamano_letra, tema, recordatorio)
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(default_options.confeti)
+            .bind(default_options.tamano_letra)
+            .bind(default_options.tema)
+            .bind(default_options.recordatorio)
+            .execute(&mut *transaction)
+            .await
+            .map_err(UpdateRoleError::Database)?;
+            sqlx::query(
+                "INSERT INTO Alumno_Tiene_Opciones_Personalizacion (idAlum, idOpc)
+                 VALUES (?, ?)",
+            )
+            .bind(id)
+            .bind(result.last_insert_rowid())
+            .execute(&mut *transaction)
+            .await
+            .map_err(UpdateRoleError::Database)?;
         }
         UserRole::Admin | UserRole::Profesor | UserRole::Familiar => {
             sqlx::query("INSERT INTO Tutor (idTutor, Usuario) VALUES (?, ?)")

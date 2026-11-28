@@ -23,9 +23,17 @@ async fn insert_user(pool: &sqlx::SqlitePool, id: &str, username: &str) {
 #[tokio::test]
 async fn create_user_inserts_each_role_and_optional_tutor_relationship() {
     let pool = database().await;
-    create_user(&pool, "teacher", "hash", None, UserRole::Profesor, None, None)
-        .await
-        .expect("teacher should be created");
+    create_user(
+        &pool,
+        "teacher",
+        "hash",
+        None,
+        UserRole::Profesor,
+        None,
+        None,
+    )
+    .await
+    .expect("teacher should be created");
     let teacher_id: String =
         sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'teacher'")
             .fetch_one(&pool)
@@ -113,12 +121,28 @@ async fn duplicate_create_rolls_back_without_orphan_role_records() {
 #[tokio::test]
 async fn user_queries_filter_by_partial_name_and_role_and_report_unknown_roles() {
     let pool = database().await;
-    create_user(&pool, "student-one", "hash", None, UserRole::Alumno, None, None)
-        .await
-        .expect("student should be created");
-    create_user(&pool, "teacher-one", "hash", None, UserRole::Profesor, None, None)
-        .await
-        .expect("teacher should be created");
+    create_user(
+        &pool,
+        "student-one",
+        "hash",
+        None,
+        UserRole::Alumno,
+        None,
+        None,
+    )
+    .await
+    .expect("student should be created");
+    create_user(
+        &pool,
+        "teacher-one",
+        "hash",
+        None,
+        UserRole::Profesor,
+        None,
+        None,
+    )
+    .await
+    .expect("teacher should be created");
     let students = get_users(&pool, Some("dent"), Some(UserRole::Alumno))
         .await
         .expect("filters should succeed");
@@ -257,9 +281,17 @@ async fn update_user_and_password_persist_changes_and_roll_back_invalid_class_ch
 #[tokio::test]
 async fn role_change_handles_missing_user_last_admin_and_transitions() {
     let pool = database().await;
-    create_user(&pool, "sole-admin", "hash", None, UserRole::Admin, None, None)
-        .await
-        .expect("admin should be created");
+    create_user(
+        &pool,
+        "sole-admin",
+        "hash",
+        None,
+        UserRole::Admin,
+        None,
+        None,
+    )
+    .await
+    .expect("admin should be created");
     let admin_id: String =
         sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'sole-admin'")
             .fetch_one(&pool)
@@ -343,7 +375,16 @@ async fn user_repository_methods_propagate_schema_errors() {
         Err(AdminDbError::Database(_))
     ));
     assert!(matches!(
-        update_user(&pool, "id", Some("new-name"), None, None, None, UserRole::Alumno).await,
+        update_user(
+            &pool,
+            "id",
+            Some("new-name"),
+            None,
+            None,
+            None,
+            UserRole::Alumno
+        )
+        .await,
         Err(AdminDbError::Database(_))
     ));
     assert!(matches!(
@@ -389,7 +430,8 @@ async fn student_accessibility_options_defaults_and_updates_in_db() {
     assert_eq!(
         detail.opciones_accesibilidad,
         Some(api::alum::OpcionesAccesibilidad {
-            independencia: false
+            independencia: false,
+            ..Default::default()
         })
     );
 
@@ -403,6 +445,7 @@ async fn student_accessibility_options_defaults_and_updates_in_db() {
         None,
         Some(api::alum::OpcionesAccesibilidad {
             independencia: true,
+            ..Default::default()
         }),
     )
     .await
@@ -420,7 +463,8 @@ async fn student_accessibility_options_defaults_and_updates_in_db() {
     assert_eq!(
         detail_custom.opciones_accesibilidad,
         Some(api::alum::OpcionesAccesibilidad {
-            independencia: true
+            independencia: true,
+            ..Default::default()
         })
     );
 
@@ -444,7 +488,8 @@ async fn student_accessibility_options_defaults_and_updates_in_db() {
     assert_eq!(
         preserved.opciones_accesibilidad,
         Some(api::alum::OpcionesAccesibilidad {
-            independencia: true
+            independencia: true,
+            ..Default::default()
         })
     );
 
@@ -457,6 +502,7 @@ async fn student_accessibility_options_defaults_and_updates_in_db() {
         None,
         Some(api::alum::OpcionesAccesibilidad {
             independencia: false,
+            ..Default::default()
         }),
         UserRole::Alumno,
     )
@@ -470,7 +516,8 @@ async fn student_accessibility_options_defaults_and_updates_in_db() {
     assert_eq!(
         updated.opciones_accesibilidad,
         Some(api::alum::OpcionesAccesibilidad {
-            independencia: false
+            independencia: false,
+            ..Default::default()
         })
     );
 }

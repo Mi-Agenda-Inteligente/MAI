@@ -521,6 +521,13 @@ async fn accessibility_options_on_create_and_update_routes() {
     let detail: serde_json::Value =
         serde_json::from_str(&common::response_text(detail).await).unwrap();
     assert_eq!(detail["opciones_accesibilidad"]["independencia"], false);
+    assert_eq!(detail["opciones_personalizacion"]["confeti"], false);
+    assert_eq!(detail["opciones_personalizacion"]["tamano_letra"], false);
+    assert_eq!(
+        detail["opciones_personalizacion"]["tema"],
+        serde_json::Value::Null
+    );
+    assert_eq!(detail["opciones_personalizacion"]["recordatorio"], false);
 
     // 2. Create student with explicit accessibility options (independencia = true)
     assert_eq!(
@@ -530,7 +537,7 @@ async fn accessibility_options_on_create_and_update_routes() {
             "/users",
             Some(&admin),
             Some(
-                r#"{"username":"student-custom","password":"secret","opciones_accesibilidad":{"independencia":true}}"#
+                r#"{"username":"student-custom","password":"secret","opciones_accesibilidad":{"independencia":true,"menos_estimulos":true,"alumno_pictogramas":true,"alumno_texto":false,"contraste_alto":true,"transiciones_lentas":true},"opciones_personalizacion":{"confeti":true,"tamano_letra":true,"tema":"oscuro","recordatorio":true}}"#
             )
         )
         .await
@@ -560,6 +567,18 @@ async fn accessibility_options_on_create_and_update_routes() {
     let detail: serde_json::Value =
         serde_json::from_str(&common::response_text(detail).await).unwrap();
     assert_eq!(detail["opciones_accesibilidad"]["independencia"], true);
+    assert_eq!(detail["opciones_accesibilidad"]["menos_estimulos"], true);
+    assert_eq!(detail["opciones_accesibilidad"]["alumno_pictogramas"], true);
+    assert_eq!(detail["opciones_accesibilidad"]["alumno_texto"], false);
+    assert_eq!(detail["opciones_accesibilidad"]["contraste_alto"], true);
+    assert_eq!(
+        detail["opciones_accesibilidad"]["transiciones_lentas"],
+        true
+    );
+    assert_eq!(detail["opciones_personalizacion"]["confeti"], true);
+    assert_eq!(detail["opciones_personalizacion"]["tamano_letra"], true);
+    assert_eq!(detail["opciones_personalizacion"]["tema"], "oscuro");
+    assert_eq!(detail["opciones_personalizacion"]["recordatorio"], true);
 
     // 3. Modify student without passing options -> keeps existing options (remains true)
     assert_eq!(
@@ -614,11 +633,42 @@ async fn accessibility_options_on_create_and_update_routes() {
         serde_json::from_str(&common::response_text(detail).await).unwrap();
     assert_eq!(detail["opciones_accesibilidad"]["independencia"], false);
 
-    // 5. Non-student user has no opciones_accesibilidad
+    // 5. Personalization options can be updated independently.
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{id_custom}"),
+            Some(&admin),
+            Some(
+                r#"{"opciones_personalizacion":{"confeti":false,"tamano_letra":false,"tema":"claro","recordatorio":false}}"#
+            )
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let detail = send(
+        &app,
+        "GET",
+        &format!("/users/{id_custom}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let detail: serde_json::Value =
+        serde_json::from_str(&common::response_text(detail).await).unwrap();
+    assert_eq!(detail["opciones_personalizacion"]["confeti"], false);
+    assert_eq!(detail["opciones_personalizacion"]["tamano_letra"], false);
+    assert_eq!(detail["opciones_personalizacion"]["tema"], "claro");
+    assert_eq!(detail["opciones_personalizacion"]["recordatorio"], false);
+
+    // 6. Non-student users have no student options.
     let admin_detail = send(&app, "GET", "/users/admin-user", Some(&admin), None).await;
     let admin_detail: serde_json::Value =
         serde_json::from_str(&common::response_text(admin_detail).await).unwrap();
     assert!(admin_detail["opciones_accesibilidad"].is_null());
+    assert!(admin_detail["opciones_personalizacion"].is_null());
 }
 
 #[tokio::test]
@@ -660,7 +710,9 @@ async fn tutor_can_modify_own_students_but_not_others() {
     assert_eq!(students.status(), StatusCode::OK);
     let students: serde_json::Value =
         serde_json::from_str(&common::response_text(students).await).expect("JSON list");
-    let tutee_id = students[0]["id"].as_str().expect("tutee id should be a string");
+    let tutee_id = students[0]["id"]
+        .as_str()
+        .expect("tutee id should be a string");
 
     // Crear otro profesor que NO es tutor del alumno
     assert_eq!(
@@ -734,7 +786,14 @@ async fn tutor_can_modify_own_students_but_not_others() {
         StatusCode::NO_CONTENT
     );
 
-    let detail = send(&app, "GET", &format!("/users/{tutee_id}"), Some(&admin), None).await;
+    let detail = send(
+        &app,
+        "GET",
+        &format!("/users/{tutee_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
     let detail: serde_json::Value =
         serde_json::from_str(&common::response_text(detail).await).unwrap();
     assert_eq!(detail["opciones_accesibilidad"]["independencia"], true);
@@ -782,7 +841,8 @@ async fn tutor_cannot_modify_non_student_users() {
             None,
         )
         .await;
-        let list: serde_json::Value = serde_json::from_str(&common::response_text(res).await).unwrap();
+        let list: serde_json::Value =
+            serde_json::from_str(&common::response_text(res).await).unwrap();
         list[0]["id"].as_str().unwrap().to_string()
     };
 
@@ -799,4 +859,429 @@ async fn tutor_cannot_modify_non_student_users() {
         .status(),
         StatusCode::FORBIDDEN
     );
+}
+
+#[tokio::test]
+async fn user_options_all_flags_true_round_trip() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id = create_option_test_student(
+        &app,
+        &admin,
+        "student-all-true",
+        r#"{"independencia":true,"menos_estimulos":true,"alumno_pictogramas":true,"alumno_texto":true,"contraste_alto":true,"transiciones_lentas":true}"#,
+        r#"{"confeti":true,"tamano_letra":true,"tema":"oscuro","recordatorio":true}"#,
+    )
+    .await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert_eq!(
+        detail["opciones_accesibilidad"],
+        serde_json::json!({
+            "independencia": true,
+            "menos_estimulos": true,
+            "alumno_pictogramas": true,
+            "alumno_texto": true,
+            "contraste_alto": true,
+            "transiciones_lentas": true
+        })
+    );
+    assert_eq!(
+        detail["opciones_personalizacion"],
+        serde_json::json!({
+            "confeti": true,
+            "tamano_letra": true,
+            "tema": "oscuro",
+            "recordatorio": true
+        })
+    );
+}
+
+async fn create_option_test_student(
+    app: &axum::Router,
+    admin: &str,
+    username: &str,
+    accessibility: &str,
+    personalization: &str,
+) -> String {
+    let payload = format!(
+        r#"{{"username":"{username}","password":"secret","opciones_accesibilidad":{accessibility},"opciones_personalizacion":{personalization}}}"#
+    );
+    assert_eq!(
+        send(app, "POST", "/users", Some(admin), Some(&payload))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    let response = send(
+        app,
+        "GET",
+        &format!("/users?username={username}"),
+        Some(admin),
+        None,
+    )
+    .await;
+    let users: serde_json::Value =
+        serde_json::from_str(&common::response_text(response).await).unwrap();
+    users[0]["id"].as_str().unwrap().to_owned()
+}
+
+async fn get_option_test_detail(app: &axum::Router, admin: &str, id: &str) -> serde_json::Value {
+    let response = send(app, "GET", &format!("/users/{id}"), Some(admin), None).await;
+    serde_json::from_str(&common::response_text(response).await).unwrap()
+}
+
+async fn user_id_by_username(app: &axum::Router, admin: &str, username: &str) -> String {
+    let response = send(
+        app,
+        "GET",
+        &format!("/users?username={username}"),
+        Some(admin),
+        None,
+    )
+    .await;
+    let users: serde_json::Value =
+        serde_json::from_str(&common::response_text(response).await).unwrap();
+    users[0]["id"].as_str().unwrap().to_owned()
+}
+
+async fn update_user_options(app: &axum::Router, admin: &str, id: &str, payload: &str) {
+    assert_eq!(
+        send(
+            app,
+            "POST",
+            &format!("/users/{id}"),
+            Some(admin),
+            Some(payload)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+}
+
+#[tokio::test]
+async fn user_options_all_flags_false_round_trip() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id = create_option_test_student(
+        &app,
+        &admin,
+        "student-all-false",
+        r#"{"independencia":false,"menos_estimulos":false,"alumno_pictogramas":false,"alumno_texto":false,"contraste_alto":false,"transiciones_lentas":false}"#,
+        r#"{"confeti":false,"tamano_letra":false,"tema":"claro","recordatorio":false}"#,
+    )
+    .await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert_eq!(
+        detail["opciones_accesibilidad"],
+        serde_json::json!({
+            "independencia": false,
+            "menos_estimulos": false,
+            "alumno_pictogramas": false,
+            "alumno_texto": false,
+            "contraste_alto": false,
+            "transiciones_lentas": false
+        })
+    );
+    assert_eq!(
+        detail["opciones_personalizacion"],
+        serde_json::json!({
+            "confeti": false,
+            "tamano_letra": false,
+            "tema": "claro",
+            "recordatorio": false
+        })
+    );
+}
+
+#[tokio::test]
+async fn user_options_mixed_values_round_trip() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id = create_option_test_student(
+        &app,
+        &admin,
+        "student-mixed-options",
+        r#"{"independencia":true,"menos_estimulos":false,"alumno_pictogramas":true,"alumno_texto":false,"contraste_alto":true,"transiciones_lentas":false}"#,
+        r#"{"confeti":true,"tamano_letra":false,"tema":"oscuro","recordatorio":true}"#,
+    )
+    .await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert_eq!(
+        detail["opciones_accesibilidad"],
+        serde_json::json!({
+            "independencia": true,
+            "menos_estimulos": false,
+            "alumno_pictogramas": true,
+            "alumno_texto": false,
+            "contraste_alto": true,
+            "transiciones_lentas": false
+        })
+    );
+    assert_eq!(
+        detail["opciones_personalizacion"],
+        serde_json::json!({
+            "confeti": true,
+            "tamano_letra": false,
+            "tema": "oscuro",
+            "recordatorio": true
+        })
+    );
+}
+
+#[tokio::test]
+async fn empty_option_objects_use_defaults() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id = create_option_test_student(&app, &admin, "student-empty-options", "{}", "{}").await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert_eq!(
+        detail["opciones_accesibilidad"],
+        serde_json::json!({
+            "independencia": false,
+            "menos_estimulos": false,
+            "alumno_pictogramas": false,
+            "alumno_texto": true,
+            "contraste_alto": false,
+            "transiciones_lentas": false
+        })
+    );
+    assert_eq!(
+        detail["opciones_personalizacion"],
+        serde_json::json!({
+            "confeti": false,
+            "tamano_letra": false,
+            "tema": null,
+            "recordatorio": false
+        })
+    );
+}
+
+#[tokio::test]
+async fn omitted_option_fields_use_defaults() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id = create_option_test_student(
+        &app,
+        &admin,
+        "student-partial-options",
+        r#"{"independencia":true}"#,
+        r#"{"confeti":true}"#,
+    )
+    .await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert_eq!(
+        detail["opciones_accesibilidad"],
+        serde_json::json!({
+            "independencia": true,
+            "menos_estimulos": false,
+            "alumno_pictogramas": false,
+            "alumno_texto": true,
+            "contraste_alto": false,
+            "transiciones_lentas": false
+        })
+    );
+    assert_eq!(
+        detail["opciones_personalizacion"],
+        serde_json::json!({
+            "confeti": true,
+            "tamano_letra": false,
+            "tema": null,
+            "recordatorio": false
+        })
+    );
+}
+
+#[tokio::test]
+async fn empty_theme_is_preserved() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id =
+        create_option_test_student(&app, &admin, "student-empty-theme", "{}", r#"{"tema":""}"#)
+            .await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert_eq!(detail["opciones_personalizacion"]["tema"], "");
+}
+
+#[tokio::test]
+async fn empty_option_objects_reset_to_defaults_on_update() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id = create_option_test_student(
+        &app,
+        &admin,
+        "student-reset-options",
+        r#"{"independencia":true,"menos_estimulos":true,"alumno_pictogramas":true,"alumno_texto":false,"contraste_alto":true,"transiciones_lentas":true}"#,
+        r#"{"confeti":true,"tamano_letra":true,"tema":"oscuro","recordatorio":true}"#,
+    )
+    .await;
+
+    update_user_options(
+        &app,
+        &admin,
+        &id,
+        r#"{"opciones_accesibilidad":{},"opciones_personalizacion":{}}"#,
+    )
+    .await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert_eq!(
+        detail["opciones_accesibilidad"],
+        serde_json::json!({
+            "independencia": false,
+            "menos_estimulos": false,
+            "alumno_pictogramas": false,
+            "alumno_texto": true,
+            "contraste_alto": false,
+            "transiciones_lentas": false
+        })
+    );
+    assert_eq!(
+        detail["opciones_personalizacion"],
+        serde_json::json!({
+            "confeti": false,
+            "tamano_letra": false,
+            "tema": null,
+            "recordatorio": false
+        })
+    );
+}
+
+#[tokio::test]
+async fn omitted_option_fields_use_defaults_on_update() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id = create_option_test_student(
+        &app,
+        &admin,
+        "student-partial-update",
+        r#"{"independencia":false,"menos_estimulos":true,"alumno_pictogramas":true,"alumno_texto":false,"contraste_alto":true,"transiciones_lentas":true}"#,
+        r#"{"confeti":false,"tamano_letra":true,"tema":"oscuro","recordatorio":true}"#,
+    )
+    .await;
+
+    update_user_options(
+        &app,
+        &admin,
+        &id,
+        r#"{"opciones_accesibilidad":{"independencia":true},"opciones_personalizacion":{"confeti":true}}"#,
+    )
+    .await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert_eq!(
+        detail["opciones_accesibilidad"],
+        serde_json::json!({
+            "independencia": true,
+            "menos_estimulos": false,
+            "alumno_pictogramas": false,
+            "alumno_texto": true,
+            "contraste_alto": false,
+            "transiciones_lentas": false
+        })
+    );
+    assert_eq!(
+        detail["opciones_personalizacion"],
+        serde_json::json!({
+            "confeti": true,
+            "tamano_letra": false,
+            "tema": null,
+            "recordatorio": false
+        })
+    );
+}
+
+#[tokio::test]
+async fn nullable_theme_can_be_cleared() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let id = create_option_test_student(
+        &app,
+        &admin,
+        "student-null-theme",
+        "{}",
+        r#"{"tema":"oscuro"}"#,
+    )
+    .await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{id}"),
+            Some(&admin),
+            Some(r#"{"opciones_personalizacion":{"tema":null}}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert!(detail["opciones_personalizacion"]["tema"].is_null());
+}
+
+#[tokio::test]
+async fn creating_non_student_ignores_student_options() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(
+                r#"{"username":"teacher-with-options","password":"secret","role":"Profesor","opciones_accesibilidad":{"independencia":true,"menos_estimulos":true,"alumno_pictogramas":true,"alumno_texto":true,"contraste_alto":true,"transiciones_lentas":true},"opciones_personalizacion":{"confeti":true,"tamano_letra":true,"tema":"oscuro","recordatorio":true}}"#
+            )
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+
+    let id = user_id_by_username(&app, &admin, "teacher-with-options").await;
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert!(detail["opciones_accesibilidad"].is_null());
+    assert!(detail["opciones_personalizacion"].is_null());
+}
+
+#[tokio::test]
+async fn updating_non_student_ignores_student_options() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"teacher-update-options","password":"secret","role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let id = user_id_by_username(&app, &admin, "teacher-update-options").await;
+
+    update_user_options(
+        &app,
+        &admin,
+        &id,
+        r#"{"opciones_accesibilidad":{"independencia":true,"menos_estimulos":true,"alumno_pictogramas":true,"alumno_texto":true,"contraste_alto":true,"transiciones_lentas":true},"opciones_personalizacion":{"confeti":true,"tamano_letra":true,"tema":"oscuro","recordatorio":true}}"#,
+    )
+    .await;
+
+    let detail = get_option_test_detail(&app, &admin, &id).await;
+    assert!(detail["opciones_accesibilidad"].is_null());
+    assert!(detail["opciones_personalizacion"].is_null());
 }

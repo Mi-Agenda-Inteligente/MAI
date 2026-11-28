@@ -19,7 +19,7 @@ use super::dto::{
     ChangePasswordRequest, ChangeRoleRequest, GetUserResponse, GetUsersQuery, GetUsersResponse,
     NewUserRequest, UpdateUserRequest,
 };
-use crate::db::{auth as auth_repository, users as repository, alum};
+use crate::db::{alum, auth as auth_repository, users as repository};
 
 /// Creación de usuarios
 ///
@@ -70,7 +70,7 @@ pub async fn create_user(
         .map(|photo| encrypt(photo, &state.encryption_key))
         .transpose()
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    repository::create_user(
+    repository::create_user_with_options(
         &state.pool,
         &user_data.username,
         &user_data.password,
@@ -78,6 +78,7 @@ pub async fn create_user(
         role,
         tutor_id,
         user_data.opciones_accesibilidad,
+        user_data.opciones_personalizacion,
     )
     .await
     .map_err(|error| match error {
@@ -195,13 +196,14 @@ pub async fn get_user(
         class: user.class,
         foto,
         opciones_accesibilidad: user.opciones_accesibilidad,
+        opciones_personalizacion: user.opciones_personalizacion,
     }))
 }
 
 /// Actualización de datos de un usuario
 ///
-/// Actualiza el nombre de usuario, la clase o la foto según los datos
-/// proporcionados y los permisos del solicitante.
+/// Actualiza el perfil y las opciones de accesibilidad y personalización
+/// según los datos proporcionados y los permisos del solicitante.
 #[utoipa::path(
     post,
     path = "/users/{id}",
@@ -259,13 +261,14 @@ pub async fn update_user(
         .transpose()
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    repository::update_user(
+    repository::update_user_with_options(
         &state.pool,
         &id,
         user_data.username.as_deref(),
         encrypted_photo.as_deref(),
         user_data.class.as_deref(),
         user_data.opciones_accesibilidad,
+        user_data.opciones_personalizacion,
         target.role,
     )
     .await
