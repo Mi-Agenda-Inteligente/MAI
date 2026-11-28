@@ -7,6 +7,7 @@ import 'screens/login_staff_screen.dart';
 import 'screens/login_student_screen.dart';
 import 'screens/login_username_screen.dart';
 import 'screens/student_accessibility_screen.dart';
+import 'screens/student_personalization_screen.dart';
 import 'screens/student_tutors_screen.dart';
 import 'screens/tutor_home_screen.dart';
 import 'screens/user_edit_screen.dart';
@@ -23,6 +24,27 @@ const _publicRoutes = {
   '/login/username',
   '/login/pictograms',
 };
+
+// endregion
+
+// region Paso 3 del alta/edición de alumnos
+
+// Ruta de personalización, que cuelga de cada ruta de accesibilidad. Aquí se
+// crea la cuenta o se guardan los cambios. Devuelve true si se guardó.
+// `fallback` es la pantalla a la que se vuelve si se recarga la página (web)
+// y `extra` se pierde.
+// OJO: go_router ejecuta también el `redirect` de la ruta padre (accesibilidad)
+// al ir a esta, por eso esos redirects aceptan los dos tipos de `extra`.
+GoRoute _personalizationRoute(String Function(GoRouterState) fallback) {
+  return GoRoute(
+    path: 'personalization',
+    redirect: (_, state) =>
+    state.extra is PersonalizationArgs ? null : fallback(state),
+    builder: (_, state) => StudentPersonalizationScreen(
+      args: state.extra as PersonalizationArgs,
+    ),
+  );
+}
 
 // endregion
 
@@ -184,12 +206,15 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // al primer paso.
-                redirect: (_, state) => state.extra is AccessibilityArgs
+                redirect: (_, state) =>
+                (state.extra is AccessibilityArgs ||
+                    state.extra is PersonalizationArgs)
                     ? null
                     : '/tutor/users/new',
                 builder: (_, state) => StudentAccessibilityScreen(
                   args: state.extra as AccessibilityArgs,
                 ),
+                routes: [_personalizationRoute((_) => '/tutor/users/new')],
               ),
             ],
           ),
@@ -218,12 +243,15 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // al primer paso.
-                redirect: (_, state) => state.extra is AccessibilityArgs
+                redirect: (_, state) =>
+                (state.extra is AccessibilityArgs ||
+                    state.extra is PersonalizationArgs)
                     ? null
                     : '/admin/users/new',
                 builder: (_, state) => StudentAccessibilityScreen(
                   args: state.extra as AccessibilityArgs,
                 ),
+                routes: [_personalizationRoute((_) => '/admin/users/new')],
               ),
             ],
           ),
@@ -260,12 +288,20 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // a la edición del usuario.
-                redirect: (_, state) => state.extra is AccessibilityArgs
+                redirect: (_, state) =>
+                (state.extra is AccessibilityArgs ||
+                    state.extra is PersonalizationArgs)
                     ? null
                     : '/admin/users/${state.pathParameters['id']}/edit',
                 builder: (_, state) => StudentAccessibilityScreen(
                   args: state.extra as AccessibilityArgs,
                 ),
+                routes: [
+                  _personalizationRoute(
+                        (state) =>
+                    '/admin/users/${state.pathParameters['id']}/edit',
+                  ),
+                ],
               ),
             ],
           ),

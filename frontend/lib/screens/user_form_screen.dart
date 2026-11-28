@@ -294,9 +294,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
         title: Text(widget.studentOnly ? 'Nuevo alumno' : 'Nuevo usuario'),
       ),
       body: SafeArea(
-        // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
-          alignment: _centerLayout ? Alignment.topCenter : Alignment.topLeft,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             // Con pictogramas hace falta más ancho para poner usuario y
             // contraseña uno al lado del otro.

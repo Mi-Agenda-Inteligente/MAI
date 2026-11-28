@@ -251,8 +251,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       ),
       body: SafeArea(
         child: Align(
-          // Tutores y administración, a la izquierda; alumnos, centrado.
-          alignment: isStaff ? Alignment.topLeft : Alignment.topCenter,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(

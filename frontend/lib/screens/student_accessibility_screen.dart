@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
-import '../api/api_client.dart';
 import '../models/accessibility_options.dart';
-import '../state/session.dart';
+import 'student_personalization_screen.dart';
 
 // region Datos de entrada
 
@@ -14,10 +12,12 @@ class AccessibilityArgs {
   // Nombre del alumno, para el texto de la pantalla.
   final String username;
 
-  // Texto del botón de confirmar ("Crear alumno", "Guardar cambios").
+  // Texto del botón de confirmar ("Crear alumno", "Guardar cambios"). Este
+  // botón está en la última pantalla (personalización).
   final String confirmLabel;
 
-  // Se ejecuta al confirmar, con las opciones ya elegidas (el JSON de
+  // Se ejecuta al confirmar en la última pantalla, con TODAS las opciones ya
+  // elegidas (accesibilidad y personalización juntas, en el JSON de
   // `opciones_accesibilidad`). Si algo falla debe lanzar una ApiException:
   // su mensaje se muestra en pantalla.
   final Future<void> Function(Map<String, dynamic> options) onConfirm;
@@ -37,13 +37,15 @@ class AccessibilityArgs {
 
 // endregion
 
-// Pantalla de opciones de accesibilidad de un alumno. Se usa en dos sitios:
-//  - segundo paso del alta de un alumno (la cuenta se crea aquí);
-//  - al pasar un usuario a Alumno desde la edición (aquí se guardan el cambio
-//    de rol y las opciones).
+// Pantalla de opciones de accesibilidad de un alumno (paso 2). Se usa en dos
+// sitios:
+//  - alta de un alumno (la cuenta se crea al final, en personalización);
+//  - al pasar un usuario a Alumno desde la edición (al final se guardan el
+//    cambio de rol y las opciones).
 // Todas las opciones son obligatorias: ninguna puede quedar en "Vacío".
-// Al confirmar se cierra devolviendo `true`; con "Atrás" se vuelve a la
-// pantalla anterior sin perder lo que se había escrito.
+// "Siguiente" abre la pantalla de personalización (paso 3). Con "Atrás" se
+// vuelve a la pantalla anterior sin perder lo que se había escrito. Si al
+// final se guarda, se cierra devolviendo `true`.
 class StudentAccessibilityScreen extends StatefulWidget {
   final AccessibilityArgs args;
 
@@ -69,42 +71,35 @@ class _StudentAccessibilityScreenState
       widget.args.initialValues?[option.key] ?? AccessibilityValue.empty,
   };
 
-  // Mientras se envía, el botón enseña una ruedecita.
-  bool _saving = false;
-
-  // Mensaje de error de la API (null = sin error).
-  String? _error;
-
   // endregion
 
-  // region Envío
+  // region Navegación
 
-  // Valida que no quede ninguna opción en "Vacío" y ejecuta lo que pida quien
-  // abrió la pantalla (crear el alumno o guardar el cambio de rol).
-  Future<void> _confirm() async {
+  // Valida que no quede ninguna opción en "Vacío" y abre la pantalla de
+  // personalización. Allí es donde se confirma: se ejecuta lo que pidió quien
+  // abrió esta pantalla, con las opciones de las dos pantallas juntas.
+  Future<void> _next() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    // La ruta de personalización cuelga de la de esta pantalla (en cualquiera
+    // de sus tres sitios de entrada), así que se construye a partir de ella.
+    final path = GoRouterState.of(context).uri.path;
 
-    final session = context.read<Session>();
+    final saved = await context.push<bool>(
+      '$path/personalization',
+      extra: PersonalizationArgs(
+        username: widget.args.username,
+        confirmLabel: widget.args.confirmLabel,
+        onConfirm: (personalization) => widget.args.onConfirm({
+          ...accessibilityToApi(_values),
+          ...personalization,
+        }),
+      ),
+    );
 
-    try {
-      await widget.args.onConfirm(accessibilityToApi(_values));
-      if (!mounted) return;
-      // Volvemos avisando de que se ha guardado (la pantalla anterior lo
-      // reenvía al listado).
-      context.pop(true);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.message);
-      // Si la sesión caducó, se cierra y el router vuelve al login.
-      if (e.isUnauthorized) session.logout();
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    // Si se guardó, volvemos avisando de ello (la pantalla anterior lo
+    // reenvía al listado).
+    if (saved == true && mounted) context.pop(true);
   }
 
   // endregion
@@ -118,9 +113,8 @@ class _StudentAccessibilityScreenState
     return Scaffold(
       appBar: AppBar(title: const Text('Opciones de accesibilidad')),
       body: SafeArea(
-        // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
-          alignment: Alignment.topLeft,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: SingleChildScrollView(
@@ -143,18 +137,6 @@ class _StudentAccessibilityScreenState
                       _buildOption(option),
 
                     const SizedBox(height: 8),
-                    if (_error != null) ...[
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          _error!,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
                     _buildButtons(),
                   ],
                 ),
@@ -185,7 +167,7 @@ class _StudentAccessibilityScreenState
             ),
           ),
           const SizedBox(width: 16),
-          // Desplegable con Vacío, Capaz y No capaz.
+          // Desplegable con Vacío y las dos respuestas (Capaz / No capaz o Sí / No).
           Expanded(
             flex: 3,
             child: Semantics(
@@ -195,16 +177,17 @@ class _StudentAccessibilityScreenState
                 isExpanded: true,
                 items: [
                   for (final v in AccessibilityValue.values)
-                    DropdownMenuItem(value: v, child: Text(v.label)),
+                    DropdownMenuItem(
+                      value: v,
+                      child: Text(v.labelFor(option.kind)),
+                    ),
                 ],
-                onChanged: _saving
-                    ? null
-                    : (v) {
+                onChanged: (v) {
                   if (v != null) setState(() => _values[option.key] = v);
                 },
                 // "Vacío" no vale para continuar.
                 validator: (v) => (v == null || v == AccessibilityValue.empty)
-                    ? 'Elige Capaz o No capaz.'
+                    ? 'Elige ${option.kind.yesLabel} o ${option.kind.noLabel}.'
                     : null,
               ),
             ),
@@ -214,24 +197,18 @@ class _StudentAccessibilityScreenState
     );
   }
 
-  // Botones de confirmar y volver atrás (altura mínima de 56 px).
+  // Botones de siguiente y volver atrás (altura mínima de 56 px).
   Widget _buildButtons() {
     return Row(
       children: [
         FilledButton(
-          onPressed: _saving ? null : _confirm,
+          onPressed: _next,
           style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
-          child: _saving
-              ? const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-              : Text(widget.args.confirmLabel),
+          child: const Text('Siguiente'),
         ),
         const SizedBox(width: 12),
         TextButton(
-          onPressed: _saving ? null : () => context.pop(),
+          onPressed: () => context.pop(),
           style: TextButton.styleFrom(minimumSize: const Size(0, 56)),
           child: const Text('Atrás'),
         ),

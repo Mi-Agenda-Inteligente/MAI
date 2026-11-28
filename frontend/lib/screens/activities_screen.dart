@@ -444,7 +444,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
       ),
       body: SafeArea(
         child: Align(
-          alignment: staffView ? Alignment.topLeft : Alignment.topCenter,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: Stack(

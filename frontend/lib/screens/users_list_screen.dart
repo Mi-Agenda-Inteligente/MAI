@@ -187,9 +187,8 @@ class _UsersListScreenState extends State<UsersListScreen> {
         label: const Text('Nuevo usuario'),
       ),
       body: SafeArea(
-        // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
-          alignment: Alignment.topLeft,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
             child: Column(

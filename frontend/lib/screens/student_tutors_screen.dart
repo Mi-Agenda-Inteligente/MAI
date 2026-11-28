@@ -112,9 +112,8 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
         leading: AppBackButton(onPressed: () => context.go('/admin')),
       ),
       body: SafeArea(
-        // Regla general: menús de tutor/admin alineados a la izquierda.
         child: Align(
-          alignment: Alignment.topLeft,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
             child: ListView(
