@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
+import '../models/accessibility_personalization_options.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
 import 'activity_form_screen.dart';
@@ -195,6 +196,11 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
     // Se guarda la sesión antes del await para no usar el context después.
     final session = context.read<Session>();
 
+    // Alumno: se mira si tiene el confeti activado a la vez que se guarda, para
+    // no retrasar el "¡Bien hecho!".
+    final confettiFuture =
+    studentView ? _confettiEnabled(session, studentId) : null;
+
     try {
       final data = await session.api.setActivityCompletion(
         studentId,
@@ -213,7 +219,13 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
       });
 
       if (studentView) {
-        await showCelebration(context);
+        final confetti = await confettiFuture!;
+        if (!mounted) return;
+        debugPrint(
+          'CONFETI 3) confeti=$confetti, animaciones desactivadas='
+              '${MediaQuery.disableAnimationsOf(context)}',
+        );
+        await showCelebration(context, confetti: confetti);
       } else {
         _showDoneSnackBar();
       }
@@ -229,6 +241,22 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
         );
       // Si la sesión caducó, se cierra y el router vuelve al login.
       if (e.isUnauthorized) session.logout();
+    }
+  }
+
+  // ¿Tiene el alumno el confeti activado? Se lee de sus opciones de
+  // personalización. Si no hay dato (aún no lo ha elegido nadie, o falla la
+  // consulta), se deja desactivado, que es el valor por defecto: un fallo aquí
+  // no debe estropear el "¡Bien hecho!".
+  Future<bool> _confettiEnabled(Session session, String studentId) async {
+    try {
+      final data = await session.api.getUser(studentId);
+      // TODO: quitar estos debugPrint cuando se compruebe el confeti.
+      debugPrint('CONFETI 2) getUser devuelve: $data');
+      return personalizationFromApi(data)[confettiKey] ?? false;
+    } catch (e) {
+      debugPrint('No he podido leer la opción de confeti: $e');
+      return false;
     }
   }
 

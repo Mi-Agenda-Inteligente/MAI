@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
+import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 
 // Guarda quién ha iniciado sesión y avisa a la app cuando cambia.
@@ -13,8 +14,18 @@ class Session extends ChangeNotifier {
   // Usuario que ha entrado (null si no hay sesión).
   AppUser? _user;
 
+  // Opciones de personalización del usuario que ha entrado (solo los alumnos
+  // las tienen; para el personal, vacío).
+  Map<String, dynamic> _personalization = const {};
+
   // Hay sesión iniciada.
   bool get loggedIn => _user != null;
+
+  // El alumno ha elegido letra grande (false para el resto de usuarios).
+  bool get largeText => _personalization[largeTextKey] == true;
+
+  // Id del tema de color del alumno (null si no tiene o no ha entrado nadie).
+  String? get themeId => _personalization[themeKey] as String?;
 
   // Es administradora.
   bool get isAdmin => _user?.role == UserRole.admin;
@@ -51,6 +62,7 @@ class Session extends ChangeNotifier {
       // 3. Pide sus datos completos para conocer el rol real.
       final data = await api.getUser(me['id'] as String);
       _user = AppUser.fromJson(data);
+      _personalization = personalizationFromApi(data);
 
       // Avisa al router para que redirija.
       notifyListeners();
@@ -69,6 +81,7 @@ class Session extends ChangeNotifier {
   Future<void> logout() async {
     await api.logout();
     _user = null;
+    _personalization = const {};
     notifyListeners();
   }
 

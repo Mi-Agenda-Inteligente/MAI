@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
-import '../models/accessibility_options.dart';
+import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 import 'student_accessibility_screen.dart';
@@ -36,6 +36,9 @@ class _UserEditScreenState extends State<UserEditScreen> {
 
   // Opciones de accesibilidad guardadas (solo tienen valores si ya es alumno).
   Map<String, AccessibilityValue>? _originalOptions;
+
+  // Opciones de personalización guardadas (confeti, tamaño de letra y tema).
+  Map<String, dynamic>? _originalPersonalization;
 
   // Rol elegido en el desplegable.
   UserRole? _role;
@@ -97,6 +100,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
         _originalOptions = accessibilityFromApi(
           options is Map<String, dynamic> ? options : null,
         );
+        _originalPersonalization = personalizationFromApi(data);
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -264,6 +268,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
         // Si ya era alumno, se ven sus opciones guardadas; si no, todas en
         // "Vacío" para que las elija.
         initialValues: alreadyStudent ? _originalOptions : null,
+        initialPersonalization: alreadyStudent ? _originalPersonalization : null,
         onConfirm: (options) async {
           // 1) Rol: pasa a Alumno (solo si no lo era).
           if (!alreadyStudent && !roleAlreadyChanged) {

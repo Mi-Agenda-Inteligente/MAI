@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../models/accessibility_personalization_options.dart';
 
 // region Errores
 
@@ -119,12 +120,14 @@ class ApiClient {
   }
 
   /// GET /users/{id} -> { id, username, role, class, foto (base64),
-  /// opciones_accesibilidad (solo alumnos) }
+  /// opciones_accesibilidad y opciones_personalizacion (solo alumnos) }
   Future<Map<String, dynamic>> getUser(String id) => _getJson('/users/$id');
 
   /// POST /users. Crea un usuario.
-  /// - `accessibilityOptions`: solo para alumnos. Es el JSON de
-  ///   `opciones_accesibilidad` (ver `accessibilityToApi`).
+  /// - `accessibilityOptions`: solo para alumnos. Es el mapa con TODAS las
+  ///   opciones (accesibilidad y personalización); se reparte en
+  ///   `opciones_accesibilidad` y `opciones_personalizacion` (ver
+  ///   `_optionsFields`).
   /// - `foto`: imagen en base64.
   /// La API ya no admite `class` al crear (solo al editar con updateUser).
   Future<void> createUser({
@@ -144,8 +147,7 @@ class ApiClient {
           'role': role,
           // Los campos opcionales solo se envían si tienen valor.
           if (foto != null) 'foto': foto,
-          if (accessibilityOptions != null)
-            'opciones_accesibilidad': accessibilityOptions,
+          ..._optionsFields(accessibilityOptions),
         }),
       ),
     );
@@ -195,10 +197,12 @@ class ApiClient {
     _check(res);
   }
 
-  /// POST /users/{id}. Modifica nombre, clase, foto u opciones de
-  /// accesibilidad (solo lo que envíes). `foto` va en base64.
-  /// `accessibilityOptions` es el JSON de `opciones_accesibilidad` (ver
-  /// `accessibilityToApi`) y solo tiene sentido si el usuario ya es alumno.
+  /// POST /users/{id}. Modifica nombre, clase, foto u opciones del alumno
+  /// (solo lo que envíes). `foto` va en base64.
+  /// `accessibilityOptions` es el mapa con TODAS las opciones (accesibilidad y
+  /// personalización); se reparte en `opciones_accesibilidad` y
+  /// `opciones_personalizacion` (ver `_optionsFields`) y solo tiene sentido si
+  /// el usuario ya es alumno.
   Future<void> updateUser(
       String id, {
         String? username,
@@ -214,8 +218,7 @@ class ApiClient {
           if (username != null) 'username': username,
           if (className != null) 'class': className,
           if (foto != null) 'foto': foto,
-          if (accessibilityOptions != null)
-            'opciones_accesibilidad': accessibilityOptions,
+          ..._optionsFields(accessibilityOptions),
         }),
       ),
     );
@@ -436,6 +439,21 @@ class ApiClient {
   // endregion
 
   // region Utilidades internas
+
+  /// Campos del cuerpo con las opciones del alumno. Reparte el mapa con todas
+  /// las opciones en los dos objetos de la API: `opciones_accesibilidad` y
+  /// `opciones_personalizacion`. Un objeto vacío no se envía. Si `options` es
+  /// null, no se añade ninguno.
+  Map<String, dynamic> _optionsFields(Map<String, dynamic>? options) {
+    if (options == null) return const {};
+    final parts = splitOptionsForApi(options);
+    return {
+      if (parts.accessibility.isNotEmpty)
+        'opciones_accesibilidad': parts.accessibility,
+      if (parts.personalization.isNotEmpty)
+        'opciones_personalizacion': parts.personalization,
+    };
+  }
 
   /// GET que devuelve un objeto JSON. Lo usan los métodos de una sola consulta.
   Future<Map<String, dynamic>> _getJson(String path) async {

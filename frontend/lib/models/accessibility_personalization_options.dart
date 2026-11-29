@@ -4,8 +4,11 @@
 //  - Accesibilidad: la configuran solo el personal (admin, profesor...).
 //  - Personalización: la podrá cambiar también el propio alumno.
 //
-// En la API viven dentro de `opciones_accesibilidad`. OJO: de momento la API
-// solo conoce `independencia` (ver `inApi` más abajo).
+// En la API van en DOS objetos distintos (son dos tablas en la BD):
+//  - `opciones_accesibilidad`: las de accesibilidad.
+//  - `opciones_personalizacion`: las de personalización (confeti, etc.).
+// Las pantallas construyen un único mapa con todas las claves y
+// `splitOptionsForApi` (más abajo) lo reparte al enviarlo.
 // En pantalla, las de accesibilidad se muestran como un desplegable con tres
 // valores: Vacío y dos más. Según la opción, son Capaz / No capaz
 // (independencia) o Sí / No (el resto); ver `AccessibilityKind`.
@@ -68,7 +71,7 @@ enum AccessibilityValue {
 // Una opción: cómo se llama en la API y cómo se muestra. Se usa para los dos
 // grupos (accesibilidad y personalización).
 class AccessibilityOption {
-  // Nombre del campo dentro de `opciones_accesibilidad` ("independencia").
+  // Nombre del campo dentro de su objeto de la API ("independencia").
   final String key;
 
   // Texto que se muestra en pantalla ("Independencia").
@@ -92,18 +95,15 @@ class AccessibilityOption {
 
 // Accesibilidad (pantalla solo para el personal). Todas obligatorias.
 // Para añadir una nueva basta con una línea aquí.
+// Las claves son las columnas de Opciones_Accesibilidad en la BD, y la API
+// las guarda y devuelve dentro de `opciones_accesibilidad`.
 const accessibilityOptions = [
-  // Ya existe en la API.
   AccessibilityOption(
     key: 'independencia',
     label: 'Independencia',
     inApi: true,
     kind: AccessibilityKind.ability,
   ),
-  // Los nombres de clave son los de las columnas de Opciones_Accesibilidad
-  // en la BD. OJO: la API solo los guardará y devolverá si el backend los
-  // añade a `OpcionesAccesibilidad` (en la petición y en la respuesta de
-  // GET /users/{id}). Si no, se ignoran y al reabrir salen en "Vacío".
   AccessibilityOption(
     key: 'menos_estimulos',
     label: 'Menos estímulos',
@@ -131,17 +131,32 @@ const accessibilityOptions = [
   ),
 ];
 
+// Clave del confeti en la API y en la BD (columna Confeti). Si está activado,
+// al completar una tarea sale el confeti; si no, solo el "¡Bien hecho!".
+const confettiKey = 'confeti';
+
+// Clave del tema de color (columna tema, TEXT). Guarda el id de un tema de
+// `appThemes` (theme/app_themes.dart), por ejemplo "azul".
+const themeKey = 'tema';
+
+// Clave del tamaño de letra (columna tamano_letra, BOOLEAN): true = letra
+// grande, false = normal.
+const largeTextKey = 'tamano_letra';
+
+// Cuánto se amplía el texto de toda la app con la letra grande (1.0 = normal).
+const largeTextScale = 1.3;
+
 // Personalización (pantalla a la que también tendrá acceso el alumno).
-// De momento la pantalla solo las enseña, sin control para elegir: se irán
-// implementando una a una. Las claves son las columnas de
-// Opciones_Personalizacion en la BD (que es otra tabla que la de
-// accesibilidad: confirmar con el backend si la API las agrupará en
-// `opciones_accesibilidad` o en un objeto aparte). Ojo con los tipos: en la
-// BD `tamano_letra` es BOOLEAN y `tema` es TEXT.
+// De momento se pueden elegir el confeti, el tamaño de letra y el tema; el
+// resto la pantalla solo las enseña: se irán implementando una a una. Las
+// claves son las columnas de
+// Opciones_Personalizacion en la BD, y la API las guarda y devuelve dentro de
+// `opciones_personalizacion` (un objeto aparte del de accesibilidad). Ojo con
+// los tipos: en la BD `tamano_letra` es BOOLEAN y `tema` es TEXT.
 const personalizationOptions = [
-  AccessibilityOption(key: 'confeti', label: 'Confeti'),
-  AccessibilityOption(key: 'tamano_letra', label: 'Tamaño de letra'),
-  AccessibilityOption(key: 'tema', label: 'Tema'),
+  AccessibilityOption(key: confettiKey, label: 'Confeti'),
+  AccessibilityOption(key: largeTextKey, label: 'Tamaño de letra'),
+  AccessibilityOption(key: themeKey, label: 'Tema'),
   AccessibilityOption(key: 'recordatorio', label: 'Recordatorios'),
 ];
 
@@ -162,6 +177,26 @@ Map<String, dynamic> accessibilityToApi(
   };
 }
 
+// Reparte el mapa de opciones que construyen las pantallas (todas las claves
+// juntas) en los dos objetos que espera la API: las claves de personalización
+// van a `opciones_personalizacion` y el resto, a `opciones_accesibilidad`.
+// Si no, la API ignora lo que llega en el objeto equivocado (por ejemplo, el
+// confeti dentro de `opciones_accesibilidad`).
+({Map<String, dynamic> accessibility, Map<String, dynamic> personalization})
+splitOptionsForApi(Map<String, dynamic> options) {
+  final personalizationKeys = {for (final o in personalizationOptions) o.key};
+  final accessibility = <String, dynamic>{};
+  final personalization = <String, dynamic>{};
+
+  options.forEach((key, value) {
+    final target =
+    personalizationKeys.contains(key) ? personalization : accessibility;
+    target[key] = value;
+  });
+
+  return (accessibility: accessibility, personalization: personalization);
+}
+
 // Lee las opciones que devuelve la API (`opciones_accesibilidad`) y las
 // convierte en valores de pantalla, por clave. Si el usuario no tiene
 // opciones guardadas (null), o la API aún no guarda esa opción, sale en
@@ -178,3 +213,26 @@ Map<String, AccessibilityValue> accessibilityFromApi(
 }
 
 // endregion
+
+// Lee las opciones de personalización que se pueden elegir (de momento, el
+// confeti, el tamaño de letra y el tema) de lo que devuelve GET /users/{id}.
+// La API las devuelve dentro de `opciones_personalizacion`; por si algún día
+// las pusiera en el otro objeto, también se mira en `opciones_accesibilidad`.
+// Solo salen en el mapa las que vienen con valor y con el tipo correcto:
+// confeti y tamaño de letra son true/false y el tema es un texto.
+Map<String, dynamic> personalizationFromApi(Map<String, dynamic>? userJson) {
+  final result = <String, dynamic>{};
+  for (final group in ['opciones_personalizacion', 'opciones_accesibilidad']) {
+    final json = userJson?[group];
+    if (json is! Map<String, dynamic>) continue;
+    for (final key in [confettiKey, largeTextKey]) {
+      final value = json[key];
+      if (value is bool) result.putIfAbsent(key, () => value);
+    }
+    final theme = json[themeKey];
+    if (theme is String && theme.isNotEmpty) {
+      result.putIfAbsent(themeKey, () => theme);
+    }
+  }
+  return result;
+}

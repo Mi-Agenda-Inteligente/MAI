@@ -36,10 +36,11 @@ Future<bool> askStudentToComplete(BuildContext context) async {
 // region Felicitación
 
 // Cuadro de "¡Bien hecho!" con confeti. Se cierra solo a los 4 segundos o al
-// tocar en cualquier sitio.
+// tocar en cualquier sitio. Con `confetti: false` (opción de personalización
+// del alumno, desactivada por defecto) sale solo el cuadro, sin confeti.
 // TODO: el boceto también prevé personajes elegidos por el niño; de momento
 //  solo hay confeti.
-Future<void> showCelebration(BuildContext context) {
+Future<void> showCelebration(BuildContext context, {bool confetti = false}) {
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -47,7 +48,7 @@ Future<void> showCelebration(BuildContext context) {
     barrierColor: Colors.black.withAlpha(150),
     transitionDuration: _fadeDuration(context),
     transitionBuilder: _fade,
-    pageBuilder: (_, _, _) => const _CelebrationPanel(),
+    pageBuilder: (_, _, _) => _CelebrationPanel(confetti: confetti),
   );
 }
 
@@ -213,7 +214,10 @@ class _AskPanel extends StatelessWidget {
 // region Cuadro de la felicitación
 
 class _CelebrationPanel extends StatefulWidget {
-  const _CelebrationPanel();
+  // false = sin confeti (el alumno lo tiene desactivado, que es lo normal).
+  final bool confetti;
+
+  const _CelebrationPanel({required this.confetti});
 
   @override
   State<_CelebrationPanel> createState() => _CelebrationPanelState();
@@ -261,9 +265,9 @@ class _CelebrationPanelState extends State<_CelebrationPanel> {
               ),
             ),
           ),
-          // Confeti por encima, sin interferir con los toques. Si las
-          // animaciones están desactivadas, no hay confeti.
-          if (!reduceMotion)
+          // Confeti por encima, sin interferir con los toques. Si el alumno lo
+          // tiene desactivado, o las animaciones están desactivadas, no hay.
+          if (widget.confetti && !reduceMotion)
             const Positioned.fill(child: IgnorePointer(child: _Confetti())),
         ],
       ),

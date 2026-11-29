@@ -15,11 +15,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
+import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
+import 'student_accessibility_screen.dart';
 
 // Inicio del tutor (profesor o familiar): lista de sus alumnos.
-// Desde aquí entra a las actividades de cada uno (HU-31).
+// Desde aquí entra a las actividades de cada uno (HU-31) y, si es profesor,
+// a sus opciones de accesibilidad y personalización (HU-36).
 class TutorHomeScreen extends StatefulWidget {
   const TutorHomeScreen({super.key});
 
@@ -38,6 +41,10 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
 
   // Mensaje de error si falla la carga (null = sin error).
   String? _error;
+
+  // true mientras se piden las opciones de un alumno para editarlas (se
+  // bloquean los botones "Opciones" para no abrir dos veces).
+  bool _openingOptions = false;
 
   // endregion
 
@@ -109,6 +116,80 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     }
   }
 
+  // Edita las opciones de un alumno (HU-36). Pide sus datos a GET /users/{id}
+  // (la API lo permite a un tutor del alumno) y abre la pantalla de
+  // accesibilidad con los valores actuales. Al confirmar en la de
+  // personalización, se guardan todas las opciones a la vez.
+  Future<void> _editOptions(AppUser student) async {
+    final session = context.read<Session>();
+    final api = session.api;
+
+    setState(() => _openingOptions = true);
+
+    final Map<String, dynamic> data;
+    try {
+      data = await api.getUser(student.id);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _openingOptions = false);
+      _showMessage(e.message, error: true);
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) session.logout();
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() => _openingOptions = false);
+
+    final accessibility = data['opciones_accesibilidad'];
+
+    final saved = await context.push<bool>(
+      '/tutor/students/${student.id}/accessibility',
+      extra: AccessibilityArgs(
+        username: student.username,
+        confirmLabel: 'Guardar cambios',
+        // Se ven las opciones guardadas; las que el alumno aún no tenga
+        // salen en "Vacío" para que las elija.
+        initialValues: accessibilityFromApi(
+          accessibility is Map<String, dynamic> ? accessibility : null,
+        ),
+        initialPersonalization: personalizationFromApi(data),
+        // Si falla, la ApiException la muestra la pantalla de personalización.
+        onConfirm: (options) =>
+            api.updateUser(student.id, accessibilityOptions: options),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      _showMessage('Opciones guardadas correctamente.');
+    }
+  }
+
+  // Aviso en la parte de abajo de la pantalla (verde = bien, rojo = error).
+  void _showMessage(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
+          duration: const Duration(seconds: 6),
+          content: Semantics(
+            liveRegion: true,
+            child: Row(
+              children: [
+                Icon(
+                  error ? Icons.error_outline : Icons.check_circle_outline,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(message)),
+              ],
+            ),
+          ),
+        ),
+      );
+  }
+
   // endregion
 
   // region Interfaz
@@ -130,36 +211,36 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        'Hola, ${session.displayName}',
-                        style: text.headlineMedium,
-                      ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Hola, ${session.displayName}',
+                      style: text.headlineMedium,
                     ),
                   ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                  child: Text('Tus alumnos', style: text.titleMedium),
+                ),
+                // Solo los profesores pueden crear cuentas de alumnos (HU-59).
+                if (session.isTeacher)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                    child: Text('Tus alumnos', style: text.titleMedium),
-                  ),
-                  // Solo los profesores pueden crear cuentas de alumnos (HU-59).
-                  if (session.isTeacher)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                      child: FilledButton.icon(
-                        onPressed: _addStudent,
-                        icon: const Icon(Icons.person_add),
-                        label: const Text('Añadir alumno'),
-                      ),
+                    child: FilledButton.icon(
+                      onPressed: _addStudent,
+                      icon: const Icon(Icons.person_add),
+                      label: const Text('Añadir alumno'),
                     ),
-                  Expanded(child: _buildBody()),
-                ],
-              ),
+                  ),
+                Expanded(child: _buildBody()),
+              ],
+            ),
           ),
         ),
       ),
@@ -201,11 +282,23 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
       );
     }
 
+    // Solo los profesores editan las opciones de sus alumnos (HU-36).
+    final canEditOptions = context.watch<Session>().isTeacher;
+
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 48),
       itemCount: _students.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (_, i) => _StudentCard(student: _students[i]),
+      itemBuilder: (_, i) {
+        final student = _students[i];
+        return _StudentCard(
+          student: student,
+          onOptions: canEditOptions && !_openingOptions
+              ? () => _editOptions(student)
+              : null,
+          showOptions: canEditOptions,
+        );
+      },
     );
   }
 
@@ -214,10 +307,22 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
 
 // region Tarjeta de alumno
 
-// Una tarjeta de la lista: datos a la izquierda y botón "Tareas" a la derecha.
+// Una tarjeta de la lista: datos a la izquierda y los botones "Opciones" (solo
+// profesores) y "Tareas" a la derecha.
 class _StudentCard extends StatelessWidget {
   final AppUser student;
-  const _StudentCard({required this.student});
+
+  // Si se ve el botón "Opciones" (solo para profesores).
+  final bool showOptions;
+
+  // Qué hacer al pulsar "Opciones". Si es null, el botón se ve desactivado.
+  final VoidCallback? onOptions;
+
+  const _StudentCard({
+    required this.student,
+    this.showOptions = false,
+    this.onOptions,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -248,6 +353,11 @@ class _StudentCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
+          // Opciones de accesibilidad y personalización del alumno (HU-36).
+          if (showOptions) ...[
+            TextButton(onPressed: onOptions, child: const Text('Opciones')),
+            const SizedBox(width: 8),
+          ],
           // Abre las actividades del alumno (el nombre viaja en `extra`).
           FilledButton.tonal(
             onPressed: () => context.go(

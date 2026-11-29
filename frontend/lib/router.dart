@@ -101,6 +101,16 @@ GoRouter buildRouter(Session session) {
         return session.isAdmin ? '/admin' : '/tutor';
       }
 
+      // Editar las opciones de un alumno desde el inicio del tutor: solo
+      // profesores. Incluye la pantalla de personalización
+      // (/tutor/students/:id/accessibility/personalization).
+      if (session.loggedIn &&
+          !session.isTeacher &&
+          loc.startsWith('/tutor/students/') &&
+          loc.contains('/accessibility')) {
+        return session.isAdmin ? '/admin' : '/tutor';
+      }
+
       // Sin redirección: se muestra la ruta pedida.
       return null;
     },
@@ -191,6 +201,26 @@ GoRouter buildRouter(Session session) {
               // TODO: pedir el nombre a la API con el :id.
               studentName: (state.extra as String?) ?? 'este alumno',
             ),
+          ),
+
+          // HU-36: el profesor edita las opciones de accesibilidad y de
+          // personalización de uno de sus alumnos. Es el mismo par de
+          // pantallas del alta, pero aquí solo se guardan las opciones. El id
+          // va en la ruta y los datos (nombre, valores actuales y qué hacer al
+          // confirmar) llegan en `extra`. Devuelve true si se guardó.
+          GoRoute(
+            path: 'students/:id/accessibility',
+            // Si se recarga la página (web), `extra` se pierde: se vuelve al
+            // inicio del tutor.
+            redirect: (_, state) =>
+            (state.extra is AccessibilityArgs ||
+                state.extra is PersonalizationArgs)
+                ? null
+                : '/tutor',
+            builder: (_, state) => StudentAccessibilityScreen(
+              args: state.extra as AccessibilityArgs,
+            ),
+            routes: [_personalizationRoute((_) => '/tutor')],
           ),
 
           // HU-59: alta de alumnos por parte del profesor. Reutiliza el

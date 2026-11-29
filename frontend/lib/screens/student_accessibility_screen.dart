@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../models/accessibility_options.dart';
+import '../models/accessibility_personalization_options.dart';
 import 'student_personalization_screen.dart';
 
 // region Datos de entrada
@@ -27,11 +27,17 @@ class AccessibilityArgs {
   // todas empiezan en "Vacío".
   final Map<String, AccessibilityValue>? initialValues;
 
+  // Valores con los que arranca la pantalla de personalización (por ejemplo,
+  // {"confeti": false, "tema": "verde"}). Si es null, arranca con los valores
+  // por defecto.
+  final Map<String, dynamic>? initialPersonalization;
+
   const AccessibilityArgs({
     required this.username,
     required this.confirmLabel,
     required this.onConfirm,
     this.initialValues,
+    this.initialPersonalization,
   });
 }
 
@@ -90,6 +96,7 @@ class _StudentAccessibilityScreenState
       extra: PersonalizationArgs(
         username: widget.args.username,
         confirmLabel: widget.args.confirmLabel,
+        initialPersonalization: widget.args.initialPersonalization,
         onConfirm: (personalization) => widget.args.onConfirm({
           ...accessibilityToApi(_values),
           ...personalization,
