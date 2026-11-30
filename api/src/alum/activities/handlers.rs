@@ -1,4 +1,4 @@
-use axum::extract::Path;
+use axum::extract::{Path, Query};
 use axum::{Json, extract::State, http::StatusCode};
 use axum_login::AuthSession;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -11,16 +11,22 @@ use crate::{
     db::alum,
 };
 
-use super::dto::{ActivityCompletionRequest, ActivityRequest, ActivityResponse};
+use super::dto::{ActivityCompletionRequest, ActivityDateQuery, ActivityRequest, ActivityResponse};
 
 /// Listado de actividades de un alumno
 ///
 /// Devuelve todas las actividades asociadas al alumno indicado. Solo puede
 /// acceder el propio alumno o uno de sus tutores.
+///
+/// Se puede filtrar opcionalmente por fecha de inicio y fecha de fin. Los
+/// límites son inclusivos y cada filtro se aplica solo si se proporciona.
 #[utoipa::path(
     get,
     path = "/alum/{id}/act",
-    params(("id" = String, Path, description = "Identificador del alumno")),
+    params(
+        ("id" = String, Path, description = "Identificador del alumno"),
+        ActivityDateQuery
+    ),
     responses(
         (status = 200, body = [ActivityResponse]),
         (status = 401),
@@ -34,11 +40,12 @@ pub async fn get_activities(
     auth_session: AuthSession<Backend>,
     State(state): State<AppState>,
     Path(id): Path<String>,
+    Query(filter): Query<ActivityDateQuery>,
 ) -> Result<Json<Vec<ActivityResponse>>, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_can_access_student(&state, &actor.id, &id).await?;
     Ok(Json(
-        activity::list(&state.pool, &id)
+        activity::list(&state.pool, &id, filter.fecha_inicio, filter.fecha_fin)
             .await
             .map_err(map_activity_error)?,
     ))

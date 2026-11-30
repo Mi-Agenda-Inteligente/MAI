@@ -1,4 +1,4 @@
-use sqlx::SqlitePool;
+use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use thiserror::Error;
 use time::PlainDateTime;
 
@@ -19,17 +19,30 @@ pub enum ActivityDbError {
 pub async fn list(
     pool: &SqlitePool,
     student_id: &str,
+    fecha_inicio: Option<PlainDateTime>,
+    fecha_fin: Option<PlainDateTime>,
 ) -> Result<Vec<ActivityResponse>, ActivityDbError> {
-    let rows = sqlx::query_as::<_, (i64, String, String, Option<String>, bool)>(
+    let mut query = QueryBuilder::<Sqlite>::new(
         "SELECT a.idActividad, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
-         WHERE ca.idAlum = ?
-         ORDER BY a.FechaInicio, a.idActividad",
-    )
-    .bind(student_id)
-    .fetch_all(pool)
-    .await?;
+         WHERE ca.idAlum = ",
+    );
+    query.push_bind(student_id);
+    if let Some(fecha_inicio) = fecha_inicio {
+        query.push(" AND a.FechaInicio >= ");
+        query.push_bind(date_time::to_iso(fecha_inicio));
+    }
+    if let Some(fecha_fin) = fecha_fin {
+        query.push(" AND a.FechaFin <= ");
+        query.push_bind(date_time::to_iso(fecha_fin));
+    }
+    query.push(" ORDER BY a.FechaInicio, a.idActividad");
+
+    let rows = query
+        .build_query_as::<(i64, String, String, Option<String>, bool)>()
+        .fetch_all(pool)
+        .await?;
     let mut actividades = Vec::with_capacity(rows.len());
     for (id, fecha_inicio, fecha_fin, descripcion, completa) in rows {
         let pictogramas = obtener_pictogramas(pool, id).await?;

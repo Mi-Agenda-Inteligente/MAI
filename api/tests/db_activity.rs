@@ -36,7 +36,7 @@ async fn activity_crud_preserves_optional_description_and_orders_results() {
     let pool = database().await;
     add_student(&pool, "student").await;
     assert!(
-        list(&pool, "student")
+        list(&pool, "student", None, None)
             .await
             .expect("empty list should succeed")
             .is_empty()
@@ -72,7 +72,7 @@ async fn activity_crud_preserves_optional_description_and_orders_results() {
         )
     );
 
-    let listed = list(&pool, "student")
+    let listed = list(&pool, "student", None, None)
         .await
         .expect("activity list should succeed");
     assert_eq!(listed.len(), 2);
@@ -108,6 +108,71 @@ async fn activity_crud_preserves_optional_description_and_orders_results() {
 }
 
 #[tokio::test]
+async fn activity_list_filters_by_inclusive_date_range() {
+    let pool = database().await;
+    add_student(&pool, "student").await;
+
+    let first = create(
+        &pool,
+        "student",
+        &activity(datetime!(2026-11-01 10:00), None),
+    )
+    .await
+    .expect("activity should be created");
+    let second = create(
+        &pool,
+        "student",
+        &activity(datetime!(2026-11-02 10:00), None),
+    )
+    .await
+    .expect("activity should be created");
+    let third = create(
+        &pool,
+        "student",
+        &activity(datetime!(2026-11-03 10:00), None),
+    )
+    .await
+    .expect("activity should be created");
+
+    let ids = |activities: Vec<api::alum::activities::ActivityResponse>| {
+        activities
+            .into_iter()
+            .map(|activity| activity.id)
+            .collect::<Vec<_>>()
+    };
+
+    let from = list(&pool, "student", Some(datetime!(2026-11-02 10:00)), None)
+        .await
+        .expect("activity list should be filtered");
+    assert_eq!(ids(from), vec![second.id, third.id]);
+
+    let until = list(&pool, "student", None, Some(datetime!(2026-11-02 11:00)))
+        .await
+        .expect("activity list should be filtered");
+    assert_eq!(ids(until), vec![first.id, second.id]);
+
+    let between = list(
+        &pool,
+        "student",
+        Some(datetime!(2026-11-01 10:00)),
+        Some(datetime!(2026-11-02 11:00)),
+    )
+    .await
+    .expect("activity list should be filtered");
+    assert_eq!(ids(between), vec![first.id, second.id]);
+
+    let empty = list(
+        &pool,
+        "student",
+        Some(datetime!(2026-11-04 10:00)),
+        Some(datetime!(2026-11-05 11:00)),
+    )
+    .await
+    .expect("activity list should be filtered");
+    assert!(empty.is_empty());
+}
+
+#[tokio::test]
 async fn activity_completion_is_separate_from_crud_and_starts_false() {
     let pool = database().await;
     add_student(&pool, "student").await;
@@ -127,7 +192,7 @@ async fn activity_completion_is_separate_from_crud_and_starts_false() {
             .completa
     );
     assert!(
-        !list(&pool, "student")
+        !list(&pool, "student", None, None)
             .await
             .expect("activity list should succeed")[0]
             .completa
@@ -189,7 +254,7 @@ async fn activity_operations_report_missing_students_and_activity_links() {
         Err(ActivityDbError::StudentNotFound)
     ));
     assert!(
-        list(&pool, "missing")
+        list(&pool, "missing", None, None)
             .await
             .expect("listing a missing student should be empty")
             .is_empty()
@@ -270,7 +335,7 @@ async fn activity_repository_propagates_schema_errors() {
     let value = activity(datetime!(2026-11-01 10:00), None);
 
     assert!(matches!(
-        list(&pool, "student").await,
+        list(&pool, "student", None, None).await,
         Err(ActivityDbError::Database(_))
     ));
     assert!(matches!(

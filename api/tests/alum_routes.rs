@@ -539,3 +539,104 @@ async fn student_can_create_and_delete_activities_according_to_independence() {
         StatusCode::NO_CONTENT
     );
 }
+
+async fn listed_activity_ids(app: &axum::Router, token: &str, query: &str) -> Vec<i64> {
+    let response = send(
+        app,
+        "GET",
+        &format!("/alum/student-user/act{query}"),
+        Some(token),
+        None,
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let activities: Vec<serde_json::Value> =
+        serde_json::from_str(&response_text(response).await).expect("activity list should be JSON");
+    activities
+        .into_iter()
+        .map(|activity| activity["id"].as_i64().expect("activity should have an id"))
+        .collect()
+}
+
+#[tokio::test]
+async fn activities_can_be_filtered_by_optional_inclusive_date_range() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum",
+            Some(&admin),
+            Some(r#"{"student_id":"student-user","tutor_id":"admin-user"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    let mut created = Vec::new();
+    for (inicio, fin) in [
+        ("2026-11-01T10:00:00", "2026-11-01T11:00:00"),
+        ("2026-11-02T10:00:00", "2026-11-02T11:00:00"),
+        ("2026-11-03T10:00:00", "2026-11-03T11:00:00"),
+    ] {
+        let response = send(
+            &app,
+            "POST",
+            "/alum/student-user/act",
+            Some(&admin),
+            Some(&format!(
+                r#"{{"fecha_inicio":"{inicio}","fecha_fin":"{fin}"}}"#
+            )),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let activity: serde_json::Value =
+            serde_json::from_str(&response_text(response).await).expect("activity should be JSON");
+        created.push(activity["id"].as_i64().expect("activity should have an id"));
+    }
+
+    assert_eq!(
+        listed_activity_ids(&app, &admin, "").await,
+        vec![created[0], created[1], created[2]]
+    );
+    assert_eq!(
+        listed_activity_ids(&app, &admin, "?fechaInicio=2026-11-02T10:00:00").await,
+        vec![created[1], created[2]]
+    );
+    assert_eq!(
+        listed_activity_ids(&app, &admin, "?fechaFin=2026-11-02T11:00:00").await,
+        vec![created[0], created[1]]
+    );
+    assert_eq!(
+        listed_activity_ids(
+            &app,
+            &admin,
+            "?fechaInicio=2026-11-01T10:00:00&fechaFin=2026-11-02T11:00:00"
+        )
+        .await,
+        vec![created[0], created[1]]
+    );
+    assert_eq!(
+        listed_activity_ids(
+            &app,
+            &admin,
+            "?fechaInicio=2026-11-04T10:00:00&fechaFin=2026-11-05T11:00:00"
+        )
+        .await,
+        Vec::<i64>::new()
+    );
+    assert_eq!(
+        send(
+            &app,
+            "GET",
+            "/alum/student-user/act?fechaInicio=no-es-una-fecha",
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+}
