@@ -1,0 +1,23 @@
+sequenceDiagram
+    title "HU-32: Profesor asigna pictogramas a las actividades"
+    actor P as Profesor
+    participant TH as TutorHomeScreen
+    participant AS as ActivitiesScreen
+    participant AF as ActivityFormScreen
+    participant AC as ApiClient
+
+    P->>TH: selecciona un alumno
+    TH->>AS: abre sus actividades
+    P->>AS: pulsa crear o editar
+    AS->>AF: ActivityFormScreen
+    P->>AF: selecciona pictogramas en título y descripción
+    AF->>AF: codifica los pictogramas y el texto
+    AF->>AC: createActivity / updateActivity(pictogramas)
+    alt Error
+        AC-->>AF: ApiException
+        AF-->>P: muestra el motivo
+    else Guardado
+        AC-->>AF: actividad creada o actualizada
+        AF->>AS: pop(true) y recarga
+        AS-->>P: pictogramas visibles en la tarjeta
+    end

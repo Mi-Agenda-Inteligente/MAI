@@ -14,6 +14,8 @@ package "API MAI" as Api {
     package "users" {
         component "users::handlers" as UsersHandlers
         component "users::dto" as UsersDto
+        component "opciones_accesibilidad" as AccessibilityOptions
+        component "opciones_personalizacion" as PersonalizationOptions
     }
 
     package "alum" {
@@ -21,6 +23,7 @@ package "API MAI" as Api {
         component "alum::access" as Access
         component "alum::activities" as Activities
         component "alum::dto" as AlumDto
+        component "pictogramas" as Pictograms
     }
 
     package "db" {
@@ -68,6 +71,8 @@ UsersHandlers --> DbAlum
 UsersHandlers --> Crypto
 UsersHandlers ..> UsersDto
 UsersHandlers ..> AlumDto
+UsersHandlers ..> AccessibilityOptions
+UsersHandlers ..> PersonalizationOptions
 
 AlumHandlers --> DbAuth
 AlumHandlers --> DbAlum
@@ -78,6 +83,7 @@ AlumHandlers ..> UsersDto
 Activities --> Access
 Activities --> DbAlum
 Activities --> DbActivity
+Activities ..> Pictograms
 Access --> DbAlum
 
 DbAuth --> Database

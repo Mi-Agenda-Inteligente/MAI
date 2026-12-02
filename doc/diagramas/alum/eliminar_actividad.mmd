@@ -8,6 +8,7 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: delete_activity(id, idAct)
+    Note over Client,Handler: HU-51: el alumno solo puede descartar si tiene independencia.
     activate Client
     activate Handler
     alt Sesión sin usuario

@@ -1,0 +1,32 @@
+sequenceDiagram
+    title "HU-23: Marcar una tarea como completada"
+    actor A as Alumno
+    participant AS as ActivitiesScreen
+    participant C as Cuadro de confirmación
+    participant AC as ApiClient
+    participant CE as Aviso de celebración
+
+    A->>AS: Pulsa el check de una tarea
+    AS->>C: askStudentToComplete()
+    C-->>A: "¿Has terminado esta tarea?"
+    alt Volver o cerrar
+        C-->>AS: false
+        AS-->>A: La tarea sigue pendiente
+    else Confirmar
+        C-->>AS: true
+        AS->>AC: setActivityCompletion(studentId, activityId, completa=true)
+        activate AC
+        alt Error
+            AC-->>AS: ApiException
+            AS-->>A: Muestra el motivo
+        else 200
+            AC-->>AS: ActivityResponse con completa=true
+            AS->>AS: Actualiza la tarjeta
+            AS->>AC: getUser(studentId) para leer confeti
+            AC-->>AS: opciones_personalizacion
+            AS->>CE: showCelebration(confetti)
+            CE-->>A: "¡Bien hecho!" durante 4 segundos
+            AS->>AS: La tarea pasa a completadas
+        end
+        deactivate AC
+    end

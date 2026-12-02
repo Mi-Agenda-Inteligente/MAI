@@ -44,3 +44,11 @@ Los parámetros se pueden combinar. Por ejemplo:
 ```text
 GET /users?username=student&role=Alumno
 ```
+
+## Cobertura de las historias nuevas
+
+| Historia | Operaciones API relacionadas |
+| --- | --- |
+| HU-44 | `POST /users/{id}`, `POST /users/{id}/role` y consulta previa por `GET /users/{id}`. |
+| HU-47 | `GET /users/{id}` y `POST /users/{id}` con `opciones_accesibilidad` y `opciones_personalizacion`. |
+| HU-54 | `POST /users/{id}/password`; el usuario puede cambiarse su propia contraseña y el administrador puede cambiar la de otro usuario. |

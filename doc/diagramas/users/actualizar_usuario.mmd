@@ -9,7 +9,7 @@ sequenceDiagram
     participant Crypto as "crypto"
 
     Client->>Handler: update_user(id, UpdateUserRequest)
-    Note over Client,Handler: Body opcional: {username?, class?, foto?,<br/>opciones_accesibilidad?, opciones_personalizacion?}
+    Note over Client,Handler: HU-44/HU-47: body opcional {username?, class?, foto?,<br/>opciones_accesibilidad?, opciones_personalizacion?}
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado

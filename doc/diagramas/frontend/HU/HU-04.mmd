@@ -1,0 +1,16 @@
+sequenceDiagram
+    title "HU-04: Familiar consulta las actividades de su hijo"
+    actor F as Familiar
+    participant TH as TutorHomeScreen
+    participant AS as ActivitiesScreen
+    participant AC as ApiClient
+
+    F->>TH: inicia sesión
+    TH->>AC: getStudents()
+    AC-->>TH: alumnos tutorizados
+    F->>TH: pulsa "Tareas" de un hijo
+    TH->>AS: /tutor/students/:id/activities
+    AS->>AC: getActivities(studentId)
+    AC-->>AS: actividades del alumno
+    AS->>AS: filtra y ordena pendientes/completadas
+    AS-->>F: consulta la agenda y el estado de las tareas

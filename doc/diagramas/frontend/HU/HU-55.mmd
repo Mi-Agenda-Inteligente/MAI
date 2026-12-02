@@ -1,0 +1,32 @@
+sequenceDiagram
+    title "HU-55: Tutor modifica las tareas de un alumno"
+    actor T as Tutor
+    participant TH as TutorHomeScreen
+    participant AS as ActivitiesScreen
+    participant AF as ActivityFormScreen
+    participant AC as ApiClient
+
+    T->>TH: Pulsa "Tareas" en un alumno
+    TH->>AS: /tutor/students/:id/activities
+    AS->>AC: getActivities(studentId)
+    AC-->>AS: lista de actividades
+    T->>AS: Pulsa editar sobre una actividad
+    AS->>AF: ActivityFormArgs(studentId, activity)
+    activate AF
+    AF->>AF: initState carga texto, pictogramas, fechas y horas
+    T->>AF: Modifica las necesidades o el horario
+    AF->>AF: Valida título, fechas y horas
+    alt Datos inválidos
+        AF-->>T: muestra error de validación
+    else Datos válidos
+        AF->>AC: updateActivity(studentId, activityId, ...)
+        alt Error
+            AC-->>AF: ApiException
+            AF-->>T: muestra el motivo
+        else Actualizada
+            AC-->>AF: actividad actualizada
+            AF->>AS: pop(true) y recarga
+            AS-->>T: muestra la actividad modificada
+        end
+    end
+    deactivate AF

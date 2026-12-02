@@ -1,0 +1,35 @@
+sequenceDiagram
+    title "HU-51: Alumno descarta una tarea"
+    actor A as Alumno
+    participant AS as ActivitiesScreen
+    participant D as Avisos de descarte
+    participant AC as ApiClient
+
+    A->>AS: Pulsa el botón de descartar una tarea
+    AS->>D: askStudentToDiscard()
+    D-->>A: "¿Descartamos esta tarea?"
+    alt Volver o cerrar
+        A->>D: Pulsa "Volver", toca fuera o pulsa Escape
+        D-->>AS: false
+        AS-->>A: La tarea no cambia
+    else Descartar
+        A->>D: Pulsa "Descartar"
+        D-->>A: "Ok, vamos a quitarla."
+        alt Confirmar
+            A->>D: Pulsa "Confirmar"
+            D-->>AS: true
+            AS->>AC: deleteActivity(studentId, activityId)
+            activate AC
+            alt 204
+                AC-->>AS: actividad borrada
+                AS->>AS: quitar la tarjeta de la lista
+                AS-->>A: Aviso "Actividad eliminada"
+            else Error
+                AC-->>AS: ApiException
+                AS-->>A: Aviso con el motivo
+            end
+            deactivate AC
+        else Cancelar o cerrar
+            D-->>AS: false
+        end
+    end

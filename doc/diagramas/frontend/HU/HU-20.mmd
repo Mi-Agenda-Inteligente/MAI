@@ -1,0 +1,20 @@
+sequenceDiagram
+    title "HU-20: Combinar texto y pictogramas en una tarea"
+    actor U as Usuario
+    participant AF as ActivityFormScreen
+    participant P as Pictogramas
+    participant M as Activity
+    participant AC as ApiClient
+
+    U->>AF: abre una actividad
+    U->>AF: escribe título y descripción
+    U->>P: selecciona pictogramas del título
+    U->>P: selecciona pictogramas de la descripción
+    AF->>M: encodeText(título, descripción)
+    AF->>M: encodePictos(título, descripción)
+    M->>M: une texto con salto de línea y pictogramas con separador 0
+    M->>AC: createActivity / updateActivity
+    AC-->>AF: actividad guardada
+    AF->>M: fromJson al recargar
+    M->>M: separa primera línea y pictogramas por el id 0
+    M-->>U: enseña título, descripción y pictogramas juntos

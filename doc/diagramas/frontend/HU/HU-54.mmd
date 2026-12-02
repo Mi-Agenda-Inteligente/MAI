@@ -1,0 +1,20 @@
+sequenceDiagram
+    title "HU-54: Alumno cambia su contraseña"
+    actor A as Alumno
+    participant AC as ApiClient
+    participant API as POST /users/{id}/password
+    participant DB as db::users
+
+    Note over A,API: Esta historia tiene soporte parcial en el código:<br/>existe ApiClient.changePassword y el endpoint API, pero no hay una pantalla Flutter asociada.
+    AC->>API: changePassword(id, newPassword, currentPassword?)
+    API->>DB: update_password(id, hash(nuevaContraseña), contraseñaActual)
+    alt Contraseña actual incorrecta
+        DB-->>API: 400
+        API-->>AC: ApiException
+    else Nueva contraseña inválida
+        DB-->>API: 400
+        API-->>AC: ApiException
+    else Contraseña cambiada
+        DB-->>API: Ok
+        API-->>AC: 204
+    end

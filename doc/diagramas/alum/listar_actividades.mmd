@@ -8,7 +8,7 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: get_activities(id, ActivityDateQuery)
-    Note over Client,Handler: Query opcional: ?fechaInicio=AAAA-MM-DDTHH:MM:SS&fechaFin=AAAA-MM-DDTHH:MM:SS<br/>Ambos límites son inclusivos y se aplican solo si se envían
+    Note over Client,Handler: HU-04/HU-18: agenda diaria o secuencia completada.<br/>Query opcional: ?fechaInicio=...&fechaFin=...<br/>Ambos límites son inclusivos y se aplican solo si se envían
     activate Client
     activate Handler
     alt Query de fechas inválido

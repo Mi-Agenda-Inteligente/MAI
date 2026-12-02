@@ -1,0 +1,26 @@
+sequenceDiagram
+    title "HU-05: Madre adapta una actividad con texto y pictogramas"
+    actor M as Madre/Familiar
+    participant TH as TutorHomeScreen
+    participant AS as ActivitiesScreen
+    participant AF as ActivityFormScreen
+    participant AC as ApiClient
+
+    M->>TH: entra en su inicio de tutor
+    M->>TH: pulsa "Tareas" de su hijo
+    TH->>AS: /tutor/students/:id/activities
+    AS->>AC: getActivities(studentId)
+    AC-->>AS: actividades del alumno
+    M->>AS: crea o edita una actividad
+    AS->>AF: abre el formulario
+    M->>AF: combina texto y pictogramas en título y descripción
+    M->>AF: modifica fecha y horario si hace falta
+    AF->>AC: createActivity / updateActivity
+    alt API devuelve error
+        AC-->>AF: ApiException
+        AF-->>M: muestra el motivo
+    else Guardada
+        AC-->>AF: 200/201
+        AF->>AS: pop(true) y recarga
+        AS-->>M: actividad adaptada
+    end

@@ -50,6 +50,16 @@ class Session {
         +createState()
     }
 
+    class StudentAccessibilityScreen {
+        +args
+        +createState()
+    }
+
+    class StudentPersonalizationScreen {
+        +args
+        +createState()
+    }
+
     Session ..> ActivitiesScreen : redirecciona
     ActivitiesScreen ..> ActivityFormScreen : abre
     ActivityFormScreen ..> ActivityFormArgs : recibe
@@ -57,3 +67,4 @@ class Session {
     UsersListScreen ..> UserFormScreen : alta
     UsersListScreen ..> UserEditScreen : editar
     UsersListScreen ..> StudentTutorsScreen : tutores
+    StudentAccessibilityScreen ..> StudentPersonalizationScreen : continúa

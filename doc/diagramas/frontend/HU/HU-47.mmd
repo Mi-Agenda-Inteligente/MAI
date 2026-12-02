@@ -1,0 +1,29 @@
+sequenceDiagram
+    title "HU-47: Administradora adapta las opciones de un alumno"
+    actor D as Administradora
+    participant UL as UsersListScreen
+    participant UE as UserEditScreen
+    participant AS as StudentAccessibilityScreen
+    participant PS as StudentPersonalizationScreen
+    participant AC as ApiClient
+
+    D->>UL: pulsa editar un usuario
+    UL->>UE: /admin/users/:id/edit
+    UE->>AC: getUser(id)
+    AC-->>UE: rol y opciones actuales
+    D->>UE: elige rol Alumno o modifica un alumno
+    UE->>AS: abre opciones de accesibilidad
+    AS-->>D: independencia, estímulos, pictogramas, texto, contraste y transiciones
+    D->>AS: revisa y modifica valores
+    AS->>PS: personalización con confeti, letra y tema
+    D->>PS: revisa y modifica la personalización
+    PS->>AC: updateUser(id, accessibilityOptions)
+    alt Error
+        AC-->>PS: ApiException
+        PS-->>D: muestra el motivo
+    else Guardado
+        AC-->>PS: 204
+        PS->>UE: pop(true)
+        UE->>UL: pop(true)
+        UL-->>D: listado actualizado
+    end

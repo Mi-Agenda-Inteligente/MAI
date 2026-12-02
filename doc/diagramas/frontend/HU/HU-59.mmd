@@ -18,10 +18,16 @@ sequenceDiagram
         R-->>UF: UserFormScreen(studentOnly: true)
         activate UF
         UF->>UF: initState: _role = UserRole.student (sin selector de rol)
-        P->>UF: Rellena usuario, contraseña y clase y pulsa guardar
+        P->>UF: Rellena usuario, contraseña y clase y pulsa siguiente
         UF->>UF: _submit()
+        UF->>R: abre StudentAccessibilityScreen
+        R-->>UF: Selección de opciones de accesibilidad
+        P->>UF: Elige las opciones y continúa
+        UF->>R: abre StudentPersonalizationScreen
+        R-->>UF: Confeti, tamaño de letra y tema
+        P->>UF: Elige personalización y confirma
         Note over UF,AC: El profesor no puede hacer GET /users, así que se salta la comprobación previa
-        UF->>AC: createUser(username, password, 'Alumno', className)
+        UF->>AC: createUser(username, password, 'Alumno', accessibilityOptions)
         activate AC
         AC-->>UF: usuario creado
         deactivate AC

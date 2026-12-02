@@ -8,7 +8,7 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: create_activity(id, ActivityRequest)
-    Note over Client,Handler: Body: {fecha_inicio, fecha_fin, descripcion?, pictogramas:[u32]}<br/>Fechas ISO 8601 locales (AAAA-MM-DDTHH:MM:SS)
+    Note over Client,Handler: HU-20/HU-32/HU-50/HU-55: body con texto, fechas y pictogramas.<br/>{fecha_inicio, fecha_fin, descripcion?, pictogramas:[u32]}<br/>Fechas ISO 8601 locales (AAAA-MM-DDTHH:MM:SS)
     activate Client
     activate Handler
     alt Sesión sin usuario

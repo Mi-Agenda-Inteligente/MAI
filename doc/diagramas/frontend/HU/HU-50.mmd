@@ -1,0 +1,33 @@
+sequenceDiagram
+    title "HU-50: Alumno adapta sus tareas a sus necesidades"
+    actor A as Alumno
+    participant AS as ActivitiesScreen
+    participant AF as ActivityFormScreen
+    participant AC as ApiClient
+
+    A->>AS: Selecciona crear o editar una actividad
+    AS->>AC: getActivities / abre ActivityFormArgs
+    AS->>AF: ActivityFormScreen(studentId)
+    activate AF
+    AF->>AC: comprueba independencia
+    alt Sin independencia
+        AC-->>AF: 403 Forbidden
+        AF-->>A: no permite crear ni modificar
+    else Con independencia
+        A->>AF: cambia título, descripción, pictogramas o horario
+        AF->>AF: valida la actividad
+        alt Crear
+            AF->>AC: createActivity(...)
+        else Editar
+            AF->>AC: updateActivity(...)
+        end
+        alt 403 / 404 / error
+            AC-->>AF: ApiException
+            AF-->>A: muestra el motivo
+        else Guardada
+            AC-->>AF: 200/201
+            AF->>AS: pop(true) y recarga
+            AS-->>A: actividad adaptada
+        end
+    end
+    deactivate AF

@@ -1,0 +1,33 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class PersonalizationArgs {
+        +username
+        +confirmLabel
+        +initialPersonalization
+        +onConfirm()
+    }
+
+    class StudentPersonalizationScreen {
+        +args
+        +createState()
+    }
+
+    class _StudentPersonalizationScreenState {
+        -_saving
+        -_error
+        -_confetti
+        -_largeText
+        -_themeId
+        +_confirm()
+        +_buildSwitch()
+        +_buildThemeDropdown()
+        +build()
+    }
+
+    StudentPersonalizationScreen ..> _StudentPersonalizationScreenState : createState
+    _StudentPersonalizationScreenState --> PersonalizationArgs : args

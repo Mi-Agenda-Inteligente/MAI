@@ -7,7 +7,7 @@ sequenceDiagram
     participant DbUsers as "db::users"
 
     Client->>Handler: change_role(id, ChangeRoleRequest)
-    Note over Client,Handler: Body: {role: Admin|Alumno|Profesor|Familiar}
+    Note over Client,Handler: HU-44: body {role: Admin|Alumno|Profesor|Familiar}
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado

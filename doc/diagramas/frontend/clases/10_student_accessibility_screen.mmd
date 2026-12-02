@@ -1,0 +1,40 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class AccessibilityArgs {
+        +username
+        +confirmLabel
+        +initialValues
+        +initialPersonalization
+        +onConfirm()
+    }
+
+    class StudentAccessibilityScreen {
+        +args
+        +createState()
+    }
+
+    class _StudentAccessibilityScreenState {
+        -_values
+        -_saving
+        -_error
+        +initState()
+        +_continue()
+        +_buildButtons()
+        +build()
+    }
+
+    class AccessibilityValue {
+        <<enumeration>>
+        empty
+        yes
+        no
+    }
+
+    StudentAccessibilityScreen ..> _StudentAccessibilityScreenState : createState
+    _StudentAccessibilityScreenState --> AccessibilityArgs : args
+    _StudentAccessibilityScreenState o-- AccessibilityValue : opciones

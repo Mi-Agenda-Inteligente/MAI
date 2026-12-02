@@ -35,3 +35,14 @@ tareas no requiere independencia. Un alumno o tutor ajeno recibe `403` y un
 alumno inexistente `404`.
 
 Solo un administrador puede asignar alumnos a tutores mediante `POST /alum`.
+
+## Cobertura de las historias nuevas
+
+| Historia | Operaciones API relacionadas |
+| --- | --- |
+| HU-04 / HU-18 | `GET /alum/{id}/act`, con filtro opcional por fechas. |
+| HU-05 / HU-20 / HU-32 | `POST` o `POST .../{idAct}` con texto y pictogramas. |
+| HU-23 | `POST /alum/{id}/act/{idAct}/completa`. |
+| HU-50 / HU-55 | Crear o actualizar tareas; el alumno necesita independencia. |
+| HU-51 | `DELETE /alum/{id}/act/{idAct}`; el alumno necesita independencia. |
+| HU-54 | `POST /users/{id}/password`; el endpoint existe y aún no tiene pantalla Flutter. |

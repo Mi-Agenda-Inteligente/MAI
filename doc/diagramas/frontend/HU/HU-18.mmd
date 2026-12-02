@@ -1,0 +1,22 @@
+sequenceDiagram
+    title "HU-18: Consultar la secuencia diaria de tareas"
+    actor A as Alumno
+    participant AS as ActivitiesScreen
+    participant AC as ApiClient
+    participant M as Activity
+
+    A->>AS: entra en su agenda
+    AS->>AC: getActivities(user.id)
+    AC-->>AS: actividades con fechas, horas y pictogramas
+    AS->>M: convierte JSON y ordena por fecha/hora
+    M-->>AS: lista ordenada
+    AS-->>A: muestra tareas actuales pendientes
+    alt Hay completadas
+        A->>AS: abre "Tareas completadas"
+        AS->>AC: getActivities(user.id)
+        AC-->>AS: lista completa
+        AS->>M: filtra completa=true
+        M-->>A: secuencia de tareas terminadas
+    else Ninguna completada
+        AS-->>A: "Todavía no has completado ninguna tarea"
+    end

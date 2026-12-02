@@ -1,0 +1,32 @@
+sequenceDiagram
+    title "HU-44: Administradora modifica los datos de un usuario"
+    actor D as Administradora
+    participant UL as UsersListScreen
+    participant UE as UserEditScreen
+    participant AC as ApiClient
+
+    D->>UL: pulsa editar en un usuario
+    UL->>UE: /admin/users/:id/edit
+    UE->>AC: getUser(id)
+    AC-->>UE: datos actuales
+    D->>UE: modifica nombre, rol o clase
+    alt Nombre repetido
+        UE->>AC: consulta usuarios con ese nombre
+        AC-->>UE: usuario existente
+        UE-->>D: muestra error
+    else Cambio válido
+        alt Rol distinto
+            UE->>AC: changeRole(id, nuevoRol, class?)
+            AC-->>UE: rol cambiado o error 422
+        end
+        opt Nombre o datos modificados
+            UE->>AC: updateUser(id, username/class)
+            AC-->>UE: datos actualizados
+        end
+        alt Error
+            UE-->>D: muestra el motivo
+        else Guardado
+            UE->>UL: pop(true)
+            UL-->>D: recarga el listado
+        end
+    end
