@@ -6,24 +6,33 @@ sequenceDiagram
     participant DbAuth as "db::auth"
     participant DbUsers as "db::users"
 
-    Client->>Handler: get_users(username, role)
+    Client->>Handler: get_users(username?, role?)
+    Note over Client,Handler: Query opcional: ?username=texto&role=Admin|Alumno|Profesor|Familiar<br/>username hace coincidencia parcial y los filtros se combinan
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
         Handler-->>Client: 401 Unauthorized
     else Token válido
-        alt No es administrador
+        Handler->>DbAuth: has_role(actor_id, Admin)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        deactivate DbAuth
+        alt Error al consultar el rol
+            Handler-->>Client: 500 Internal Server Error
+        else No es administrador
             Handler-->>Client: 403 Forbidden
         else Administrador
-            Handler->>DbAuth: has_role(&state.pool, &user.id, Admin)
-            activate DbAuth
-            DbAuth-->>Handler: Ok(bool)
-            deactivate DbAuth
-            Handler->>DbUsers: get_users(&state.pool, username, role)
+            Handler->>DbUsers: get_users(username, role)
             activate DbUsers
-            DbUsers-->>Handler: Ok(Vec<UserRecord>) filtrados
+            DbUsers->>DbUsers: SELECT con filtros LIKE y rol, ordenado por Usuario
+            alt Error de base de datos o rol desconocido
+                DbUsers-->>Handler: Err(Database / UnknownRole)
+                Handler-->>Client: 500 Internal Server Error
+            else Usuarios consultados
+                DbUsers-->>Handler: Ok(Vec<UserRecord> con clase)
+                Handler-->>Client: 200 Json<Vec<GetUsersResponse>>
+            end
             deactivate DbUsers
-            Handler-->>Client: 200 Json<Vec<GetUsersResponse>>
         end
     end
     deactivate Handler

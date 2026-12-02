@@ -3,24 +3,66 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "alum::handlers"
+    participant DbAuth as "db::auth"
     participant DbAlum as "db::alum"
 
-	activate Client
-    Client->>Handler: get_alum()
-	activate Handler
-    Handler->>DbAlum: get_students(tutor_id)
-	activate DbAlum
-    DbAlum-->>Handler: Vec<GetUsersResponse>
-	deactivate DbAlum
-    Handler-->>Client: 200 OK
-	deactivate Handler
+    activate Client
 
-    Client->>Handler: assign_alum(student_id, tutor_id)
-	activate Handler
-    Handler->>DbAlum: assign_student(tutor_id, student_id)
-	activate DbAlum
-    DbAlum-->>Handler: Ok(())
-	deactivate DbAlum
-    Handler-->>Client: 204 No Content
-	deactivate Handler
-	deactivate Client
+    Client->>Handler: get_alum()
+    activate Handler
+    alt Sesión sin usuario
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>Handler: ensure_tutor(actor_id)<br/>SELECT EXISTS FROM Tutor
+        alt No es tutor
+            Handler-->>Client: 403 Forbidden
+        else Es tutor
+            Handler->>DbAlum: get_students(tutor_id)
+            activate DbAlum
+            DbAlum-->>Handler: Ok(Vec<UserRecord>) / Err(Database)
+            deactivate DbAlum
+            alt Error de base de datos
+                Handler-->>Client: 500 Internal Server Error
+            else Alumnos consultados
+                Handler-->>Client: 200 Json<Vec<GetUsersResponse>>
+            end
+        end
+    end
+    deactivate Handler
+
+    Client->>Handler: assign_alum(AssignStudentRequest)
+    activate Handler
+    Note over Client,Handler: Body: {student_id, tutor_id}
+    alt Sesión sin usuario
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>DbAuth: has_role(actor_id, Admin)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        deactivate DbAuth
+        alt Error al consultar el rol
+            Handler-->>Client: 500 Internal Server Error
+        else Actor no administrador
+            Handler-->>Client: 403 Forbidden
+        else Administrador
+            Handler->>Handler: ensure_tutor(tutor_id)
+            alt tutor_id no es tutor
+                Handler-->>Client: 403 Forbidden
+            else tutor_id válido
+                Handler->>DbAlum: assign_student(tutor_id, student_id)
+                activate DbAlum
+                DbAlum-->>Handler: Ok(()) / Err(TutorNotFound / StudentNotFound / Database)
+                deactivate DbAlum
+                alt Tutor o alumno no existe
+                    Handler-->>Client: 404 Not Found
+                else Error de base de datos
+                    Handler-->>Client: 500 Internal Server Error
+                else Asignación guardada o ya existente
+                    Handler-->>Client: 204 No Content
+                end
+            end
+        end
+    end
+    deactivate Handler
+
+    deactivate Client

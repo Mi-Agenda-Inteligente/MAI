@@ -1,0 +1,25 @@
+sequenceDiagram
+    title "Usuario autenticado"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "auth::handlers"
+    participant DbAuth as "db::auth"
+
+    Client->>Handler: me()
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Token válido
+        Handler->>DbAuth: has_role(user.id, Admin)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        deactivate DbAuth
+        alt Error al consultar el rol
+            Handler-->>Client: 500 Internal Server Error
+        else Rol consultado
+            Handler-->>Client: 200 Json<MeResponse><br/>{id, username, isAdmin}
+        end
+    end
+    deactivate Handler
+    deactivate Client

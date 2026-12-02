@@ -5,26 +5,65 @@ sequenceDiagram
     participant Handler as "users::handlers"
     participant DbAuth as "db::auth"
     participant DbUsers as "db::users"
+    participant Crypto as "crypto"
 
     Client->>Handler: create_user(NewUserRequest)
-    Note over Client,Handler: Authorization: Bearer token<br/>Body: NewUserRequest<br/>(incluye accesibilidad.opciones)
+    Note over Client,Handler: Body: {username, password, role?, foto?,<br/>opciones_accesibilidad?, opciones_personalizacion?}<br/>role por defecto: Alumno. foto en Base64.
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
         Handler-->>Client: 401 Unauthorized
     else Token válido
-        alt No es administrador ni profesor, o profesor con rol distinto de Alumno
-            Handler-->>Client: Err(StatusCode::FORBIDDEN)
-        else Administrador o profesor creando un alumno
-            Handler->>DbAuth: comprobar_roles(Admin, Profesor)
-            activate DbAuth
-            DbAuth-->>Handler: (is_admin, is_professor)
-            deactivate DbAuth
-            Handler->>DbUsers: create_user(..., opciones_accesibilidad, class, tutor_id)
-            activate DbUsers
-            DbUsers-->>Handler: Result<()>
-            deactivate DbUsers
-            Handler-->>Client: Ok(()) / 200 OK
+        Handler->>DbAuth: has_role(actor_id, Admin)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        deactivate DbAuth
+        Handler->>DbAuth: has_role(actor_id, Profesor)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        deactivate DbAuth
+        alt No es administrador ni profesor,<br/>o es profesor y el rol no es Alumno
+            Handler-->>Client: 403 Forbidden
+        else Autorizado a crear el rol solicitado
+            alt username vacío o password vacía
+                Handler-->>Client: 400 Bad Request
+            else Datos válidos
+                Handler->>Handler: hash_password(password)
+                Handler->>Crypto: encrypt(foto) si se envía
+                activate Crypto
+                Crypto-->>Handler: Vec<u8> cifrado / Err
+                deactivate Crypto
+                alt Error al hashear o cifrar
+                    Handler-->>Client: 400 / 500
+                else
+                    Handler->>DbUsers: create_user_with_options(username, hash, foto, role,<br/>tutor_id, opciones_accesibilidad, opciones_personalizacion)
+                    activate DbUsers
+                    DbUsers->>DbUsers: Inicia transacción e inserta Usuario
+                    alt Rol Alumno
+                        DbUsers->>DbUsers: INSERT Alumno
+                        opt Creado por un profesor no administrador
+                            DbUsers->>DbUsers: INSERT Tutoria (tutor_id, alumno)
+                        end
+                        DbUsers->>DbUsers: INSERT Opciones_Accesibilidad (explícitas o por defecto)
+                        DbUsers->>DbUsers: INSERT Opciones_Personalizacion (explícitas o por defecto)
+                    else Rol Admin, Profesor o Familiar
+                        DbUsers->>DbUsers: INSERT Tutor + tabla del rol
+                        Note right of DbUsers: Las opciones de alumno se ignoran.
+                    end
+                    DbUsers->>DbUsers: Confirma transacción
+                    alt Nombre de usuario duplicado
+                        DbUsers-->>Handler: Err(Database unique violation)
+                        Handler-->>Client: 409 Conflict
+                    else Error de base de datos
+                        DbUsers-->>Handler: Err(Database)
+                        Handler-->>Client: 500 Internal Server Error
+                    else Usuario creado
+                        DbUsers-->>Handler: Ok(())
+                        Handler-->>Client: 200 OK
+                    end
+                    deactivate DbUsers
+                end
+            end
         end
     end
     deactivate Handler

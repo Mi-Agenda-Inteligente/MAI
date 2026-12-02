@@ -3,69 +3,54 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "alum::activities::handlers"
+    participant Access as "alum::access"
     participant DbAlum as "db::alum"
     participant DbActivity as "db::activity"
 
     Client->>Handler: create_activity(id, ActivityRequest)
-    Note over Client,Handler: Body: {fecha, hora_inicio, hora_final, descripcion?, pictogramas:[u32]}
+    Note over Client,Handler: Body: {fecha_inicio, fecha_fin, descripcion?, pictogramas:[u32]}<br/>Fechas ISO 8601 locales (AAAA-MM-DDTHH:MM:SS)
     activate Client
     activate Handler
     alt Sesión sin usuario
         Handler-->>Client: 401 Unauthorized
     else Usuario autenticado
-        Handler->>DbAlum: ensure_can_access_student(actor_id, id)
-        activate DbAlum
-        DbAlum-->>Handler: Ok(()) / Err(403) / Err(404)
-        deactivate DbAlum
-        alt Acceso denegado (403 o 404)
-            alt 403 Forbidden
-                Handler-->>Client: 403 Forbidden
-            else 404 Not Found
-                Handler-->>Client: 404 Not Found
-            end
-        else Acceso permitido
+        Handler->>Access: ensure_can_access_student(actor_id, id)
+        activate Access
+        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
+        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        deactivate Access
+        alt Err(403 Forbidden)
+            Handler-->>Client: 403 Forbidden
+        else Err(404 Not Found)
+            Handler-->>Client: 404 Not Found
+        else Ok(())
             opt Actor es el propio alumno
-                Handler->>DbAlum: has_independence(&state.pool, id)
+                Handler->>DbAlum: has_independence(id)
                 activate DbAlum
-                DbAlum-->>Handler: Ok(true) / Ok(false)
+                DbAlum-->>Handler: Ok(true) / Ok(false) / Err(Database)
                 deactivate DbAlum
-                alt No independiente
+                alt Sin independencia
                     Handler-->>Client: 403 Forbidden
-                else Independiente
-                    Handler->>DbActivity: create(&state.pool, id, &request)
-                    activate DbActivity
-                    DbActivity->>DbActivity: Crea actividad, Alumno_Completa_Actividad y pictogramas (Orden)
-                    alt Alumno inexistente
-                        DbActivity-->>Handler: Err(StudentNotFound)
-                        Handler-->>Client: 404 Not Found
-                    else Error de base de datos
-                        DbActivity-->>Handler: Err(Database)
-                        Handler-->>Client: 500 Internal Server Error
-                    else Actividad creada
-                        DbActivity-->>Handler: Ok(ActivityResponse)
-                    end
-                    deactivate DbActivity
-                        Handler-->>Client: 201 Created + Json<ActivityResponse>
-                    end
-                end
-            end
-            opt Actor es tutor del alumno
-                Handler->>DbActivity: create(&state.pool, id, &request)
-                activate DbActivity
-                DbActivity->>DbActivity: Crea actividad, Alumno_Completa_Actividad y pictogramas (Orden)
-                alt Alumno inexistente
-                    DbActivity-->>Handler: Err(StudentNotFound)
-                    Handler-->>Client: 404 Not Found
                 else Error de base de datos
-                    DbActivity-->>Handler: Err(Database)
                     Handler-->>Client: 500 Internal Server Error
-                else Actividad creada
-                    DbActivity-->>Handler: Ok(ActivityResponse)
-                end
-                deactivate DbActivity
-                    Handler-->>Client: 201 Created + Json<ActivityResponse>
                 end
             end
+            Handler->>DbActivity: create(pool, id, &request)
+            activate DbActivity
+            DbActivity->>DbActivity: INSERT Actividad (FechaInicio, FechaFin, Descripcion)
+            DbActivity->>DbActivity: INSERT Alumno_Completa_Actividad (completa = FALSE)
+            DbActivity->>DbActivity: INSERT Actividad_Tiene_Picto con Orden (0, 1, 2...)
+            alt Alumno inexistente
+                DbActivity-->>Handler: Err(StudentNotFound)
+                Handler-->>Client: 404 Not Found
+            else Error de base de datos
+                DbActivity-->>Handler: Err(Database)
+                Handler-->>Client: 500 Internal Server Error
+            else Actividad creada
+                DbActivity-->>Handler: Ok(ActivityResponse con completa = false)
+                Handler-->>Client: 201 Created + Json<ActivityResponse>
+            end
+            deactivate DbActivity
         end
     end
     deactivate Handler

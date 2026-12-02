@@ -4,16 +4,18 @@ sequenceDiagram
     actor Client as Cliente
     participant Handler as "auth::handlers"
 
-    Client->>Handler: logout(token)
+    Client->>Handler: logout()
+    Note over Client,Handler: Authorization: Bearer token (opcional)
     activate Client
     activate Handler
-    alt Token válido
+    Handler->>Handler: auth_session.logout()<br/>invalida la sesión si existe
+    alt Error al cerrar la sesión
+        Handler-->>Client: 500 Internal Server Error
+    else Sesión cerrada o ya inexistente
         Handler-->>Client: 204 No Content
-    else Token ausente, inválido o caducado
-        Handler-->>Client: 401 Unauthorized
     end
     deactivate Handler
-    Client->>Handler: Reutiliza el token
+    Client->>Handler: Usa de nuevo el token cerrado en /auth/me
     activate Handler
     Handler-->>Client: 401 Unauthorized
     deactivate Handler

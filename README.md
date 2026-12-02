@@ -49,8 +49,10 @@ clave impide descifrar las fotos cifradas con la clave anterior.
 ## Diagramas
 
 La arquitectura y los flujos de interacción están documentados por área en
-[`doc/diagramas/auth`](doc/diagramas/auth) y
-[`doc/diagramas/users`](doc/diagramas/users).
+[`doc/diagramas/auth`](doc/diagramas/auth),
+[`doc/diagramas/users`](doc/diagramas/users) y
+[`doc/diagramas/alum`](doc/diagramas/alum). El índice completo está en
+[`doc/diagramas/README.md`](doc/diagramas/README.md).
 
 ---
 

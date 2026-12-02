@@ -7,19 +7,22 @@ sequenceDiagram
     participant DbUsers as "db::users"
 
     Client->>Handler: change_role(id, ChangeRoleRequest)
+    Note over Client,Handler: Body: {role: Admin|Alumno|Profesor|Familiar}
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
         Handler-->>Client: 401 Unauthorized
     else Token válido
-        Handler->>DbAuth: has_role(&state.pool, &actor.id, Admin)
+        Handler->>DbAuth: has_role(actor_id, Admin)
         activate DbAuth
-        DbAuth-->>Handler: Ok(true) / Ok(false)
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
         deactivate DbAuth
-        alt Actor no administrador
+        alt Error al consultar el rol
+            Handler-->>Client: 500 Internal Server Error
+        else Actor no administrador
             Handler-->>Client: 403 Forbidden
         else Administrador
-            Handler->>DbUsers: update_role(&state.pool, id, role)
+            Handler->>DbUsers: update_role(id, role)
             activate DbUsers
             DbUsers->>DbUsers: Inicia transacción
             DbUsers->>DbUsers: Comprueba usuario y administradores restantes
@@ -30,8 +33,15 @@ sequenceDiagram
                 DbUsers-->>Handler: Err(LastAdministrator)
                 Handler-->>Client: 409 Conflict
             else Cambio válido
-                DbUsers->>DbUsers: Elimina relaciones de clase del rol anterior
+                DbUsers->>DbUsers: Elimina relaciones del rol anterior
+                opt El rol anterior era Alumno
+                    DbUsers->>DbUsers: Elimina sus opciones de personalización
+                end
                 DbUsers->>DbUsers: Crea el nuevo rol sin asignar clase
+                opt El nuevo rol es Alumno
+                    DbUsers->>DbUsers: Crea opciones de accesibilidad y personalización por defecto
+                end
+                DbUsers->>DbUsers: Confirma transacción
                 DbUsers-->>Handler: Ok(())
                 deactivate DbUsers
                 Handler-->>Client: 204 No Content

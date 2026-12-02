@@ -3,37 +3,44 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "alum::activities::handlers"
+    participant Access as "alum::access"
     participant DbAlum as "db::alum"
     participant DbActivity as "db::activity"
 
-    Client->>Handler: get_activities(id)
+    Client->>Handler: get_activities(id, ActivityDateQuery)
+    Note over Client,Handler: Query opcional: ?fechaInicio=AAAA-MM-DDTHH:MM:SS&fechaFin=AAAA-MM-DDTHH:MM:SS<br/>Ambos límites son inclusivos y se aplican solo si se envían
     activate Client
     activate Handler
-    alt Sesión sin usuario
+    alt Query de fechas inválido
+        Handler-->>Client: 400 Bad Request
+    else Sesión sin usuario
         Handler-->>Client: 401 Unauthorized
     else Usuario autenticado
-        opt Actor no es el alumno propietario
-            Handler->>DbAlum: is_tutor_of(&state.pool, actor_id, id)
-            activate DbAlum
-            DbAlum-->>Handler: Ok(true) / Ok(false)
-            deactivate DbAlum
-        end
-        alt Alumno inexistente
-            Handler-->>Client: 404 Not Found
-        else Actor sin permiso
+        Handler->>Access: ensure_can_access_student(actor_id, id)
+        activate Access
+        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
+        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        deactivate Access
+        alt Err(403 Forbidden)
             Handler-->>Client: 403 Forbidden
-        else Actividades consultadas
-            Handler->>DbActivity: list(&state.pool, id)
+        else Err(404 Not Found)
+            Handler-->>Client: 404 Not Found
+        else Ok(())
+            Handler->>DbActivity: list(pool, id, fecha_inicio?, fecha_fin?)
             activate DbActivity
-            alt Error de base de datos
+            Note right of DbActivity: Filtra FechaInicio >= fechaInicio<br/>y FechaFin <= fechaFin<br/>Ordena por FechaInicio e idActividad
+            alt Fecha almacenada inválida
+                DbActivity-->>Handler: Err(InvalidDateTime)
+                Handler-->>Client: 500 Internal Server Error
+            else Error de base de datos
                 DbActivity-->>Handler: Err(Database)
                 Handler-->>Client: 500 Internal Server Error
             else Actividades consultadas
                 DbActivity->>DbActivity: Para cada actividad, lee pictogramas ORDER BY Orden
-                DbActivity-->>Handler: Ok(Vec<ActivityResponse con pictogramas:[u32]>)
-                deactivate DbActivity
-                    Handler-->>Client: 200 Json<Vec<ActivityResponse>>
-                end
+                DbActivity-->>Handler: Ok(Vec<ActivityResponse>)
+                Handler-->>Client: 200 Json<Vec<ActivityResponse>>
+            end
+            deactivate DbActivity
         end
     end
     deactivate Handler

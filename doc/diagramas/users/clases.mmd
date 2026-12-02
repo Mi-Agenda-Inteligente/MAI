@@ -6,20 +6,33 @@ classDiagram
     direction LR
 
     class AppState {
-        +pool
+        +SqlitePool pool
+        +EncryptionKey encryption_key
     }
 
     class NewUserRequest {
         +String username
         +String password
-        +UserRole role
-        +Option~OpcionesAccesibilidad~ accesibilidad
-        +Option~String~ class
+        +Option~UserRole~ role
         +Option~Vec~u8~~ foto
+        +Option~OpcionesAccesibilidad~ opciones_accesibilidad
+        +Option~OpcionesPersonalizacion~ opciones_personalizacion
     }
 
     class OpcionesAccesibilidad {
         +bool independencia
+        +bool menos_estimulos
+        +bool alumno_pictogramas
+        +bool alumno_texto
+        +bool contraste_alto
+        +bool transiciones_lentas
+    }
+
+    class OpcionesPersonalizacion {
+        +bool confeti
+        +bool tamano_letra
+        +Option~String~ tema
+        +bool recordatorio
     }
 
     class GetUsersResponse {
@@ -40,13 +53,16 @@ classDiagram
         +UserRole role
         +Option~String~ class
         +Option~Vec~u8~~ foto
+        +Option~OpcionesAccesibilidad~ opciones_accesibilidad
+        +Option~OpcionesPersonalizacion~ opciones_personalizacion
     }
 
     class UpdateUserRequest {
         +Option~String~ username
         +Option~String~ class
-        +Option~OpcionesAccesibilidad~ accesibilidad
         +Option~Vec~u8~~ foto
+        +Option~OpcionesAccesibilidad~ opciones_accesibilidad
+        +Option~OpcionesPersonalizacion~ opciones_personalizacion
     }
 
     class ChangePasswordRequest {
@@ -59,18 +75,25 @@ classDiagram
     }
 
     class ActivityRequest {
-        +String fecha
-        +String hora_inicio
-        +String hora_final
+        +PlainDateTime fecha_inicio
+        +PlainDateTime fecha_fin
         +Option~String~ descripcion
         +Vec~u32~ pictogramas
     }
 
+    class ActivityDateQuery {
+        +Option~PlainDateTime~ fechaInicio
+        +Option~PlainDateTime~ fechaFin
+    }
+
+    class ActivityCompletionRequest {
+        +bool completa
+    }
+
     class ActivityResponse {
         +i64 id
-        +String fecha
-        +String hora_inicio
-        +String hora_final
+        +PlainDateTime fecha_inicio
+        +PlainDateTime fecha_fin
         +Option~String~ descripcion
         +bool completa
         +Vec~u32~ pictogramas
@@ -102,34 +125,62 @@ classDiagram
     }
 
     class AuthRepository {
+        <<module>>
+        +find_by_username(String) Result
+        +find_by_id(String) Result
         +has_role(String, UserRole) bool
     }
 
     class UsersRepository {
-        +create_user(...) Result
-        +get_users(...) Result
-        +get_user(...) Result
-        +update_user(...) Result
-        +update_password(...) Result
-        +update_role(...) Result
+        <<module>>
+        +create_user_with_options(...) Result
+        +get_users(Option~String~, Option~UserRole~) Result
+        +get_user(String) Result
+        +update_user_with_options(...) Result
+        +update_password(String, String) Result
+        +update_role(String, UserRole) Result
     }
 
     class AlumRepository {
+        <<module>>
         +get_students(String) Result
         +assign_student(String, String) Result
         +is_tutor_of(String, String) bool
+        +has_independence(String) bool
+        +get_accessibility_options(String) Result
+        +set_accessibility_options(String, OpcionesAccesibilidad) Result
     }
 
     class ActivityRepository {
-        +list(String) Result
+        <<module>>
+        +list(String, Option~PlainDateTime~, Option~PlainDateTime~) Result
         +create(String, ActivityRequest) Result
         +get(String, i64) Result
         +update(String, i64, ActivityRequest) Result
+        +set_completion(String, i64, bool) Result
+        +delete(String, i64) Result
+    }
+
+    class Crypto {
+        <<module>>
+        +encrypt(Vec~u8~, EncryptionKey) Result
+        +decrypt(Vec~u8~, EncryptionKey) Result
     }
 
     NewUserRequest --> UserRole
     NewUserRequest --> OpcionesAccesibilidad
+    NewUserRequest --> OpcionesPersonalizacion
     UpdateUserRequest --> OpcionesAccesibilidad
+    UpdateUserRequest --> OpcionesPersonalizacion
+    GetUserResponse --> UserRole
+    GetUserResponse --> OpcionesAccesibilidad
+    GetUserResponse --> OpcionesPersonalizacion
+    GetUsersResponse --> UserRole
     GetUsersQuery --> UserRole
     ChangeRoleRequest --> UserRole
     Backend --> User
+    Backend --> AuthRepository
+    UsersRepository --> OpcionesAccesibilidad
+    UsersRepository --> OpcionesPersonalizacion
+    AlumRepository --> OpcionesAccesibilidad
+    UsersRepository ..> Crypto

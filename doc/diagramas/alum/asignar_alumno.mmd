@@ -6,25 +6,27 @@ sequenceDiagram
     participant DbAuth as "db::auth"
     participant DbAlum as "db::alum"
 
+    Client->>Handler: assign_alum(AssignStudentRequest)
+    Note over Client,Handler: Body: {student_id, tutor_id}
     activate Client
-    Client->>Handler: assign_alum(student_id, tutor_id)
     activate Handler
     alt Sesión sin usuario
         Handler-->>Client: 401 Unauthorized
     else Usuario autenticado
-        alt Actor no administrador
+        Handler->>DbAuth: has_role(actor_id, Admin)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        deactivate DbAuth
+        alt Error al consultar el rol
+            Handler-->>Client: 500 Internal Server Error
+        else Actor no administrador
             Handler-->>Client: 403 Forbidden
         else Administrador
-            Handler->>DbAuth: has_role(&state.pool, actor_id, Admin)
-            activate DbAuth
-            DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
-            deactivate DbAuth
-            alt Error al consultar el rol
-                Handler-->>Client: 500 Internal Server Error
-            else Actor no administrador
+            Handler->>Handler: ensure_tutor(tutor_id)<br/>SELECT EXISTS FROM Tutor
+            alt tutor_id no es tutor
                 Handler-->>Client: 403 Forbidden
-            else Administrador
-                Handler->>DbAlum: assign_student(&state.pool, tutor_id, student_id)
+            else tutor_id válido
+                Handler->>DbAlum: assign_student(tutor_id, student_id)
                 activate DbAlum
                 alt Tutor o alumno no existe
                     DbAlum-->>Handler: Err(TutorNotFound / StudentNotFound)
@@ -33,12 +35,12 @@ sequenceDiagram
                     DbAlum-->>Handler: Err(Database)
                     Handler-->>Client: 500 Internal Server Error
                 else Asignación guardada o ya existente
-                    DbAlum-->>Handler: Ok(())
-                    deactivate DbAlum
+                    DbAlum-->>Handler: Ok(()) (INSERT OR IGNORE)
                     Handler-->>Client: 204 No Content
-                    deactivate Handler
                 end
+                deactivate DbAlum
             end
         end
     end
+    deactivate Handler
     deactivate Client

@@ -3,19 +3,42 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "auth::handlers"
-    participant Db as "db::auth"
+    participant Backend as "auth::backend"
+    participant DbAuth as "db::auth"
 
     activate Client
-    Client->>Handler: login(credentials)
+    Client->>Handler: login(Credentials)
+    Note over Client,Handler: Body: {username, password}
     activate Handler
+    Handler->>Backend: authenticate(credentials)
+    activate Backend
+    Backend->>DbAuth: find_by_username(username)
+    activate DbAuth
+    DbAuth-->>Backend: Ok(Some(User)) / Ok(None) / Err
+    deactivate DbAuth
+    alt Usuario no encontrado
+        Backend-->>Handler: Ok(None)
+    else Usuario encontrado
+        Backend->>Backend: verify_password(password, password_hash)<br/>Argon2
+        alt Contraseña incorrecta
+            Backend-->>Handler: Ok(None)
+        else Contraseña correcta
+            Backend-->>Handler: Ok(Some(User))
+        end
+    end
+    deactivate Backend
     alt Credenciales inválidas
         Handler-->>Client: 401 Unauthorized
+    else Error al autenticar
+        Handler-->>Client: 500 Internal Server Error
     else Credenciales válidas
-        Handler->>Db: authenticate(credentials)
-        activate Db
-        Db-->>Handler: Resultado de autenticación
-        deactivate Db
-        Handler-->>Client: 200 LoginResponse
+        Handler->>Handler: auth_session.login(&user)
+        Handler->>Handler: bearer_session.save()<br/>persiste la sesión en SQLite
+        alt Error al guardar la sesión
+            Handler-->>Client: 500 Internal Server Error
+        else Sesión creada
+            Handler-->>Client: 200 LoginResponse<br/>{token, tokenType: "Bearer"}
+        end
     end
     deactivate Handler
     deactivate Client

@@ -4,11 +4,32 @@ left to right direction
 skinparam componentStyle uml2
 
 package "API MAI" as Api {
-    component "api" as Crate
-    component "auth" as Auth
-    component "users" as Users
-    component "alum" as Alum
-    component "db" as Db
+    component "api\n(lib + main)" as Crate
+
+    package "auth" {
+        component "auth::handlers" as AuthHandlers
+        component "auth::backend" as AuthBackend
+    }
+
+    package "users" {
+        component "users::handlers" as UsersHandlers
+        component "users::dto" as UsersDto
+    }
+
+    package "alum" {
+        component "alum::handlers" as AlumHandlers
+        component "alum::access" as Access
+        component "alum::activities" as Activities
+        component "alum::dto" as AlumDto
+    }
+
+    package "db" {
+        component "db::auth" as DbAuth
+        component "db::users" as DbUsers
+        component "db::alum" as DbAlum
+        component "db::activity" as DbActivity
+    }
+
     component "crypto" as Crypto
     component "cors" as Cors
     component "startup" as Startup
@@ -16,19 +37,53 @@ package "API MAI" as Api {
 
 database "SQLite" as Database
 
-Crate --> Auth
-Crate --> Users
-Crate --> Alum
+package "Proceso" as Runtime {
+    component "OpenAPI / Scalar\n/docs" as Docs
+    component "Health\n/health" as Health
+}
+
+actor "Cliente" as Client
+
+Client --> AuthHandlers
+Client --> UsersHandlers
+Client --> AlumHandlers
+Client --> Docs
+Client --> Health
+
+Crate --> AuthHandlers
+Crate --> UsersHandlers
+Crate --> AlumHandlers
 Crate --> Cors
 Crate --> Crypto
+Crate --> Startup
+Crate --> Docs
 
-Auth --> Db
-Users --> Db
-Users --> Crypto
-Alum --> Auth
-Alum --> Db
-Startup --> Db
-Startup --> Crypto
-Db --> Database : SQLite
+AuthHandlers --> AuthBackend
+AuthHandlers --> DbAuth
+AuthBackend --> DbAuth
+
+UsersHandlers --> DbAuth
+UsersHandlers --> DbUsers
+UsersHandlers --> DbAlum
+UsersHandlers --> Crypto
+UsersHandlers ..> UsersDto
+UsersHandlers ..> AlumDto
+
+AlumHandlers --> DbAuth
+AlumHandlers --> DbAlum
+AlumHandlers --> Access
+AlumHandlers --> Activities
+AlumHandlers ..> UsersDto
+
+Activities --> Access
+Activities --> DbAlum
+Activities --> DbActivity
+Access --> DbAlum
+
+DbAuth --> Database
+DbUsers --> Database
+DbAlum --> Database
+DbActivity --> Database
+
 
 @enduml

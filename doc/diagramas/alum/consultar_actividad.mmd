@@ -3,6 +3,7 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "alum::activities::handlers"
+    participant Access as "alum::access"
     participant DbAlum as "db::alum"
     participant DbActivity as "db::activity"
 
@@ -12,28 +13,30 @@ sequenceDiagram
     alt Sesión sin usuario
         Handler-->>Client: 401 Unauthorized
     else Usuario autenticado
-        opt Actor no es el alumno propietario
-            Handler->>DbAlum: is_tutor_of(&state.pool, actor_id, id)
-            activate DbAlum
-            DbAlum-->>Handler: Ok(true) / Ok(false)
-            deactivate DbAlum
-        end
-        alt Actor sin permiso
+        Handler->>Access: ensure_can_access_student(actor_id, id)
+        activate Access
+        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
+        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        deactivate Access
+        alt Err(403 Forbidden)
             Handler-->>Client: 403 Forbidden
-        else Alumno inexistente
+        else Err(404 Not Found)
             Handler-->>Client: 404 Not Found
-        else Acceso permitido
-            Handler->>DbActivity: get(&state.pool, id, id_act)
+        else Ok(())
+            Handler->>DbActivity: get(pool, id, id_act)
             activate DbActivity
             alt Actividad no asociada al alumno
                 DbActivity-->>Handler: Err(ActivityNotFound)
                 Handler-->>Client: 404 Not Found
+            else Fecha almacenada inválida
+                DbActivity-->>Handler: Err(InvalidDateTime)
+                Handler-->>Client: 500 Internal Server Error
             else Error de base de datos
                 DbActivity-->>Handler: Err(Database)
                 Handler-->>Client: 500 Internal Server Error
             else Actividad encontrada
                 DbActivity->>DbActivity: Lee pictogramas ORDER BY Orden
-                DbActivity-->>Handler: Ok(ActivityResponse con pictogramas:[u32])
+                DbActivity-->>Handler: Ok(ActivityResponse)
                 Handler-->>Client: 200 Json<ActivityResponse>
             end
             deactivate DbActivity

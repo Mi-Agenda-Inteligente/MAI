@@ -8,6 +8,7 @@ classDiagram
     namespace crate {
         class AppState {
             +SqlitePool pool
+            +EncryptionKey encryption_key
         }
     }
 
@@ -23,7 +24,7 @@ classDiagram
     namespace alum.activities.handlers {
         class ActivityHandlers {
             <<module>>
-            +get_activities(String) Result
+            +get_activities(String, ActivityDateQuery) Result
             +create_activity(String, ActivityRequest) Result
             +get_activity(String, i64) Result
             +update_activity(String, i64, ActivityRequest) Result
@@ -46,15 +47,35 @@ classDiagram
             +String student_id
             +String tutor_id
         }
+
+        class OpcionesAccesibilidad {
+            +bool independencia
+            +bool menos_estimulos
+            +bool alumno_pictogramas
+            +bool alumno_texto
+            +bool contraste_alto
+            +bool transiciones_lentas
+        }
+
+        class OpcionesPersonalizacion {
+            +bool confeti
+            +bool tamano_letra
+            +Option~String~ tema
+            +bool recordatorio
+        }
     }
 
     namespace alum.activities.dto {
         class ActivityRequest {
-            +String fecha
-            +String hora_inicio
-            +String hora_final
+            +PlainDateTime fecha_inicio
+            +PlainDateTime fecha_fin
             +Option~String~ descripcion
             +Vec~u32~ pictogramas
+        }
+
+        class ActivityDateQuery {
+            +Option~PlainDateTime~ fechaInicio
+            +Option~PlainDateTime~ fechaFin
         }
 
         class ActivityCompletionRequest {
@@ -63,18 +84,19 @@ classDiagram
 
         class ActivityResponse {
             +i64 id
-            +String fecha
-            +String hora_inicio
-            +String hora_final
+            +PlainDateTime fecha_inicio
+            +PlainDateTime fecha_fin
             +Option~String~ descripcion
             +bool completa
             +Vec~u32~ pictogramas
         }
     }
 
-    namespace users.dto {
-        class OpcionesAccesibilidad {
-            +bool independencia
+    namespace alum.activities.date_time {
+        class ActivityDateTime {
+            <<module>>
+            +to_iso(PlainDateTime) String
+            +from_iso(String) Result
         }
     }
 
@@ -104,6 +126,8 @@ classDiagram
             +assign_student(String, String) Result
             +is_tutor_of(String, String) Result~bool~
             +has_independence(String) Result~bool~
+            +get_accessibility_options(String) Result
+            +set_accessibility_options(String, OpcionesAccesibilidad) Result
         }
 
         class AlumDbError {
@@ -118,7 +142,7 @@ classDiagram
     namespace db.activity {
         class ActivityDbModule {
             <<module>>
-            +list(String) Result
+            +list(String, Option~PlainDateTime~, Option~PlainDateTime~) Result
             +create(String, ActivityRequest) Result~ActivityResponse~
             +get(String, i64) Result~ActivityResponse~
             +update(String, i64, ActivityRequest) Result~ActivityResponse~
@@ -129,6 +153,7 @@ classDiagram
         class ActivityDbError {
             <<enumeration>>
             Database
+            InvalidDateTime
             StudentNotFound
             ActivityNotFound
         }
@@ -139,16 +164,24 @@ classDiagram
     Handlers ..> GetUsersResponse
     Handlers --> AlumDbModule
     Handlers ..> Access
+
     ActivityHandlers --> AppState
     ActivityHandlers ..> ActivityRequest
+    ActivityHandlers ..> ActivityDateQuery
     ActivityHandlers ..> ActivityCompletionRequest
     ActivityHandlers ..> ActivityResponse
     ActivityHandlers --> AlumDbModule
     ActivityHandlers --> ActivityDbModule
     ActivityHandlers ..> Access
     ActivityHandlers ..> ActivityDbError
+
     GetUsersResponse --> UserRole
     AlumDbModule ..> AlumDbError
+    AlumDbModule ..> OpcionesAccesibilidad
     ActivityDbModule ..> ActivityDbError
     ActivityDbModule ..> ActivityRequest
     ActivityDbModule ..> ActivityResponse
+    ActivityDbModule ..> ActivityDateTime
+    ActivityRequest --> ActivityDateTime
+    ActivityResponse --> ActivityDateTime
+    ActivityDateQuery --> ActivityDateTime

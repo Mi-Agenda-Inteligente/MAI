@@ -3,6 +3,7 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "alum::activities::handlers"
+    participant Access as "alum::access"
     participant DbAlum as "db::alum"
     participant DbActivity as "db::activity"
 
@@ -12,65 +13,47 @@ sequenceDiagram
     alt Sesión sin usuario
         Handler-->>Client: 401 Unauthorized
     else Usuario autenticado
-        Handler->>DbAlum: ensure_can_access_student(actor_id, id)
-        activate DbAlum
-        DbAlum-->>Handler: Ok(()) / Err(403) / Err(404)
-        deactivate DbAlum
-        alt Acceso denegado (403 o 404)
-            alt 403 Forbidden
-                Handler-->>Client: 403 Forbidden
-            else 404 Not Found
-                Handler-->>Client: 404 Not Found
-            end
-        else Acceso permitido
+        Handler->>Access: ensure_can_access_student(actor_id, id)
+        activate Access
+        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
+        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        deactivate Access
+        alt Err(403 Forbidden)
+            Handler-->>Client: 403 Forbidden
+        else Err(404 Not Found)
+            Handler-->>Client: 404 Not Found
+        else Ok(())
             opt Actor es el propio alumno
-                Handler->>DbAlum: has_independence(&state.pool, id)
+                Handler->>DbAlum: has_independence(id)
                 activate DbAlum
-                DbAlum-->>Handler: Ok(true) / Ok(false)
+                DbAlum-->>Handler: Ok(true) / Ok(false) / Err(Database)
                 deactivate DbAlum
-                alt No independiente
+                alt Sin independencia
                     Handler-->>Client: 403 Forbidden
-                else Independiente
-                    Handler->>DbActivity: delete(&state.pool, id, id_act)
-                    activate DbActivity
-                    DbActivity->>DbActivity: Inicia transacción y verifica asociación
-                    alt Asociación no existe
-                        DbActivity-->>Handler: Err(ActivityNotFound)
-                        Handler-->>Client: 404 Not Found
-                    else Asociación existe
-                        DbActivity->>DbActivity: Elimina Alumno_Completa_Actividad
-                        opt Ningún otro alumno usa la actividad
-                            DbActivity->>DbActivity: Elimina Actividad_Tiene_Picto (pictogramas)
-                            DbActivity->>DbActivity: Elimina Actividad
-                        end
-                        DbActivity->>DbActivity: Confirma transacción
-                        DbActivity-->>Handler: Ok(())
-                    end
-                    deactivate DbActivity
-                        Handler-->>Client: 204 No Content
-                    end
+                else Error de base de datos
+                    Handler-->>Client: 500 Internal Server Error
                 end
             end
-            opt Actor es tutor del alumno
-                Handler->>DbActivity: delete(&state.pool, id, id_act)
-                activate DbActivity
-                DbActivity->>DbActivity: Inicia transacción y verifica asociación
-                alt Asociación no existe
-                    DbActivity-->>Handler: Err(ActivityNotFound)
-                    Handler-->>Client: 404 Not Found
-                else Asociación existe
-                    DbActivity->>DbActivity: Elimina Alumno_Completa_Actividad
-                    opt Ningún otro alumno usa la actividad
-                        DbActivity->>DbActivity: Elimina Actividad_Tiene_Picto (pictogramas)
-                        DbActivity->>DbActivity: Elimina Actividad
-                    end
-                    DbActivity->>DbActivity: Confirma transacción
-                    DbActivity-->>Handler: Ok(())
+            Handler->>DbActivity: delete(pool, id, id_act)
+            activate DbActivity
+            DbActivity->>DbActivity: Inicia transacción y verifica asociación
+            alt Asociación no existe
+                DbActivity-->>Handler: Err(ActivityNotFound)
+                Handler-->>Client: 404 Not Found
+            else Error de base de datos
+                DbActivity-->>Handler: Err(Database)
+                Handler-->>Client: 500 Internal Server Error
+            else Asociación existe
+                DbActivity->>DbActivity: Elimina Alumno_Completa_Actividad
+                opt Ningún otro alumno usa la actividad
+                    DbActivity->>DbActivity: Elimina Actividad_Tiene_Picto
+                    DbActivity->>DbActivity: Elimina Actividad
                 end
-                deactivate DbActivity
-                    Handler-->>Client: 204 No Content
-                end
+                DbActivity->>DbActivity: Confirma transacción
+                DbActivity-->>Handler: Ok(())
+                Handler-->>Client: 204 No Content
             end
+            deactivate DbActivity
         end
     end
     deactivate Handler
