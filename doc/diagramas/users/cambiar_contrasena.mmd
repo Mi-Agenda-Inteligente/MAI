@@ -7,7 +7,7 @@ sequenceDiagram
     participant DbUsers as "db::users"
 
     Client->>Handler: change_password(id, ChangePasswordRequest)
-    Note over Client,Handler: HU-54: endpoint implementado; body {current_password?, new_password}.<br/>La app aún no tiene una pantalla asociada.
+    Note over Client,Handler: HU-54. Endpoint implementado para la nueva contraseña y opcionalmente la contraseña actual.<br/>La app aún no tiene una pantalla asociada.
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado

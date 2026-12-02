@@ -8,7 +8,7 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: set_activity_completion(id, idAct, ActivityCompletionRequest)
-    Note over Client,Handler: HU-23/HU-18: body {completa: bool}.<br/>El alumno no necesita independencia para marcarla.
+    Note over Client,Handler: HU-23/HU-18: recibe el estado de compleción.<br/>El alumno no necesita independencia para marcarla.
     activate Client
     activate Handler
     alt Sesión sin usuario
