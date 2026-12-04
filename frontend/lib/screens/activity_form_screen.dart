@@ -1,15 +1,12 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
+import '../widgets/task_pictos.dart';
 
 // region Datos de entrada
 
@@ -240,7 +237,6 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isStaff = context.watch<Session>().isStaff;
     final theme = Theme.of(context);
     final text = theme.textTheme;
 
@@ -621,9 +617,10 @@ class _MaxValueFormatter extends TextInputFormatter {
 
 // endregion
 
-// region ARASAAC
+// region Pictograma
 
-// Un pictograma de ARASAAC.
+// Un pictograma de ARASAAC ya elegido: su id (lo que se guarda en la API) y
+// su nombre (para los lectores de pantalla).
 class Picto {
   final int id;
 
@@ -638,96 +635,12 @@ class Picto {
   String get url => 'https://static.arasaac.org/pictograms/$id/${id}_300.png';
 }
 
-// Acceso a la API pública de ARASAAC (https://api.arasaac.org).
-class Arasaac {
-  static const _base = 'https://api.arasaac.org/v1/pictograms/es';
-
-  // Palabras de uso diario. De cada una se coge el primer pictograma, así
-  // el teclado arranca con bastantes más de 15 sin fijar ids a mano.
-  static const _basicWords = [
-    'comer',
-    'beber',
-    'jugar',
-    'colegio',
-    'baño',
-    'casa',
-    'dormir',
-    'leer',
-    'pintar',
-    'música',
-    'patio',
-    'ducha',
-    'vestirse',
-    'desayuno',
-    'comida',
-    'merienda',
-    'cena',
-    'lavarse las manos',
-    'pasear',
-    'ordenador',
-    'amigos',
-    'familia',
-  ];
-
-  static List<Picto>? _basicsCache;
-
-  // Pictogramas iniciales del teclado (se piden una vez y se guardan).
-  static Future<List<Picto>> basics() async {
-    final cached = _basicsCache;
-    if (cached != null) return cached;
-
-    final results = await Future.wait(
-      _basicWords.map((word) async {
-        try {
-          final found = await search(word, limit: 1);
-          return found.isEmpty ? null : found.first;
-        } catch (_) {
-          return null;
-        }
-      }),
-    );
-
-    // Sin repetidos.
-    final seen = <int>{};
-    final list = <Picto>[
-      for (final p in results)
-        if (p != null && seen.add(p.id)) p,
-    ];
-    if (list.isEmpty) {
-      throw Exception('No he podido cargar los pictogramas.');
-    }
-    return _basicsCache = list;
-  }
-
-  // Busca pictogramas por palabra, en español.
-  static Future<List<Picto>> search(String text, {int limit = 30}) async {
-    final uri = Uri.parse('$_base/search/${Uri.encodeComponent(text)}');
-    final res = await http.get(uri).timeout(const Duration(seconds: 10));
-
-    // ARASAAC responde 404 cuando no hay resultados.
-    if (res.statusCode == 404) return [];
-    if (res.statusCode != 200) {
-      throw Exception('ARASAAC respondió ${res.statusCode}');
-    }
-
-    final data = jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
-    return data.take(limit).map((item) {
-      final map = item as Map<String, dynamic>;
-      final keywords = map['keywords'] as List<dynamic>?;
-      final label = (keywords != null && keywords.isNotEmpty)
-          ? ((keywords.first as Map<String, dynamic>)['keyword'] ?? text)
-          : text;
-      return Picto(map['_id'] as int, label.toString());
-    }).toList();
-  }
-}
-
 // endregion
 
 // region Campo con pictogramas
 
-// Campo que, al pulsarlo, abre un teclado de pictogramas ARASAAC. Los
-// pictogramas elegidos y el texto se ven juntos dentro del mismo marco.
+// Campo que, al pulsarlo, abre el teclado de pictogramas (task_pictos.dart).
+// Los pictogramas elegidos y el texto se ven juntos dentro del mismo marco.
 // Se puede rellenar con texto, con pictogramas o con ambos.
 //
 // - Pulsar el marco: abre el teclado de pictogramas.
@@ -906,8 +819,11 @@ class _SelectedPicto extends StatelessWidget {
 
 // endregion
 
-// region Teclado de pictogramas
+// region Hoja de pictogramas
 
+// Hoja inferior con el teclado de task_pictos.dart. Cada pictograma que se
+// pulsa se añade al momento al campo (no hay que esperar a "Listo"), así
+// que no se pierde nada si se cierra arrastrando o tocando fuera.
 class _PictoKeyboard extends StatefulWidget {
   final List<Picto> initial;
   final ValueChanged<List<Picto>> onChanged;
@@ -919,63 +835,14 @@ class _PictoKeyboard extends StatefulWidget {
 }
 
 class _PictoKeyboardState extends State<_PictoKeyboard> {
-  final _search = TextEditingController();
-  Timer? _debounce;
-
   late List<Picto> _selected = List.of(widget.initial);
-  List<Picto> _results = [];
-  bool _loading = true;
-  String? _error;
 
-  @override
-  void initState() {
-    super.initState();
-    _load('');
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _search.dispose();
-    super.dispose();
-  }
-
-  // Sin texto: pictogramas básicos. Con texto: búsqueda en ARASAAC.
-  Future<void> _load(String query) async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final found = query.isEmpty
-          ? await Arasaac.basics()
-          : await Arasaac.search(query);
-      // Si mientras tanto se escribió otra cosa, se descarta esta respuesta.
-      if (!mounted || _search.text.trim() != query) return;
-      setState(() {
-        _results = found;
-        _loading = false;
-      });
-    } catch (e) {
-      debugPrint('Error al cargar pictogramas: $e');
-      if (!mounted) return;
-      setState(() {
-        _error = 'No he podido cargar los pictogramas. Revisa la conexión.';
-        _loading = false;
-      });
-    }
-  }
-
-  void _onSearchChanged(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(
-      const Duration(milliseconds: 400),
-          () => _load(value.trim()),
-    );
-  }
-
-  void _add(Picto p) {
-    setState(() => _selected = [..._selected, p]);
+  // Añade el pictograma en cuanto se sabe su id (normalmente ya está en
+  // caché, porque su imagen se está viendo en el teclado).
+  Future<void> _add(TaskPicto p) async {
+    final id = await p.resolveId();
+    if (id == null || !mounted) return;
+    setState(() => _selected = [..._selected, Picto(id, p.label)]);
     widget.onChanged(List.of(_selected));
   }
 
@@ -987,151 +854,74 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final media = MediaQuery.of(context);
-    final height = (media.size.height - media.viewInsets.bottom) * 0.85;
+    final height = MediaQuery.of(context).size.height * 0.9;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: SizedBox(
-        height: height,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Cabecera.
-              Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        'Pictogramas',
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    icon: const Icon(Icons.keyboard),
-                    label: const Text('ABC'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Listo'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Lo elegido hasta ahora.
-              if (_selected.isNotEmpty) ...[
-                SizedBox(
-                  height: 76,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _selected.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (_, i) => _SelectedPicto(
-                      picto: _selected[i],
-                      onRemove: () => _removeAt(i),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-
-              // Búsqueda.
-              TextField(
-                controller: _search,
-                onChanged: _onSearchChanged,
-                onSubmitted: (v) => _load(v.trim()),
-                textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  hintText: 'Buscar pictograma',
-                  prefixIcon: Icon(Icons.search),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Rejilla.
-              Expanded(child: _buildGrid(theme)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGrid(ThemeData theme) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_error != null) {
-      return Center(
+    return SizedBox(
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => _load(_search.text.trim()),
-              child: const Text('Reintentar'),
+            // Cabecera.
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Pictogramas',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  icon: const Icon(Icons.keyboard),
+                  label: const Text('ABC'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Listo'),
+                ),
+              ],
             ),
+            const SizedBox(height: 12),
+
+            // Lo elegido hasta ahora (alto fijo, para que el teclado no salte).
+            SizedBox(
+              height: 76,
+              child: _selected.isEmpty
+                  ? Center(
+                child: Text(
+                  'Pulsa los pictogramas que quieras añadir',
+                  style: theme.textTheme.bodyLarge,
+                ),
+              )
+                  : ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _selected.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => _SelectedPicto(
+                  picto: _selected[i],
+                  onRemove: () => _removeAt(i),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // El teclado ocupa el resto, sin scroll.
+            Expanded(child: TaskPictoKeyboard(onPicked: _add)),
           ],
         ),
-      );
-    }
-    if (_results.isEmpty) {
-      return const Center(child: Text('No hay pictogramas para esa palabra.'));
-    }
-
-    return GridView.builder(
-      itemCount: _results.length,
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 110,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.85,
       ),
-      itemBuilder: (_, i) {
-        final p = _results[i];
-        return Semantics(
-          button: true,
-          label: 'Añadir ${p.label}',
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: () => _add(p),
-            borderRadius: BorderRadius.circular(12),
-            child: Ink(
-              decoration: BoxDecoration(
-                border: Border.all(color: theme.colorScheme.outlineVariant),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.all(6),
-              child: Column(
-                children: [
-                  Expanded(child: PictoImage(picto: p)),
-                  const SizedBox(height: 4),
-                  Text(
-                    p.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
 
-// Imagen de un pictograma, con indicador de carga y aviso si falla. Es
-// pública para poder usarla también en la tarjeta de actividad.
+// Imagen de un pictograma ya elegido, con indicador de carga y aviso si
+// falla. Es pública para poder usarla también en la tarjeta de actividad.
 class PictoImage extends StatelessWidget {
   final Picto picto;
   final double? size;
