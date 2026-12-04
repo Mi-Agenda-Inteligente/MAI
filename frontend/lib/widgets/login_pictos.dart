@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 // region Configuración
 
 // Cuántos pictogramas hay que elegir en cada paso (usuario o contraseña).
-const loginPictoLength = 3;
+const loginPictoLength = 1;
 
 // Con qué se unen las palabras al traducir la secuencia a texto
 // ("sol-luna-casa"). Está por confirmar con el equipo.
@@ -132,7 +132,7 @@ class PictoSequencePicker extends StatelessWidget {
   // true = centrado (login del alumno); false = a la izquierda (menús de
   // tutor y administración).
   final bool centered;
-
+  final int? onlyIndex;
   const PictoSequencePicker({
     super.key,
     required this.value,
@@ -140,15 +140,15 @@ class PictoSequencePicker extends StatelessWidget {
     this.enabled = true,
     this.textLabel,
     this.centered = true,
+    this.onlyIndex,
   });
 
-  // Regla: un usuario (o contraseña) lleva UN solo pictograma repetido
-  // ("sol-sol-sol"). Cuando ya hay uno elegido, solo se puede volver a
-  // pulsar ese; el resto se ponen en gris. Al borrar hasta quedar vacío,
-  // se puede elegir cualquiera otra vez. Con todas las casillas llenas ya
-  // no se puede elegir ninguno.
+
+  // Regla: con un solo pictograma por paso, cuando ya hay uno elegido se
+  // bloquean todos. Si `onlyIndex` viene, solo ese está activo (contraseña).
   bool _isAllowed(int index) {
     if (!enabled || value.length >= loginPictoLength) return false;
+    if (onlyIndex != null) return index == onlyIndex;
     return value.isEmpty || value.first == index;
   }
 

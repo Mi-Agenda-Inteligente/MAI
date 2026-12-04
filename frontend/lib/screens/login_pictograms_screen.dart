@@ -20,8 +20,11 @@ import '../widgets/back_button.dart';
 import '../widgets/login_pictos.dart';
 
 // Login del alumno con pictogramas. La idea: cada pictograma equivale a una
-// palabra, y la secuencia elegida se traduce a texto para formar el nombre de
-// usuario (paso 1) y la contraseña (paso 2) con los que se inicia sesión.
+// palabra, y el pictograma elegido se traduce a texto para formar el nombre
+// de usuario (paso 1) y la contraseña (paso 2) con los que se inicia sesión.
+// Hay UN solo pictograma por paso, y el de la contraseña tiene que ser el
+// mismo que el del usuario: en el paso 2 el resto salen en gris y no se
+// pueden pulsar, así que el alumno nunca se equivoca.
 // Al pulsar "Entrar" llama a Session.login con esos dos textos (el mismo
 // POST /auth/login de siempre). Si entra, el router lleva al alumno a su
 // agenda. La cuenta tiene que existir con ese usuario y esa contraseña.
@@ -71,6 +74,9 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
     if (_step == 1) {
       setState(() {
         _error = null;
+        // Se borra la contraseña: si el alumno cambia de pictograma de
+        // usuario, no puede quedarse con la contraseña anterior.
+        _chosen[1] = [];
         _step = 0;
       });
     } else {
@@ -130,8 +136,8 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
                     header: true,
                     child: Text(
                       _step == 0
-                          ? 'Elige los pictogramas de tu usuario'
-                          : 'Ahora elige los de tu contraseña',
+                          ? 'Elige tu pictograma'
+                          : 'Ahora pulsa el mismo pictograma',
                       style: theme.textTheme.headlineMedium,
                       textAlign: TextAlign.center,
                     ),
@@ -145,6 +151,11 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
                     onChanged: _onChanged,
                     enabled: !_loading,
                     textLabel: _step == 0 ? 'Usuario' : null,
+                    // Paso 2: solo queda activo el pictograma elegido como
+                    // usuario; el resto salen en gris.
+                    onlyIndex: _step == 1 && _chosen[0].isNotEmpty
+                        ? _chosen[0].first
+                        : null,
                   ),
                   const SizedBox(height: 32),
                   if (_error != null) ...[

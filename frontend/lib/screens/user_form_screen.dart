@@ -31,10 +31,10 @@ enum _CredentialMode { pictos, text }
 // - Con cualquier otro rol, el botón es "Crear usuario" y crea la cuenta aquí.
 // - En modo profesor (studentOnly), lo primero que se elige es cómo va a
 //   entrar el alumno: con pictogramas o con texto.
-//   · Con pictogramas: usuario y contraseña se eligen como los usa el alumno
-//     para entrar (login con pictogramas). Se traducen a texto con
-//     loginTextOf, así que la cuenta creada aquí es la misma con la que el
-//     alumno entra allí.
+//   · Con pictogramas: se elige UN solo pictograma, que vale a la vez de
+//     usuario y de contraseña (el alumno lo pulsa dos veces al entrar). Se
+//     traduce a texto con loginTextOf, así que la cuenta creada aquí es la
+//     misma con la que el alumno entra en el login con pictogramas.
 //   · Con texto: usuario y contraseña se escriben, como siempre.
 // Al crear el usuario se cierra devolviendo `true`, para que el listado se recargue.
 class UserFormScreen extends StatefulWidget {
@@ -56,10 +56,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
   final _password = TextEditingController();
   final _className = TextEditingController();
 
-  // Modo profesor: pictogramas elegidos para el usuario y la contraseña
-  // (posiciones de loginPictos).
-  List<int> _userPictos = [];
-  List<int> _passPictos = [];
+  // Modo profesor con pictogramas: el pictograma elegido (posición en
+  // loginPictos). Es el usuario y también la contraseña.
+  List<int> _pictos = [];
 
   // Modo profesor: cómo va a entrar el alumno (null = todavía sin elegir; es
   // lo primero que se pregunta).
@@ -94,11 +93,12 @@ class _UserFormScreenState extends State<UserFormScreen> {
       widget.studentOnly && _mode != _CredentialMode.text;
 
   // Usuario y contraseña tal y como se envían a la API. Con pictogramas
-  // salen de ellos; si no, de lo escrito.
+  // salen del pictograma elegido (los dos son el mismo texto); si no, de lo
+  // escrito.
   String get _usernameValue =>
-      _usesPictos ? loginTextOf(_userPictos) : _username.text.trim();
+      _usesPictos ? loginTextOf(_pictos) : _username.text.trim();
   String get _passwordValue =>
-      _usesPictos ? loginTextOf(_passPictos) : _password.text;
+      _usesPictos ? loginTextOf(_pictos) : _password.text;
 
   // endregion
 
@@ -133,8 +133,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
   Future<bool> _usernameTaken(ApiClient api, String username) async {
     final existing = await api.getUsers(username: username);
     return existing.any(
-          (u) =>
-      (u['username'] as String).toLowerCase() == username.toLowerCase(),
+          (u) => (u['username'] as String).toLowerCase() == username.toLowerCase(),
     );
   }
 
@@ -143,15 +142,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
   Future<void> _next() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    // Modo profesor: hacen falta todos los pictogramas de usuario y contraseña.
-    if (_usesPictos &&
-        (_userPictos.length != loginPictoLength ||
-            _passPictos.length != loginPictoLength)) {
-      setState(
-            () => _error =
-        'Elige $loginPictoLength pictogramas para el usuario y '
-            '$loginPictoLength para la contraseña.',
-      );
+    // Modo profesor con pictogramas: hay que haber elegido el pictograma.
+    if (_usesPictos && _pictos.length != loginPictoLength) {
+      setState(() => _error = 'Elige el pictograma del alumno.');
       return;
     }
 
@@ -213,8 +206,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
             if (e.statusCode == 409) {
               throw ApiException(
                 _usesPictos
-                    ? 'Ya existe un alumno con ese usuario. '
-                    'Vuelve atrás y elige otros pictogramas.'
+                    ? 'Ya existe un alumno con ese pictograma. '
+                    'Vuelve atrás y elige otro.'
                     : 'Ya existe un usuario con ese nombre. '
                     'Vuelve atrás y prueba con otro.',
                 statusCode: 409,
@@ -255,8 +248,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
       if (await _usernameTaken(api, username)) {
         if (!mounted) return;
         setState(
-              () => _error =
-          'Ya existe un usuario con ese nombre. Prueba con otro.',
+              () => _error = 'Ya existe un usuario con ese nombre. Prueba con otro.',
         );
         return;
       }
@@ -297,9 +289,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            // Con pictogramas hace falta más ancho para poner usuario y
-            // contraseña uno al lado del otro.
-            constraints: BoxConstraints(maxWidth: _usesPictos ? 1100 : 600),
+            constraints: const BoxConstraints(maxWidth: 600),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Form(
@@ -345,8 +335,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
                         const SizedBox(height: 16),
                       ],
 
-                      // Con pictogramas: usuario y contraseña con pictogramas.
-                      // Con texto (o administradora): escritos.
+                      // Con pictogramas: un solo pictograma (usuario y
+                      // contraseña). Con texto (o administradora): escritos.
                       if (_usesPictos)
                         ..._buildPictoCredentials(theme)
                       else ...[
@@ -394,86 +384,36 @@ class _UserFormScreenState extends State<UserFormScreen> {
     );
   }
 
-  // Modo profesor: dos selectores de pictogramas, uno para el usuario y otro
-  // para la contraseña. Se enseña la traducción a texto de los dos, porque
-  // el profesor tiene que saber con qué combinación entrará el alumno (en
-  // el login del alumno la contraseña no se enseña).
-  //
-  // En tablet (ancho suficiente) van uno al lado del otro: el usuario a la
-  // izquierda y la contraseña a la derecha. Si la pantalla es estrecha, uno
-  // debajo del otro.
+  // Modo profesor con pictogramas: un único selector. El pictograma elegido
+  // es a la vez el usuario y la contraseña. Se enseña la traducción a texto
+  // para que el profesor sepa con qué entrará el alumno.
   List<Widget> _buildPictoCredentials(ThemeData theme) {
-    final user = _buildCredentialBlock(
-      theme,
-      title: 'Pictogramas del usuario',
-      textLabel: 'Usuario',
-      value: _userPictos,
-      onChanged: (list) => setState(() {
-        _error = null;
-        _userPictos = list;
-      }),
-    );
-    final password = _buildCredentialBlock(
-      theme,
-      title: 'Pictogramas de la contraseña',
-      textLabel: 'Contraseña',
-      value: _passPictos,
-      onChanged: (list) => setState(() {
-        _error = null;
-        _passPictos = list;
-      }),
-    );
-
     return [
-      LayoutBuilder(
-        builder: (context, constraints) {
-          // Cada bloque necesita unos 340 px (tres casillas y el botón de
-          // borrar), más 32 px de separación.
-          if (constraints.maxWidth >= 720) {
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: user),
-                const SizedBox(width: 32),
-                Expanded(child: password),
-              ],
-            );
-          }
-          return Column(
-            children: [user, const SizedBox(height: 40), password],
-          );
-        },
+      Semantics(
+        header: true,
+        child: Text(
+          'Pictograma del alumno',
+          style: theme.textTheme.titleLarge,
+          textAlign: TextAlign.center,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        'Sirve de usuario y de contraseña: el alumno lo pulsa dos veces.',
+        style: theme.textTheme.bodyLarge,
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 16),
+      PictoSequencePicker(
+        value: _pictos,
+        onChanged: (list) => setState(() {
+          _error = null;
+          _pictos = list;
+        }),
+        enabled: !_saving,
+        textLabel: 'Usuario y contraseña',
       ),
     ];
-  }
-
-  // Título y selector de pictogramas de un campo (usuario o contraseña).
-  Widget _buildCredentialBlock(
-      ThemeData theme, {
-        required String title,
-        required String textLabel,
-        required List<int> value,
-        required ValueChanged<List<int>> onChanged,
-      }) {
-    return Column(
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: theme.textTheme.titleLarge,
-            textAlign: TextAlign.center,
-          ),
-        ),
-        const SizedBox(height: 16),
-        PictoSequencePicker(
-          value: value,
-          onChanged: onChanged,
-          enabled: !_saving,
-          textLabel: textLabel,
-        ),
-      ],
-    );
   }
 
   // Modo profesor, lo primero que se ve: elegir cómo va a entrar el alumno.
