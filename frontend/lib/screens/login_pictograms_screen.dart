@@ -11,9 +11,11 @@
 // ║                                                                  ║
 // ╚══════════════════════════════════════════════════════════════════╝
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
@@ -60,6 +62,45 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
 
   // Mensaje de error al iniciar sesión (null = sin error).
   String? _error;
+
+  // endregion
+
+  // region Enlaces del crédito
+
+  // Toques sobre "ARASAAC" y "CC BY-NC-SA" del crédito. Un TextSpan necesita
+  // su propio reconocedor, y hay que liberarlo en dispose().
+  late final TapGestureRecognizer _arasaacTap = TapGestureRecognizer()
+    ..onTap = () => _open('https://arasaac.org');
+  late final TapGestureRecognizer _licenseTap = TapGestureRecognizer()
+    ..onTap = () => _open('https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es');
+
+  @override
+  void dispose() {
+    _arasaacTap.dispose();
+    _licenseTap.dispose();
+    super.dispose();
+  }
+
+  // Abre un enlace en el navegador. Si no se puede, avisa.
+  Future<void> _open(String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('No se ha podido abrir el enlace.')),
+        );
+    }
+  }
 
   // endregion
 
@@ -189,6 +230,45 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                         : Text(_step == 0 ? 'Siguiente' : 'Entrar'),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Crédito obligatorio de los pictogramas (licencia
+                  // CC BY-NC-SA): hay que citar la autoría y la licencia.
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text.rich(
+                      TextSpan(
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        children: [
+                          const TextSpan(text: 'Pictogramas: Sergio Palao / '),
+                          // Enlace a la web de ARASAAC.
+                          TextSpan(
+                            text: 'ARASAAC',
+                            recognizer: _arasaacTap,
+                            style: TextStyle(
+                              color: scheme.primary,
+                              decoration: TextDecoration.underline,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const TextSpan(text: ' (Gobierno de Aragón) · '),
+                          // Enlace al texto de la licencia.
+                          TextSpan(
+                            text: 'CC BY-NC-SA',
+                            recognizer: _licenseTap,
+                            style: TextStyle(
+                              color: scheme.primary,
+                              decoration: TextDecoration.underline,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.right,
+                    ),
                   ),
                 ],
               ),
