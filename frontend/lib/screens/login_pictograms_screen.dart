@@ -29,7 +29,11 @@ import '../widgets/login_pictos.dart';
 // POST /auth/login de siempre). Si entra, el router lleva al alumno a su
 // agenda. La cuenta tiene que existir con ese usuario y esa contraseña.
 //
-// La lista de pictogramas, la longitud, el separador y el selector están en
+// La pantalla NO tiene scroll (está pensada para tablets): el teclado de
+// pictogramas ocupa todo el hueco que queda entre el título y el botón, y
+// los pictogramas se reparten en páginas.
+//
+// La lista de pictogramas, la longitud, el separador y el teclado están en
 // widgets/login_pictos.dart, porque la creación de cuentas del profesor usa
 // exactamente los mismos.
 
@@ -61,7 +65,7 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
 
   // region Acciones
 
-  // El selector avisa con la nueva lista cada vez que se añade o se borra uno.
+  // El teclado avisa con la nueva lista cada vez que se añade o se borra uno.
   void _onChanged(List<int> list) {
     setState(() {
       _error = null;
@@ -125,11 +129,13 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
         leading: AppBackButton(onPressed: _loading ? null : _back),
       ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+        // Align (y no Center) para que la columna pueda ocupar todo el alto.
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: Column(
                 children: [
                   Semantics(
@@ -142,22 +148,25 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
                       textAlign: TextAlign.center,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
 
-                  // Casillas, borrar y cuadrícula. La traducción a texto solo
+                  // Casilla, borrar y teclado. Ocupa todo el hueco que queda
+                  // y se adapta a él, sin scroll. La traducción a texto solo
                   // se enseña en el paso 1: la contraseña no se enseña.
-                  PictoSequencePicker(
-                    value: _current,
-                    onChanged: _onChanged,
-                    enabled: !_loading,
-                    textLabel: _step == 0 ? 'Usuario' : null,
-                    // Paso 2: solo queda activo el pictograma elegido como
-                    // usuario; el resto salen en gris.
-                    onlyIndex: _step == 1 && _chosen[0].isNotEmpty
-                        ? _chosen[0].first
-                        : null,
+                  Expanded(
+                    child: PictoSequencePicker(
+                      value: _current,
+                      onChanged: _onChanged,
+                      enabled: !_loading,
+                      textLabel: _step == 0 ? 'Usuario' : null,
+                      // Paso 2: solo queda activo el pictograma elegido como
+                      // usuario; el resto salen en gris.
+                      onlyIndex: _step == 1 && _chosen[0].isNotEmpty
+                          ? _chosen[0].first
+                          : null,
+                    ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 12),
                   if (_error != null) ...[
                     Semantics(
                       liveRegion: true,
@@ -169,7 +178,7 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                   ],
                   FilledButton(
                     onPressed: (full && !_loading) ? _next : null,

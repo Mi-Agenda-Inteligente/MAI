@@ -27,33 +27,6 @@ class LoginStudentScreen extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              // Botón para el personal: con borde, fondo e icono para que
-              // se vea claramente que es un botón (pero secundario).
-              Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
-                  onPressed: () => context.go('/login/staff'),
-                  icon: const Icon(Icons.badge_outlined),
-                  label: const Text('No soy un alumno'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _petrol,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: _petrol, width: 2),
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    textStyle: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
               Semantics(
                 header: true,
                 child: Text(
