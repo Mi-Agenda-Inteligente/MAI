@@ -106,7 +106,8 @@ async fn student_assignment_is_admin_only_and_idempotent() {
         serde_json::from_str(&response_text(students).await).expect("student list should be JSON");
     assert_eq!(students.as_array().map(Vec::len), Some(1));
     assert_eq!(students[0]["id"], "student-user");
-    assert_eq!(students[0]["class"], "Primero");
+    assert_eq!(students[0]["classes"], serde_json::json!(["Primero"]));
+    assert!(students[0].get("class").is_none());
 
     assert_eq!(
         send(

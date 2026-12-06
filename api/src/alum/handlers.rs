@@ -38,7 +38,7 @@ pub async fn get_alum(
                 id: student.id,
                 username: student.username,
                 role: student.role,
-                class: student.class,
+                classes: student.classes,
             })
             .collect(),
     ))

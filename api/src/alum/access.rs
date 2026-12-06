@@ -44,7 +44,7 @@ pub(crate) async fn ensure_can_access_student(
 pub(crate) fn map_alum_error(error: AlumDbError) -> StatusCode {
     match error {
         AlumDbError::TutorNotFound | AlumDbError::StudentNotFound => StatusCode::NOT_FOUND,
-        AlumDbError::Database(_) | AlumDbError::UnknownRole { .. } => {
+        AlumDbError::Database(_) | AlumDbError::Classes(_) | AlumDbError::UnknownRole { .. } => {
             StatusCode::INTERNAL_SERVER_ERROR
         }
     }

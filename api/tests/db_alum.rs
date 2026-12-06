@@ -103,9 +103,9 @@ async fn tutor_queries_return_only_assigned_students_in_username_order() {
         .expect("student query should succeed");
     assert_eq!(students.len(), 2);
     assert_eq!(students[0].username, "a-student");
-    assert_eq!(students[0].class.as_deref(), Some("Primero"));
+    assert_eq!(students[0].classes, vec!["Primero"]);
     assert_eq!(students[1].username, "b-student");
-    assert_eq!(students[1].class, None);
+    assert!(students[1].classes.is_empty());
     assert!(
         get_students(&pool, "missing")
             .await

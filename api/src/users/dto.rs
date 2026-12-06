@@ -40,7 +40,7 @@ pub struct GetUsersResponse {
     pub id: String,
     pub username: String,
     pub role: crate::auth::UserRole,
-    pub class: Option<String>,
+    pub classes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, IntoParams)]
@@ -58,7 +58,7 @@ pub struct GetUserResponse {
     pub id: String,
     pub username: String,
     pub role: crate::auth::UserRole,
-    pub class: Option<String>,
+    pub classes: Vec<String>,
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
@@ -72,9 +72,9 @@ pub struct GetUserResponse {
 
 #[serde_as]
 #[derive(Debug, Clone, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateUserRequest {
     pub username: Option<String>,
-    pub class: Option<String>,
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,

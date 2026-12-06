@@ -87,9 +87,9 @@ pub async fn create_user(
         {
             StatusCode::CONFLICT
         }
-        repository::AdminDbError::Database(_) | repository::AdminDbError::UnknownRole { .. } => {
-            StatusCode::INTERNAL_SERVER_ERROR
-        }
+        repository::AdminDbError::Database(_)
+        | repository::AdminDbError::Classes(_)
+        | repository::AdminDbError::UnknownRole { .. } => StatusCode::INTERNAL_SERVER_ERROR,
     })?;
 
     Ok(())
@@ -134,7 +134,7 @@ pub async fn get_users(
                 id: user.id,
                 username: user.username,
                 role: user.role,
-                class: user.class,
+                classes: user.classes,
             })
         })
         .collect::<Result<Vec<_>, StatusCode>>()?;
@@ -193,7 +193,7 @@ pub async fn get_user(
         id: user.id,
         username: user.username,
         role: user.role,
-        class: user.class,
+        classes: user.classes,
         foto,
         opciones_accesibilidad: user.opciones_accesibilidad,
         opciones_personalizacion: user.opciones_personalizacion,
@@ -245,7 +245,6 @@ pub async fn update_user(
         && user_data.opciones_personalizacion.is_some()
         && user_data.opciones_accesibilidad.is_none()
         && user_data.username.is_none()
-        && user_data.class.is_none()
         && user_data.foto.is_none();
     let can_edit = is_admin
         || (actor.id == id && !matches!(target.role, crate::auth::UserRole::Alumno))
@@ -275,7 +274,6 @@ pub async fn update_user(
         &id,
         user_data.username.as_deref(),
         encrypted_photo.as_deref(),
-        user_data.class.as_deref(),
         user_data.opciones_accesibilidad,
         user_data.opciones_personalizacion,
         target.role,
@@ -287,9 +285,9 @@ pub async fn update_user(
         {
             StatusCode::CONFLICT
         }
-        repository::AdminDbError::Database(_) | repository::AdminDbError::UnknownRole { .. } => {
-            StatusCode::INTERNAL_SERVER_ERROR
-        }
+        repository::AdminDbError::Database(_)
+        | repository::AdminDbError::Classes(_)
+        | repository::AdminDbError::UnknownRole { .. } => StatusCode::INTERNAL_SERVER_ERROR,
     })?;
 
     Ok(StatusCode::NO_CONTENT)
@@ -399,6 +397,143 @@ pub async fn change_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Añadir un usuario a una clase
+///
+/// Solo los administradores pueden asignar alumnos y profesores.
+#[utoipa::path(
+    post,
+    path = "/users/{id}/classes/{class_id}",
+    params(
+        ("id" = String, Path, description = "Identificador del usuario"),
+        ("class_id" = i64, Path, description = "Identificador de la clase")
+    ),
+    responses(
+        (status = 204),
+        (status = 401),
+        (status = 403),
+        (status = 404),
+        (status = 422)
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn add_user_to_class(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path((id, class_id)): Path<(String, i64)>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let role = authorize_user_class_change(&state, &actor.id, &id).await?;
+    crate::db::classes::add_user_to_class(&state.pool, &id, role, class_id)
+        .await
+        .map_err(map_class_assignment_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Quitar un usuario de una clase
+#[utoipa::path(
+    delete,
+    path = "/users/{id}/classes/{class_id}",
+    params(
+        ("id" = String, Path, description = "Identificador del usuario"),
+        ("class_id" = i64, Path, description = "Identificador de la clase")
+    ),
+    responses((status = 204), (status = 401), (status = 403), (status = 404), (status = 422)),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn remove_user_from_class(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path((id, class_id)): Path<(String, i64)>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let role = authorize_user_class_change(&state, &actor.id, &id).await?;
+    crate::db::classes::remove_user_from_class(&state.pool, &id, role, class_id)
+        .await
+        .map_err(map_class_assignment_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn authorize_user_class_change(
+    state: &AppState,
+    actor_id: &str,
+    target_id: &str,
+) -> Result<crate::auth::UserRole, StatusCode> {
+    let is_admin = auth_repository::has_role(&state.pool, actor_id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    let target = repository::get_user(&state.pool, target_id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if !matches!(
+        target.role,
+        crate::auth::UserRole::Alumno | crate::auth::UserRole::Profesor
+    ) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    Ok(target.role)
+}
+
+fn map_class_assignment_error(error: crate::db::classes::ClassDbError) -> StatusCode {
+    match error {
+        crate::db::classes::ClassDbError::NotFound => StatusCode::NOT_FOUND,
+        crate::db::classes::ClassDbError::UnsupportedRole => StatusCode::UNPROCESSABLE_ENTITY,
+        crate::db::classes::ClassDbError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+/// Añadir un usuario a una lista de clases.
+#[utoipa::path(
+    post,
+    path = "/users/{id}/classes",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    request_body = Vec<i64>,
+    responses((status = 204), (status = 401), (status = 403), (status = 404), (status = 422)),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn add_user_to_classes(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(class_ids): Json<Vec<i64>>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let role = authorize_user_class_change(&state, &actor.id, &id).await?;
+    crate::db::classes::add_user_to_classes(&state.pool, &id, role, &class_ids)
+        .await
+        .map_err(map_class_assignment_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Quitar un usuario de todas sus clases.
+#[utoipa::path(
+    delete,
+    path = "/users/{id}/classes",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    responses((status = 204), (status = 401), (status = 403), (status = 404), (status = 422)),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn remove_user_from_all_classes(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let role = authorize_user_class_change(&state, &actor.id, &id).await?;
+    crate::db::classes::remove_user_from_all_classes(&state.pool, &id, role)
+        .await
+        .map_err(map_class_assignment_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_user))
@@ -407,4 +542,8 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(update_user))
         .routes(routes!(change_password))
         .routes(routes!(change_role))
+        .routes(routes!(add_user_to_classes))
+        .routes(routes!(remove_user_from_all_classes))
+        .routes(routes!(add_user_to_class))
+        .routes(routes!(remove_user_from_class))
 }

@@ -15,7 +15,7 @@ async fn create_user_defaults_to_student_and_duplicate_names_conflict() {
             "POST",
             "/users",
             Some(&admin),
-            Some(r#"{"username":"new-student","password":"secret","class":"1"}"#)
+            Some(r#"{"username":"new-student","password":"secret"}"#)
         )
         .await
         .status(),
@@ -35,7 +35,7 @@ async fn create_user_defaults_to_student_and_duplicate_names_conflict() {
     let created: serde_json::Value = serde_json::from_str(&common::response_text(created).await)
         .expect("users response should be JSON");
     assert_eq!(created[0]["role"], "Alumno");
-    assert!(created[0]["class"].is_null());
+    assert_eq!(created[0]["classes"], serde_json::json!([]));
 
     assert_eq!(
         send(
@@ -108,6 +108,21 @@ async fn professors_can_create_only_students_and_access_their_tutees() {
         .as_str()
         .expect("tutee id should be a string");
 
+    for (method, path, body) in [
+        ("POST", format!("/users/{tutee_id}/classes/1"), None),
+        ("DELETE", format!("/users/{tutee_id}/classes/1"), None),
+        ("POST", format!("/users/{tutee_id}/classes"), Some("[1]")),
+        ("DELETE", format!("/users/{tutee_id}/classes"), None),
+    ] {
+        assert_eq!(
+            send(&app, method, &path, Some(&teacher), body)
+                .await
+                .status(),
+            StatusCode::FORBIDDEN,
+            "tutors cannot change class memberships"
+        );
+    }
+
     assert_eq!(
         send(&app, "GET", "/users/student-user", Some(&teacher), None)
             .await
@@ -158,6 +173,7 @@ async fn user_listing_is_admin_only_and_filters_are_composable() {
         .expect("filtered users response should be JSON");
     assert_eq!(filtered.as_array().map(Vec::len), Some(1));
     assert_eq!(filtered[0]["username"], "student");
+    assert!(filtered[0].get("class").is_none());
 
     let empty = send(&app, "GET", "/users?username=missing", Some(&admin), None).await;
     assert_eq!(empty.status(), StatusCode::OK);
@@ -201,6 +217,8 @@ async fn user_detail_enforces_access_and_decrypts_photo() {
         serde_json::from_str(&common::response_text(own_student).await)
             .expect("user response should be JSON");
     assert_eq!(own_student["username"], "student");
+    assert_eq!(own_student["classes"], serde_json::json!(["Primero"]));
+    assert!(own_student.get("class").is_none());
 
     assert_eq!(
         send(&app, "GET", "/users/admin-user", Some(&student), None)
@@ -214,7 +232,6 @@ async fn user_detail_enforces_access_and_decrypts_photo() {
             .status(),
         StatusCode::NOT_FOUND
     );
-
     let admin_user = send(&app, "GET", "/users/admin-user", Some(&admin), None).await;
     assert_eq!(admin_user.status(), StatusCode::OK);
     let admin_user: serde_json::Value =
@@ -254,7 +271,7 @@ async fn user_routes_return_internal_errors_for_corrupt_ciphertext_or_schema() {
 }
 
 #[tokio::test]
-async fn profile_updates_allow_admin_to_change_username_photo_and_class() {
+async fn profile_updates_allow_admin_to_change_username_and_photo_without_changing_classes() {
     let app = app().await;
     let admin = admin_token(&app).await;
     let student = student_token(&app).await;
@@ -277,7 +294,7 @@ async fn profile_updates_allow_admin_to_change_username_photo_and_class() {
             "POST",
             "/users/student-user",
             Some(&admin),
-            Some(r#"{"username":"renamed-student","class":"2","foto":"bmV3LXBob3Rv"}"#)
+            Some(r#"{"username":"renamed-student","foto":"bmV3LXBob3Rv"}"#)
         )
         .await
         .status(),
@@ -293,7 +310,7 @@ async fn profile_updates_allow_admin_to_change_username_photo_and_class() {
     let user = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
     let user: serde_json::Value =
         serde_json::from_str(&common::response_text(user).await).expect("user should be JSON");
-    assert_eq!(user["class"], "Segundo");
+    assert_eq!(user["classes"], serde_json::json!(["Primero"]));
     assert_eq!(user["foto"], "bmV3LXBob3Rv");
 
     assert_eq!(
@@ -314,6 +331,241 @@ async fn profile_updates_allow_admin_to_change_username_photo_and_class() {
             .status(),
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn admin_can_add_and_remove_multiple_student_class_memberships() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    for class_id in [1, 2] {
+        assert_eq!(
+            send(
+                &app,
+                "POST",
+                &format!("/users/student-user/classes/{class_id}"),
+                Some(&admin),
+                None
+            )
+            .await
+            .status(),
+            StatusCode::NO_CONTENT
+        );
+    }
+    let user = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
+    let user: serde_json::Value = serde_json::from_str(&common::response_text(user).await).unwrap();
+    assert_eq!(user["classes"], serde_json::json!(["Primero", "Segundo"]));
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/classes/1",
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            "/users/student-user/classes/1",
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let user = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
+    let user: serde_json::Value = serde_json::from_str(&common::response_text(user).await).unwrap();
+    assert_eq!(user["classes"], serde_json::json!(["Segundo"]));
+}
+
+#[tokio::test]
+async fn class_membership_routes_check_permissions_and_resource_existence() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/classes/1",
+            Some(&student),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/classes/99",
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            "/users/student-user/classes/99",
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/admin-user/classes/1",
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        send(&app, "POST", "/users/student-user/classes/1", None, None)
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
+async fn user_update_rejects_class_memberships_field() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user",
+            Some(&admin),
+            Some(r#"{"classes":[1]}"#)
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}
+
+#[tokio::test]
+async fn professor_can_belong_to_multiple_classes() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(
+                r#"{"username":"teacher-multiple-classes","password":"secret","role":"Profesor"}"#
+            )
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let response = send(
+        &app,
+        "GET",
+        "/users?username=teacher-multiple-classes",
+        Some(&admin),
+        None,
+    )
+    .await;
+    let users: serde_json::Value =
+        serde_json::from_str(&common::response_text(response).await).unwrap();
+    let id = users[0]["id"].as_str().unwrap();
+
+    for class_id in [1, 2] {
+        assert_eq!(
+            send(
+                &app,
+                "POST",
+                &format!("/users/{id}/classes/{class_id}"),
+                Some(&admin),
+                None
+            )
+            .await
+            .status(),
+            StatusCode::NO_CONTENT
+        );
+    }
+    let user = send(&app, "GET", &format!("/users/{id}"), Some(&admin), None).await;
+    let user: serde_json::Value = serde_json::from_str(&common::response_text(user).await).unwrap();
+    assert_eq!(user["classes"], serde_json::json!(["Primero", "Segundo"]));
+}
+
+#[tokio::test]
+async fn bulk_class_routes_add_atomically_and_remove_all_memberships() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/classes",
+            Some(&admin),
+            Some("[1,2,2]")
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let user = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
+    let user: serde_json::Value = serde_json::from_str(&common::response_text(user).await).unwrap();
+    assert_eq!(user["classes"], serde_json::json!(["Primero", "Segundo"]));
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user/classes",
+            Some(&admin),
+            Some("[1,999]")
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    let user = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
+    let user: serde_json::Value = serde_json::from_str(&common::response_text(user).await).unwrap();
+    assert_eq!(user["classes"], serde_json::json!(["Primero", "Segundo"]));
+
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            "/users/student-user/classes",
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let user = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
+    let user: serde_json::Value = serde_json::from_str(&common::response_text(user).await).unwrap();
+    assert_eq!(user["classes"], serde_json::json!([]));
 }
 
 #[tokio::test]
@@ -477,7 +729,7 @@ async fn role_changes_cover_permissions_missing_users_and_last_admin() {
     let promoted: serde_json::Value = serde_json::from_str(&common::response_text(promoted).await)
         .expect("user response should be JSON");
     assert_eq!(promoted["role"], "Profesor");
-    assert!(promoted["class"].is_null());
+    assert_eq!(promoted["classes"], serde_json::json!([]));
 }
 
 #[tokio::test]
@@ -729,18 +981,31 @@ async fn tutor_can_modify_own_students_but_not_others() {
     );
     let other_tutor_token = login_token(&app, "other-prof", "secret").await;
 
-    // El tutor puede modificar a su propio alumno (cambiar clase, por ejemplo a "1" = Primero)
+    // El tutor puede modificar el perfil de su alumno.
     assert_eq!(
         send(
             &app,
             "POST",
             &format!("/users/{tutee_id}"),
             Some(&tutor_token),
-            Some(r#"{"username":"tutee","class":"1"}"#)
+            Some(r#"{"username":"tutee"}"#)
         )
         .await
         .status(),
         StatusCode::NO_CONTENT
+    );
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{tutee_id}/classes/1"),
+            Some(&tutor_token),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
     );
 
     // Otro profesor NO puede modificar al alumno (no es su tutor)
@@ -750,7 +1015,7 @@ async fn tutor_can_modify_own_students_but_not_others() {
             "POST",
             &format!("/users/{tutee_id}"),
             Some(&other_tutor_token),
-            Some(r#"{"username":"tutee","class":"1"}"#)
+            Some(r#"{"username":"tutee"}"#)
         )
         .await
         .status(),
@@ -765,7 +1030,7 @@ async fn tutor_can_modify_own_students_but_not_others() {
             "POST",
             &format!("/users/{tutee_id}"),
             Some(&tutee_token),
-            Some(r#"{"username":"tutee","class":"1"}"#)
+            Some(r#"{"username":"tutee"}"#)
         )
         .await
         .status(),

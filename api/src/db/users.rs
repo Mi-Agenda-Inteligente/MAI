@@ -11,7 +11,7 @@ pub struct UserRecord {
     pub id: String,
     pub username: String,
     pub role: UserRole,
-    pub class: Option<String>,
+    pub classes: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -20,7 +20,7 @@ pub struct UserDetailRecord {
     pub username: String,
     pub role: UserRole,
     pub foto: Option<Vec<u8>>,
-    pub class: Option<String>,
+    pub classes: Vec<String>,
     pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
     pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
@@ -29,6 +29,8 @@ pub struct UserDetailRecord {
 pub enum AdminDbError {
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
+    #[error(transparent)]
+    Classes(#[from] super::classes::ClassDbError),
     #[error("rol desconocido para el usuario {user_id}")]
     UnknownRole { user_id: String },
 }
@@ -202,18 +204,6 @@ pub async fn get_users(
                 WHEN f.idTutor IS NOT NULL THEN 'Familiar'
                 WHEN al.idAlum IS NOT NULL THEN 'Alumno'
                 ELSE NULL
-            END,
-            CASE
-                WHEN al.idAlum IS NOT NULL THEN (
-                    SELECT c.nombre FROM Clase c
-                    JOIN Clase_Tiene_Alumno ca ON ca.idClase = c.idClase
-                    WHERE ca.idAlum = al.idAlum
-                )
-                WHEN p.idTutor IS NOT NULL THEN (
-                    SELECT c.nombre FROM Clase c
-                    JOIN Clase_Tiene_Profesor cp ON cp.idClase = c.idClase
-                    WHERE cp.idProfesor = p.idTutor
-                )
             END
          FROM Usuario u
          LEFT JOIN Alumno al ON al.idAlum = u.uuid
@@ -242,12 +232,14 @@ pub async fn get_users(
     }
     query.push(" ORDER BY u.Usuario");
     let rows = query
-        .build_query_as::<(String, String, Option<String>, Option<String>)>()
+        .build_query_as::<(String, String, Option<String>)>()
         .fetch_all(pool)
         .await?;
 
+    let user_ids = rows.iter().map(|(id, _, _)| id.clone()).collect::<Vec<_>>();
+    let classes = super::classes::classes_for_users(pool, &user_ids).await?;
     rows.into_iter()
-        .map(|(id, username, role, class)| {
+        .map(|(id, username, role)| {
             let role = match role.as_deref() {
                 Some("Admin") => UserRole::Admin,
                 Some("Profesor") => UserRole::Profesor,
@@ -257,11 +249,12 @@ pub async fn get_users(
                     return Err(AdminDbError::UnknownRole { user_id: id });
                 }
             };
+            let user_classes = classes.get(&id).cloned().unwrap_or_default();
             Ok(UserRecord {
                 id,
                 username,
                 role,
-                class,
+                classes: user_classes,
             })
         })
         .collect()
@@ -277,7 +270,6 @@ pub async fn get_user(
             String,
             String,
             Option<Vec<u8>>,
-            Option<String>,
             Option<String>,
             Option<bool>,
             Option<bool>,
@@ -302,18 +294,6 @@ pub async fn get_user(
                 WHEN f.idTutor IS NOT NULL THEN 'Familiar'
                 WHEN al.idAlum IS NOT NULL THEN 'Alumno'
                 ELSE NULL
-            END,
-            CASE
-                WHEN al.idAlum IS NOT NULL THEN (
-                    SELECT c.nombre FROM Clase c
-                    JOIN Clase_Tiene_Alumno ca ON ca.idClase = c.idClase
-                    WHERE ca.idAlum = al.idAlum
-                )
-                WHEN p.idTutor IS NOT NULL THEN (
-                    SELECT c.nombre FROM Clase c
-                    JOIN Clase_Tiene_Profesor cp ON cp.idClase = c.idClase
-                    WHERE cp.idProfesor = p.idTutor
-                )
             END,
             oa.independencia,
             oa.menos_estimulos,
@@ -341,74 +321,80 @@ pub async fn get_user(
     .fetch_optional(pool)
     .await?;
 
-    row.map(
-        |(
-            id,
-            username,
-            foto,
-            role,
-            class,
-            independencia,
-            menos_estimulos,
-            alumno_pictogramas,
-            alumno_texto,
-            contraste_alto,
-            transiciones_lentas,
-            id_opc,
-            confeti,
-            tamano_letra,
-            tema,
-            recordatorio,
-        )| {
-            let role = match role.as_deref() {
-                Some("Admin") => UserRole::Admin,
-                Some("Profesor") => UserRole::Profesor,
-                Some("Familiar") => UserRole::Familiar,
-                Some("Alumno") => UserRole::Alumno,
-                None | Some(_) => {
-                    return Err(AdminDbError::UnknownRole { user_id: id });
-                }
-            };
-            let opciones_accesibilidad = match role {
-                UserRole::Alumno => {
-                    let defaults = OpcionesAccesibilidad::default();
-                    Some(OpcionesAccesibilidad {
-                        independencia: independencia.unwrap_or(defaults.independencia),
-                        menos_estimulos: menos_estimulos.unwrap_or(defaults.menos_estimulos),
-                        alumno_pictogramas: alumno_pictogramas
-                            .unwrap_or(defaults.alumno_pictogramas),
-                        alumno_texto: alumno_texto.unwrap_or(defaults.alumno_texto),
-                        contraste_alto: contraste_alto.unwrap_or(defaults.contraste_alto),
-                        transiciones_lentas: transiciones_lentas
-                            .unwrap_or(defaults.transiciones_lentas),
-                    })
-                }
-                _ => None,
-            };
-            let opciones_personalizacion = match role {
-                UserRole::Alumno => Some(match id_opc {
-                    Some(_) => OpcionesPersonalizacion {
-                        confeti: confeti.unwrap_or_default(),
-                        tamano_letra: tamano_letra.unwrap_or_default(),
-                        tema,
-                        recordatorio: recordatorio.unwrap_or_default(),
-                    },
-                    None => OpcionesPersonalizacion::default(),
-                }),
-                _ => None,
-            };
-            Ok(UserDetailRecord {
+    let row = row
+        .map(
+            |(
                 id,
                 username,
-                role,
                 foto,
-                class,
-                opciones_accesibilidad,
-                opciones_personalizacion,
-            })
-        },
-    )
-    .transpose()
+                role,
+                independencia,
+                menos_estimulos,
+                alumno_pictogramas,
+                alumno_texto,
+                contraste_alto,
+                transiciones_lentas,
+                id_opc,
+                confeti,
+                tamano_letra,
+                tema,
+                recordatorio,
+            )| {
+                let role = match role.as_deref() {
+                    Some("Admin") => UserRole::Admin,
+                    Some("Profesor") => UserRole::Profesor,
+                    Some("Familiar") => UserRole::Familiar,
+                    Some("Alumno") => UserRole::Alumno,
+                    None | Some(_) => {
+                        return Err(AdminDbError::UnknownRole { user_id: id });
+                    }
+                };
+                let opciones_accesibilidad = match role {
+                    UserRole::Alumno => {
+                        let defaults = OpcionesAccesibilidad::default();
+                        Some(OpcionesAccesibilidad {
+                            independencia: independencia.unwrap_or(defaults.independencia),
+                            menos_estimulos: menos_estimulos.unwrap_or(defaults.menos_estimulos),
+                            alumno_pictogramas: alumno_pictogramas
+                                .unwrap_or(defaults.alumno_pictogramas),
+                            alumno_texto: alumno_texto.unwrap_or(defaults.alumno_texto),
+                            contraste_alto: contraste_alto.unwrap_or(defaults.contraste_alto),
+                            transiciones_lentas: transiciones_lentas
+                                .unwrap_or(defaults.transiciones_lentas),
+                        })
+                    }
+                    _ => None,
+                };
+                let opciones_personalizacion = match role {
+                    UserRole::Alumno => Some(match id_opc {
+                        Some(_) => OpcionesPersonalizacion {
+                            confeti: confeti.unwrap_or_default(),
+                            tamano_letra: tamano_letra.unwrap_or_default(),
+                            tema,
+                            recordatorio: recordatorio.unwrap_or_default(),
+                        },
+                        None => OpcionesPersonalizacion::default(),
+                    }),
+                    _ => None,
+                };
+                Ok(UserDetailRecord {
+                    id,
+                    username,
+                    role,
+                    foto,
+                    classes: Vec::new(),
+                    opciones_accesibilidad,
+                    opciones_personalizacion,
+                })
+            },
+        )
+        .transpose()?;
+
+    let Some(mut user) = row else {
+        return Ok(None);
+    };
+    user.classes = super::classes::classes_for_user(pool, id).await?;
+    Ok(Some(user))
 }
 
 pub async fn update_user(
@@ -416,7 +402,6 @@ pub async fn update_user(
     id: &str,
     username: Option<&str>,
     encrypted_photo: Option<&[u8]>,
-    class: Option<&str>,
     opciones_accesibilidad: Option<OpcionesAccesibilidad>,
     role: UserRole,
 ) -> std::result::Result<(), AdminDbError> {
@@ -425,7 +410,6 @@ pub async fn update_user(
         id,
         username,
         encrypted_photo,
-        class,
         opciones_accesibilidad,
         None,
         role,
@@ -438,7 +422,6 @@ pub async fn update_user_with_options(
     id: &str,
     username: Option<&str>,
     encrypted_photo: Option<&[u8]>,
-    class: Option<&str>,
     opciones_accesibilidad: Option<OpcionesAccesibilidad>,
     opciones_personalizacion: Option<OpcionesPersonalizacion>,
     role: UserRole,
@@ -550,34 +533,6 @@ pub async fn update_user_with_options(
             .bind(id_opc)
             .execute(&mut *transaction)
             .await?;
-        }
-    }
-
-    if let Some(class) = class {
-        match role {
-            UserRole::Alumno => {
-                sqlx::query("DELETE FROM Clase_Tiene_Alumno WHERE idAlum = ?")
-                    .bind(id)
-                    .execute(&mut *transaction)
-                    .await?;
-                sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
-                    .bind(class)
-                    .bind(id)
-                    .execute(&mut *transaction)
-                    .await?;
-            }
-            UserRole::Profesor => {
-                sqlx::query("DELETE FROM Clase_Tiene_Profesor WHERE idProfesor = ?")
-                    .bind(id)
-                    .execute(&mut *transaction)
-                    .await?;
-                sqlx::query("INSERT INTO Clase_Tiene_Profesor (idClase, idProfesor) VALUES (?, ?)")
-                    .bind(class)
-                    .bind(id)
-                    .execute(&mut *transaction)
-                    .await?;
-            }
-            _ => {}
         }
     }
 

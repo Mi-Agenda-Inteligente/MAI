@@ -9,6 +9,8 @@ use crate::auth::UserRole;
 pub enum AlumDbError {
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
+    #[error(transparent)]
+    Classes(#[from] super::classes::ClassDbError),
     #[error("el tutor no existe")]
     TutorNotFound,
     #[error("el alumno no existe")]
@@ -21,13 +23,8 @@ pub async fn get_students(
     pool: &SqlitePool,
     tutor_id: &str,
 ) -> Result<Vec<UserRecord>, AlumDbError> {
-    let rows = sqlx::query_as::<_, (String, String, Option<String>)>(
-        "SELECT u.uuid, u.Usuario, (
-            SELECT c.nombre
-            FROM Clase c
-            JOIN Clase_Tiene_Alumno ca ON ca.idClase = c.idClase
-            WHERE ca.idAlum = a.idAlum
-        )
+    let rows = sqlx::query_as::<_, (String, String)>(
+        "SELECT u.uuid, u.Usuario
          FROM Tutoria t
          JOIN Alumno a ON a.idAlum = t.idAlum
          JOIN Usuario u ON u.uuid = a.idAlum
@@ -38,13 +35,16 @@ pub async fn get_students(
     .fetch_all(pool)
     .await?;
 
+    let student_ids = rows.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+    let classes = super::classes::classes_for_users(pool, &student_ids).await?;
     rows.into_iter()
-        .map(|(id, username, class)| {
+        .map(|(id, username)| {
+            let student_classes = classes.get(&id).cloned().unwrap_or_default();
             Ok(UserRecord {
                 id,
                 username,
                 role: UserRole::Alumno,
-                class,
+                classes: student_classes,
             })
         })
         .collect()

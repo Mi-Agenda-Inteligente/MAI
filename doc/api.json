@@ -882,6 +882,165 @@
         ]
       }
     },
+    "/users/{id}/classes": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Añadir un usuario a una lista de clases.",
+        "operationId": "add_user_to_classes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "422": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Quitar un usuario de todas sus clases.",
+        "operationId": "remove_user_from_all_classes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "422": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/users/{id}/classes/{class_id}": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Añadir un usuario a una clase",
+        "description": "Solo los administradores pueden asignar alumnos y profesores.",
+        "operationId": "add_user_to_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "class_id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "422": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Quitar un usuario de una clase",
+        "operationId": "remove_user_from_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "class_id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "422": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/users/{id}/password": {
       "post": {
         "tags": [
@@ -1164,14 +1323,15 @@
         "required": [
           "id",
           "username",
-          "role"
+          "role",
+          "classes"
         ],
         "properties": {
-          "class": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "foto": {
             "type": [
@@ -1218,14 +1378,15 @@
         "required": [
           "id",
           "username",
-          "role"
+          "role",
+          "classes"
         ],
         "properties": {
-          "class": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "id": {
             "type": "string"
@@ -1403,12 +1564,6 @@
       "UpdateUserRequest": {
         "type": "object",
         "properties": {
-          "class": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "foto": {
             "type": [
               "string",
@@ -1444,7 +1599,8 @@
               "null"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "UserRole": {
         "type": "string",

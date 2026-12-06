@@ -174,7 +174,7 @@ async fn user_queries_filter_by_partial_name_and_role_and_report_unknown_roles()
 }
 
 #[tokio::test]
-async fn get_user_returns_photo_and_class_for_student() {
+async fn get_user_returns_photo_and_multiple_classes_for_student() {
     let pool = database().await;
     insert_user(&pool, "student", "student").await;
     sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES ('student', 'student')")
@@ -190,21 +190,29 @@ async fn get_user_returns_photo_and_class_for_student() {
         .execute(&pool)
         .await
         .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (2, 'Segundo')")
+        .execute(&pool)
+        .await
+        .expect("second class should be inserted");
     sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (1, 'student')")
         .execute(&pool)
         .await
         .expect("student class should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (2, 'student')")
+        .execute(&pool)
+        .await
+        .expect("second student class should be inserted");
 
     let user = get_user(&pool, "student")
         .await
         .expect("user query should succeed")
         .expect("user should exist");
     assert_eq!(user.foto, Some(vec![1, 2, 3]));
-    assert_eq!(user.class.as_deref(), Some("Primero"));
+    assert_eq!(user.classes, vec!["Primero", "Segundo"]);
 }
 
 #[tokio::test]
-async fn update_user_and_password_persist_changes_and_roll_back_invalid_class_changes() {
+async fn update_user_and_password_persist_changes_without_changing_classes() {
     let pool = database().await;
     insert_user(&pool, "student", "student").await;
     sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES ('student', 'student')")
@@ -228,7 +236,6 @@ async fn update_user_and_password_persist_changes_and_roll_back_invalid_class_ch
         "student",
         Some("renamed"),
         Some(&[9, 8, 7]),
-        Some("2"),
         None,
         UserRole::Alumno,
     )
@@ -241,31 +248,13 @@ async fn update_user_and_password_persist_changes_and_roll_back_invalid_class_ch
         .expect("user should exist");
     assert_eq!(user.username, "renamed");
     assert_eq!(user.foto, Some(vec![9, 8, 7]));
-    assert_eq!(user.class.as_deref(), Some("Segundo"));
+    assert_eq!(user.classes, vec!["Primero"]);
     let relation_username: String =
         sqlx::query_scalar("SELECT Usuario FROM Alumno WHERE idAlum = 'student'")
             .fetch_one(&pool)
             .await
             .expect("role username should be updated");
     assert_eq!(relation_username, "renamed");
-
-    let invalid = update_user(
-        &pool,
-        "student",
-        Some("rolled-back"),
-        Some(&[0]),
-        Some("missing-class"),
-        None,
-        UserRole::Alumno,
-    )
-    .await;
-    assert!(matches!(invalid, Err(AdminDbError::Database(_))));
-    let user = get_user(&pool, "student")
-        .await
-        .expect("user query should succeed")
-        .expect("user should exist");
-    assert_eq!(user.username, "renamed");
-    assert_eq!(user.foto, Some(vec![9, 8, 7]));
 
     update_password(&pool, "student", "new-hash")
         .await
@@ -375,16 +364,7 @@ async fn user_repository_methods_propagate_schema_errors() {
         Err(AdminDbError::Database(_))
     ));
     assert!(matches!(
-        update_user(
-            &pool,
-            "id",
-            Some("new-name"),
-            None,
-            None,
-            None,
-            UserRole::Alumno
-        )
-        .await,
+        update_user(&pool, "id", Some("new-name"), None, None, UserRole::Alumno).await,
         Err(AdminDbError::Database(_))
     ));
     assert!(matches!(
@@ -475,7 +455,6 @@ async fn student_accessibility_options_defaults_and_updates_in_db() {
         Some("custom-renamed"),
         None,
         None,
-        None,
         UserRole::Alumno,
     )
     .await
@@ -497,7 +476,6 @@ async fn student_accessibility_options_defaults_and_updates_in_db() {
     update_user(
         &pool,
         &custom_id,
-        None,
         None,
         None,
         Some(api::alum::OpcionesAccesibilidad {

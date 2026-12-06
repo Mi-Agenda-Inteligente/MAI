@@ -110,6 +110,27 @@ async fn class_names_must_be_nonempty_and_unique() {
 }
 
 #[tokio::test]
+async fn class_detail_mutation_and_deletion_return_not_found_for_missing_ids() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    for (method, body) in [
+        ("GET", None),
+        ("PATCH", Some(r#"{"nombre":"Renombrada"}"#)),
+        ("PUT", Some(r#"{"nombre":"Renombrada"}"#)),
+        ("DELETE", None),
+    ] {
+        assert_eq!(
+            send(&app, method, "/class/999", Some(&admin), body)
+                .await
+                .status(),
+            StatusCode::NOT_FOUND,
+            "{method} /class/999 should return 404"
+        );
+    }
+}
+
+#[tokio::test]
 async fn professor_only_lists_and_reads_assigned_classes() {
     let (app, pool) = app_with_pool().await;
     let admin = admin_token(&app).await;
@@ -166,6 +187,12 @@ async fn professor_only_lists_and_reads_assigned_classes() {
             .await
             .status(),
         StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "GET", "/class/999", Some(&teacher), None)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
     );
     for (method, uri, body) in [
         ("POST", "/class", Some(r#"{"nombre":"No"}"#)),
@@ -266,7 +293,7 @@ async fn deleting_class_removes_its_memberships() {
     let student = send(&app, "GET", "/users/student-user", Some(&admin), None).await;
     let student: serde_json::Value =
         serde_json::from_str(&common::response_text(student).await).unwrap();
-    assert!(student["class"].is_null());
+    assert_eq!(student["classes"], serde_json::json!([]));
 
     let memberships: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM Clase_Tiene_Alumno WHERE idClase = ?")

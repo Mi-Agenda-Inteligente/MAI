@@ -16,6 +16,22 @@ fn openapi_document_is_serializable_and_contains_routes() {
     assert!(json["paths"]["/class/{id}"]["patch"].is_object());
     assert!(json["paths"]["/class/{id}"]["put"].is_object());
     assert!(json["paths"]["/class/{id}"]["delete"].is_object());
+    assert!(json["paths"]["/users/{id}/classes/{class_id}"]["post"].is_object());
+    assert!(json["paths"]["/users/{id}/classes/{class_id}"]["delete"].is_object());
+    assert!(json["paths"]["/users/{id}/classes"]["post"].is_object());
+    assert!(json["paths"]["/users/{id}/classes"]["delete"].is_object());
+    assert_eq!(
+        json["paths"]["/users/{id}/classes"]["post"]["requestBody"]["content"]["application/json"]
+            ["schema"]["type"],
+        "array"
+    );
+    for schema in ["GetUsersResponse", "GetUserResponse"] {
+        assert_eq!(
+            json["components"]["schemas"][schema]["properties"]["classes"]["type"],
+            "array"
+        );
+        assert!(json["components"]["schemas"][schema]["properties"]["class"].is_null());
+    }
     assert_eq!(
         json["components"]["securitySchemes"]["bearerAuth"]["scheme"],
         "bearer"

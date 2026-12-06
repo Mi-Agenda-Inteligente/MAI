@@ -24,6 +24,7 @@ fn response(class: repository::ClassRecord) -> ClassResponse {
 fn map_db_error(error: repository::ClassDbError) -> StatusCode {
     match error {
         repository::ClassDbError::NotFound => StatusCode::NOT_FOUND,
+        repository::ClassDbError::UnsupportedRole => StatusCode::UNPROCESSABLE_ENTITY,
         repository::ClassDbError::Database(sqlx::Error::Database(error))
             if error.is_unique_violation() =>
         {
@@ -136,6 +137,10 @@ pub async fn get_class(
         }
     }
 
+    let class = repository::get_class(&state.pool, id)
+        .await
+        .map_err(map_db_error)?
+        .ok_or(StatusCode::NOT_FOUND)?;
     if !is_admin
         && !repository::professor_belongs_to_class(&state.pool, &user.id, id)
             .await
@@ -143,10 +148,6 @@ pub async fn get_class(
     {
         return Err(StatusCode::FORBIDDEN);
     }
-    let class = repository::get_class(&state.pool, id)
-        .await
-        .map_err(map_db_error)?
-        .ok_or(StatusCode::NOT_FOUND)?;
     Ok(Json(response(class)))
 }
 
