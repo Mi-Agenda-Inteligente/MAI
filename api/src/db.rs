@@ -19,6 +19,7 @@ use crate::auth::password::hash_password;
 pub mod activity;
 pub mod alum;
 pub mod auth;
+pub mod classes;
 pub mod users;
 
 /// Usuarios de ejemplo que se crean al arrancar si no existen.

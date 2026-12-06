@@ -10,6 +10,12 @@ fn openapi_document_is_serializable_and_contains_routes() {
     assert_eq!(json["info"]["title"], "MAI API");
     assert_eq!(json["info"]["version"], env!("CARGO_PKG_VERSION"));
     assert!(json["paths"]["/alum/{id}/act/{idAct}/completa"]["post"].is_object());
+    assert!(json["paths"]["/class"]["get"].is_object());
+    assert!(json["paths"]["/class"]["post"].is_object());
+    assert!(json["paths"]["/class/{id}"]["get"].is_object());
+    assert!(json["paths"]["/class/{id}"]["patch"].is_object());
+    assert!(json["paths"]["/class/{id}"]["put"].is_object());
+    assert!(json["paths"]["/class/{id}"]["delete"].is_object());
     assert_eq!(
         json["components"]["securitySchemes"]["bearerAuth"]["scheme"],
         "bearer"

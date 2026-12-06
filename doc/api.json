@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MAI API",
-    "description": "API HTTP de MAI: autenticación, usuarios, alumnos y actividades.",
+    "description": "API HTTP de MAI: autenticación, usuarios, clases, alumnos y actividades.",
     "version": "0.1.0"
   },
   "paths": {
@@ -82,7 +82,7 @@
           "alum"
         ],
         "summary": "Listado de actividades de un alumno",
-        "description": "Devuelve todas las actividades asociadas al alumno indicado. Solo puede\nacceder el propio alumno o uno de sus tutores.",
+        "description": "Devuelve todas las actividades asociadas al alumno indicado. Solo puede\nacceder el propio alumno o uno de sus tutores.\n\nSe puede filtrar opcionalmente por fecha de inicio y fecha de fin. Los\nlímites son inclusivos y cada filtro se aplica solo si se proporciona.",
         "operationId": "get_activities",
         "parameters": [
           {
@@ -93,6 +93,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "fechaInicio",
+            "in": "query",
+            "description": "Solo se devuelven actividades cuya fecha de inicio sea igual o posterior.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-03T10:00:00"
+          },
+          {
+            "name": "fechaFin",
+            "in": "query",
+            "description": "Solo se devuelven actividades cuya fecha de fin sea igual o anterior.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-03T11:00:00"
           }
         ],
         "responses": {
@@ -459,6 +479,221 @@
         ]
       }
     },
+    "/class": {
+      "get": {
+        "tags": [
+          "class"
+        ],
+        "operationId": "list_classes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClassResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "class"
+        ],
+        "operationId": "create_class",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassResponse"
+                }
+              }
+            }
+          },
+          "400": {},
+          "401": {},
+          "403": {},
+          "409": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/class/{id}": {
+      "get": {
+        "tags": [
+          "class"
+        ],
+        "operationId": "get_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassResponse"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "class"
+        ],
+        "operationId": "update_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "class"
+        ],
+        "operationId": "delete_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "class"
+        ],
+        "operationId": "rename_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/users": {
       "get": {
         "tags": [
@@ -602,7 +837,7 @@
           "users"
         ],
         "summary": "Actualización de datos de un usuario",
-        "description": "Actualiza el nombre de usuario, la clase o la foto según los datos\nproporcionados y los permisos del solicitante.",
+        "description": "Actualiza el perfil y las opciones de accesibilidad y personalización\nsegún los datos proporcionados y los permisos del solicitante.\nLos alumnos solo pueden cambiar sus propias opciones de personalización.",
         "operationId": "update_user",
         "parameters": [
           {
@@ -767,9 +1002,8 @@
       "ActivityRequest": {
         "type": "object",
         "required": [
-          "fecha",
-          "hora_inicio",
-          "hora_final"
+          "fecha_inicio",
+          "fecha_fin"
         ],
         "properties": {
           "descripcion": {
@@ -778,14 +1012,21 @@
               "null"
             ]
           },
-          "fecha": {
-            "type": "string"
+          "fecha_fin": {
+            "type": "string",
+            "example": "2026-11-03T11:00:00"
           },
-          "hora_final": {
-            "type": "string"
+          "fecha_inicio": {
+            "type": "string",
+            "example": "2026-11-03T10:00:00"
           },
-          "hora_inicio": {
-            "type": "string"
+          "pictogramas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
           }
         }
       },
@@ -793,10 +1034,10 @@
         "type": "object",
         "required": [
           "id",
-          "fecha",
-          "hora_inicio",
-          "hora_final",
-          "completa"
+          "fecha_inicio",
+          "fecha_fin",
+          "completa",
+          "pictogramas"
         ],
         "properties": {
           "completa": {
@@ -808,18 +1049,25 @@
               "null"
             ]
           },
-          "fecha": {
-            "type": "string"
+          "fecha_fin": {
+            "type": "string",
+            "example": "2026-11-03T11:00:00"
           },
-          "hora_final": {
-            "type": "string"
-          },
-          "hora_inicio": {
-            "type": "string"
+          "fecha_inicio": {
+            "type": "string",
+            "example": "2026-11-03T10:00:00"
           },
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "pictogramas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
           }
         }
       },
@@ -863,6 +1111,33 @@
         "properties": {
           "role": {
             "$ref": "#/components/schemas/UserRole"
+          }
+        }
+      },
+      "ClassRequest": {
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "properties": {
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
+      "ClassResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
           }
         }
       },
@@ -913,6 +1188,17 @@
               {
                 "$ref": "#/components/schemas/OpcionesAccesibilidad",
                 "description": "Opciones de accesibilidad asociadas si el usuario es un alumno."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opciones_personalizacion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpcionesPersonalizacion",
+                "description": "Opciones de personalización asociadas si el usuario es un alumno."
               },
               {
                 "type": "null"
@@ -1017,6 +1303,17 @@
               }
             ]
           },
+          "opciones_personalizacion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpcionesPersonalizacion",
+                "description": "Opciones de personalización opcionales para un alumno."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "password": {
             "type": "string",
             "description": "Contraseña en texto recibida por HTTPS."
@@ -1042,10 +1339,64 @@
         "type": "object",
         "description": "Opciones de accesibilidad para un alumno.",
         "properties": {
+          "alumno_pictogramas": {
+            "type": "boolean",
+            "description": "Muestra pictogramas al alumno.",
+            "default": false
+          },
+          "alumno_texto": {
+            "type": "boolean",
+            "description": "Muestra texto al alumno.",
+            "default": true
+          },
+          "contraste_alto": {
+            "type": "boolean",
+            "description": "Activa el contraste alto.",
+            "default": false
+          },
           "independencia": {
             "type": "boolean",
             "description": "Indica si el alumno tiene activado el modo de independencia.",
             "default": false
+          },
+          "menos_estimulos": {
+            "type": "boolean",
+            "description": "Reduce los estímulos visuales y sonoros.",
+            "default": false
+          },
+          "transiciones_lentas": {
+            "type": "boolean",
+            "description": "Reduce la velocidad de las transiciones.",
+            "default": false
+          }
+        }
+      },
+      "OpcionesPersonalizacion": {
+        "type": "object",
+        "description": "Opciones de personalización para un alumno.",
+        "properties": {
+          "confeti": {
+            "type": "boolean",
+            "description": "Activa las animaciones de confeti.",
+            "default": false
+          },
+          "recordatorio": {
+            "type": "boolean",
+            "description": "Activa los recordatorios.",
+            "default": false
+          },
+          "tamano_letra": {
+            "type": "boolean",
+            "description": "Usa un tamaño de letra ampliado.",
+            "default": false
+          },
+          "tema": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tema visual seleccionado.",
+            "default": null
           }
         }
       },
@@ -1070,6 +1421,17 @@
               {
                 "$ref": "#/components/schemas/OpcionesAccesibilidad",
                 "description": "Opciones de accesibilidad opcionales para un alumno."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opciones_personalizacion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpcionesPersonalizacion",
+                "description": "Opciones de personalización opcionales para un alumno."
               },
               {
                 "type": "null"

@@ -8,6 +8,7 @@
 
 pub mod alum;
 pub mod auth;
+pub mod classes;
 mod cors;
 pub mod crypto;
 pub mod db;
@@ -88,6 +89,7 @@ fn api_router() -> OpenApiRouter<AppState> {
     OpenApiRouter::<AppState>::new()
         .merge(auth::router())
         .merge(alum::handlers::router())
+        .merge(classes::router())
         .merge(users::handlers::router())
 }
 
@@ -95,7 +97,7 @@ fn configure_openapi(openapi: &mut utoipa::openapi::OpenApi) {
     auth::add_security_scheme(openapi);
     openapi.info.title = "MAI API".to_owned();
     openapi.info.description =
-        Some("API HTTP de MAI: autenticación, usuarios, alumnos y actividades.".to_owned());
+        Some("API HTTP de MAI: autenticación, usuarios, clases, alumnos y actividades.".to_owned());
     openapi.info.version = env!("CARGO_PKG_VERSION").to_owned();
     openapi.info.contact = None;
     openapi.info.license = None;

@@ -91,7 +91,7 @@ CREATE TABLE Tutoria (
 
 CREATE TABLE Clase (
     idClase INTEGER PRIMARY KEY AUTOINCREMENT,
-    nombre TEXT NOT NULL
+    nombre TEXT UNIQUE NOT NULL
 );
 
 
@@ -99,7 +99,7 @@ CREATE TABLE Clase_Tiene_Profesor (
     idClase INTEGER,
     idProfesor TEXT,
     PRIMARY KEY (idClase, idProfesor),
-    FOREIGN KEY (idClase) REFERENCES Clase(idClase),
+    FOREIGN KEY (idClase) REFERENCES Clase(idClase) ON DELETE CASCADE,
     FOREIGN KEY (idProfesor) REFERENCES Profesor(idTutor) ON DELETE CASCADE
 );
 
@@ -108,7 +108,7 @@ CREATE TABLE Clase_Tiene_Alumno (
     idClase INTEGER,
     idAlum TEXT,
     PRIMARY KEY (idClase, idAlum),
-    FOREIGN KEY (idClase) REFERENCES Clase(idClase),
+    FOREIGN KEY (idClase) REFERENCES Clase(idClase) ON DELETE CASCADE,
     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE
 );
 
