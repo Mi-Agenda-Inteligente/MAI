@@ -6,13 +6,11 @@ import '../state/session.dart';
 import '../utils/class_utils.dart';
 import '../widgets/back_button.dart';
 
-// Clases para el profesor y la administradora.
-// Una clase es el texto `class` que comparten varios alumnos (la API no tiene
-// clases como tal), así que:
-//  - crear una clase = poner ese nombre a los alumnos que se elijan;
-//  - quitar a un alumno = dejar su clase vacía;
-//  - una clase sin alumnos deja de existir.
-// El profesor ve y gestiona solo a sus alumnos; la administradora, a todos.
+// Clases de la administradora (solo ella decide quién va a cada clase).
+// Las clases existen en la API (GET/POST /class) y un alumno puede estar en
+// varias:
+//  - crear una clase = POST /class con su nombre;
+//  - añadir o quitar alumnos = POST/DELETE /users/{id}/classes/{class_id}.
 class ClassesScreen extends StatefulWidget {
   const ClassesScreen({super.key});
 
@@ -26,6 +24,9 @@ class _ClassesScreenState extends State<ClassesScreen> {
   // Alumnos cargados de la API.
   List<AppUser> _students = [];
 
+  // Clases de la API, con sus alumnos repartidos.
+  List<SchoolClass> _classes = [];
+
   // Mientras carga se muestra una ruedecita.
   bool _loading = true;
 
@@ -35,12 +36,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
   // Mientras se guardan cambios se bloquean los botones.
   bool _saving = false;
 
-  // Clases que salen de los alumnos cargados.
-  List<SchoolClass> get _classes => groupClasses(_students);
-
   // Alumnos que todavía no están en ninguna clase.
-  int get _withoutClass =>
-      _students.where((s) => classKey(s.className).isEmpty).length;
+  int get _withoutClass => _students.where((s) => s.classes.isEmpty).length;
 
   // endregion
 
@@ -65,13 +62,22 @@ class _ClassesScreenState extends State<ClassesScreen> {
     final session = context.read<Session>();
     try {
       final students = await loadAllStudents(session);
+      final data = await session.api.getClasses();
       if (!mounted) return;
-      setState(() => _students = students);
+      setState(() {
+        _students = students;
+        _classes = buildClasses(data, students);
+      });
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
       // Si la sesión caducó, se cierra y el router vuelve al login.
       if (e.isUnauthorized) session.logout();
+    } catch (e) {
+      // Por ejemplo, una respuesta con un formato inesperado.
+      debugPrint('Error al cargar las clases: $e');
+      if (!mounted) return;
+      setState(() => _error = 'No he podido cargar las clases.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -81,7 +87,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
   // region Acciones
 
-  // Pide el nombre de la clase nueva y luego los alumnos que van en ella.
+  // Pide el nombre, crea la clase y ofrece elegir sus alumnos.
   Future<void> _newClass() async {
     final existing = _classes.map((c) => classKey(c.name)).toSet();
     final name = await showDialog<String>(
@@ -89,43 +95,74 @@ class _ClassesScreenState extends State<ClassesScreen> {
       builder: (_) => _ClassNameDialog(existing: existing),
     );
     if (name == null || !mounted) return;
-    await _editMembers(name, const {}, requireOne: true);
+
+    setState(() => _saving = true);
+    final session = context.read<Session>();
+    try {
+      await session.api.createClass(name);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.isUnauthorized) {
+        session.logout();
+        return;
+      }
+      _showMessage(e.message, error: true);
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (!mounted) return;
+
+    // Se recarga: así la clase sale en la lista y se obtiene su id de la API.
+    await _load();
+    if (!mounted) return;
+
+    final key = classKey(name);
+    final created = _classes.where((c) => classKey(c.name) == key).firstOrNull;
+    if (created == null) {
+      _showMessage(
+        'La clase se ha creado, pero no la encuentro en la lista. '
+            'Pulsa "Reintentar" o vuelve a entrar en Clases.',
+        error: true,
+      );
+      return;
+    }
+
+    await _editMembers(created);
   }
 
-  // Abre la lista de alumnos para elegir quién está en la clase `name`.
-  // `current` son los ids de los que ya están.
-  Future<void> _editMembers(
-      String name,
-      Set<String> current, {
-        bool requireOne = false,
-      }) async {
+  // Abre la lista de alumnos para elegir quién está en la clase.
+  Future<void> _editMembers(SchoolClass c) async {
     final selected = await showDialog<Set<String>>(
       context: context,
       builder: (_) => _MembersDialog(
-        className: name,
+        className: c.name,
         students: _students,
-        initial: current,
-        requireOne: requireOne,
+        initial: c.students.map((s) => s.id).toSet(),
       ),
     );
     if (selected == null || !mounted) return;
-    await _applyMembers(name, selected);
+    await _applyMembers(c, selected);
   }
 
-  // Guarda los cambios: a los que se añaden se les pone la clase y a los que
-  // se quitan se les deja vacía. Solo se llama a la API por los que cambian.
-  Future<void> _applyMembers(String name, Set<String> selected) async {
-    final key = classKey(name);
-    final toSet = <AppUser>[];
-    final toClear = <AppUser>[];
-
-    for (final s in _students) {
-      final inClass = classKey(s.className) == key;
-      final wants = selected.contains(s.id);
-      if (wants && !inClass) toSet.add(s);
-      if (!wants && inClass) toClear.add(s);
+  // Guarda los cambios: añade a los nuevos y quita a los desmarcados.
+  // Solo se llama a la API por los que cambian.
+  Future<void> _applyMembers(SchoolClass c, Set<String> selected) async {
+    final classId = c.id;
+    if (classId == null) {
+      _showMessage('No se conoce el identificador de la clase.', error: true);
+      return;
     }
-    if (toSet.isEmpty && toClear.isEmpty) return;
+
+    final toAdd = <AppUser>[];
+    final toRemove = <AppUser>[];
+    for (final s in _students) {
+      final isIn = inClass(s, c.name);
+      final wants = selected.contains(s.id);
+      if (wants && !isIn) toAdd.add(s);
+      if (!wants && isIn) toRemove.add(s);
+    }
+    if (toAdd.isEmpty && toRemove.isEmpty) return;
 
     setState(() => _saving = true);
     final session = context.read<Session>();
@@ -134,13 +171,12 @@ class _ClassesScreenState extends State<ClassesScreen> {
     final failures = <BatchFailure<AppUser>>[];
     try {
       final added = await runBatch<AppUser>(
-        toSet,
-            (s) => api.updateUser(s.id, className: name),
+        toAdd,
+            (s) => api.addUserToClass(s.id, classId),
       );
-      // Una clase vacía ('') es como se quita a un alumno de su clase.
       final removed = await runBatch<AppUser>(
-        toClear,
-            (s) => api.updateUser(s.id, className: ''),
+        toRemove,
+            (s) => api.removeUserFromClass(s.id, classId),
       );
       failures
         ..addAll(added.failed)
@@ -149,6 +185,10 @@ class _ClassesScreenState extends State<ClassesScreen> {
       if (mounted) setState(() => _saving = false);
     }
     if (!mounted) return;
+
+    for (final f in failures) {
+      debugPrint('Fallo con ${f.item.username} en la clase ${c.name}: ${f.error}');
+    }
 
     // Si la sesión caducó, se cierra y el router vuelve al login.
     final expired = failures.any(
@@ -224,7 +264,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                   padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
                   child: Semantics(
                     header: true,
-                    child: Text('Tus clases', style: text.headlineMedium),
+                    child: Text('Clases', style: text.headlineMedium),
                   ),
                 ),
                 Padding(
@@ -277,14 +317,11 @@ class _ClassesScreenState extends State<ClassesScreen> {
       );
     }
 
-    final classes = _classes;
-    if (classes.isEmpty) {
+    if (_classes.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(24),
         child: Text(
-          _students.isEmpty
-              ? 'Todavía no hay alumnos. Crea alumnos para poder agruparlos.'
-              : 'Todavía no hay clases. Pulsa "Nueva clase" y elige sus alumnos.',
+          'Todavía no hay clases. Pulsa "Nueva clase" para crear la primera.',
           style: theme.textTheme.titleMedium,
         ),
       );
@@ -292,15 +329,13 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 48),
-      itemCount: classes.length,
+      itemCount: _classes.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, i) {
-        final c = classes[i];
+        final c = _classes[i];
         return _ClassCard(
           schoolClass: c,
-          onManage: _saving
-              ? null
-              : () => _editMembers(c.name, c.students.map((s) => s.id).toSet()),
+          onManage: _saving ? null : () => _editMembers(c),
         );
       },
     );
@@ -343,14 +378,20 @@ class _ClassCard extends StatelessWidget {
                 Text('Clase: ${schoolClass.name}', style: text.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  count == 1 ? '1 alumno' : '$count alumnos',
+                  count == 0
+                      ? 'Sin alumnos'
+                      : count == 1
+                      ? '1 alumno'
+                      : '$count alumnos',
                   style: text.bodyLarge,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  schoolClass.students.map((s) => s.username).join(', '),
-                  style: text.bodyMedium,
-                ),
+                if (count > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    schoolClass.students.map((s) => s.username).join(', '),
+                    style: text.bodyMedium,
+                  ),
+                ],
               ],
             ),
           ),
@@ -427,7 +468,7 @@ class _ClassNameDialogState extends State<_ClassNameDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Siguiente')),
+        FilledButton(onPressed: _submit, child: const Text('Crear')),
       ],
     );
   }
@@ -438,19 +479,17 @@ class _ClassNameDialogState extends State<_ClassNameDialog> {
 // region Diálogo: alumnos de la clase
 
 // Lista de alumnos con casillas para elegir quién está en la clase.
-// Devuelve los ids de los marcados. Con `requireOne` (clase nueva) hay que
-// marcar al menos uno, porque una clase sin alumnos no existe.
+// Devuelve los ids de los marcados (puede ser ninguno: una clase vacía es
+// válida).
 class _MembersDialog extends StatefulWidget {
   final String className;
   final List<AppUser> students;
   final Set<String> initial;
-  final bool requireOne;
 
   const _MembersDialog({
     required this.className,
     required this.students,
     required this.initial,
-    required this.requireOne,
   });
 
   @override
@@ -459,24 +498,6 @@ class _MembersDialog extends StatefulWidget {
 
 class _MembersDialogState extends State<_MembersDialog> {
   late final Set<String> _selected = {...widget.initial};
-  bool _showError = false;
-
-  void _save() {
-    if (widget.requireOne && _selected.isEmpty) {
-      setState(() => _showError = true);
-      return;
-    }
-    Navigator.pop(context, _selected);
-  }
-
-  // Aviso si el alumno ya está en otra clase (al marcarlo se movería).
-  Widget? _noteFor(AppUser s) {
-    final other = s.className;
-    if (other == null || classKey(other) == classKey(widget.className)) {
-      return null;
-    }
-    return Text('Ahora está en la clase $other (pasaría a esta)');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -489,39 +510,20 @@ class _MembersDialogState extends State<_MembersDialog> {
         height: 420,
         child: widget.students.isEmpty
             ? Text('No hay alumnos.', style: theme.textTheme.bodyLarge)
-            : Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+            : ListView(
           children: [
-            if (_showError) ...[
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  'Elige al menos un alumno.',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
+            for (final s in widget.students)
+              CheckboxListTile(
+                value: _selected.contains(s.id),
+                onChanged: (v) => setState(() {
+                  v == true ? _selected.add(s.id) : _selected.remove(s.id);
+                }),
+                title: Text(s.username),
+                // Un alumno puede estar en varias clases: solo se informa.
+                subtitle: s.classes.isEmpty
+                    ? null
+                    : Text('Clases: ${s.classes.join(', ')}'),
               ),
-              const SizedBox(height: 8),
-            ],
-            Expanded(
-              child: ListView(
-                children: [
-                  for (final s in widget.students)
-                    CheckboxListTile(
-                      value: _selected.contains(s.id),
-                      onChanged: (v) => setState(() {
-                        _showError = false;
-                        v == true
-                            ? _selected.add(s.id)
-                            : _selected.remove(s.id);
-                      }),
-                      title: Text(s.username),
-                      subtitle: _noteFor(s),
-                    ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
@@ -530,7 +532,10 @@ class _MembersDialogState extends State<_MembersDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        FilledButton(onPressed: _save, child: const Text('Guardar')),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _selected),
+          child: const Text('Guardar'),
+        ),
       ],
     );
   }

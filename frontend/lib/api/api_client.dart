@@ -100,6 +100,7 @@ class ApiClient {
 
   /// GET /users. Filtros opcionales por nombre de usuario y rol.
   /// `role` debe ser 'Admin', 'Alumno', 'Profesor' o 'Familiar'.
+  /// Cada usuario trae `classes`: la lista con los NOMBRES de sus clases.
   Future<List<Map<String, dynamic>>> getUsers({
     String? username,
     String? role,
@@ -119,8 +120,9 @@ class ApiClient {
     return list.cast<Map<String, dynamic>>();
   }
 
-  /// GET /users/{id} -> { id, username, role, class, foto (base64),
-  /// opciones_accesibilidad y opciones_personalizacion (solo alumnos) }
+  /// GET /users/{id} -> { id, username, role, classes (lista de nombres),
+  /// foto (base64), opciones_accesibilidad y opciones_personalizacion (solo
+  /// alumnos) }
   Future<Map<String, dynamic>> getUser(String id) => _getJson('/users/$id');
 
   /// POST /users. Crea un usuario.
@@ -129,7 +131,8 @@ class ApiClient {
   ///   `opciones_accesibilidad` y `opciones_personalizacion` (ver
   ///   `_optionsFields`).
   /// - `foto`: imagen en base64.
-  /// La API ya no admite `class` al crear (solo al editar con updateUser).
+  /// Las clases no se envían al crear: se asignan después con
+  /// addUserToClass.
   Future<void> createUser({
     required String username,
     required String password,
@@ -168,16 +171,14 @@ class ApiClient {
     _check(res);
   }
 
-  /// POST /users/{id}/role. Cambia el rol de un usuario.
-  Future<void> changeRole(String id, String role, {String? className}) async {
+  /// POST /users/{id}/role. Cambia el rol de un usuario. Ojo: la API borra
+  /// las clases que tuviera con el rol anterior y no le asigna ninguna.
+  Future<void> changeRole(String id, String role) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/users/$id/role'),
         headers: _headers,
-        body: jsonEncode({
-          'role': role,
-          if (className != null && className.isNotEmpty) 'class': className,
-        }),
+        body: jsonEncode({'role': role}),
       ),
     );
     // 409: la API no deja quitar al último administrador.
@@ -187,18 +188,12 @@ class ApiClient {
         statusCode: 409,
       );
     }
-    // 422: los datos no son válidos para ese rol (por ejemplo, falta la clase).
-    if (res.statusCode == 422) {
-      throw ApiException(
-        'Esos datos no valen para ese rol. Revisa la clase.',
-        statusCode: 422,
-      );
-    }
     _check(res);
   }
 
-  /// POST /users/{id}. Modifica nombre, clase, foto u opciones del alumno
-  /// (solo lo que envíes). `foto` va en base64.
+  /// POST /users/{id}. Modifica nombre, foto u opciones del alumno (solo lo
+  /// que envíes). `foto` va en base64. Las clases NO se cambian aquí: ver
+  /// addUserToClass y removeUserFromClass.
   /// `accessibilityOptions` es el mapa con TODAS las opciones (accesibilidad y
   /// personalización); se reparte en `opciones_accesibilidad` y
   /// `opciones_personalizacion` (ver `_optionsFields`) y solo tiene sentido si
@@ -206,7 +201,6 @@ class ApiClient {
   Future<void> updateUser(
       String id, {
         String? username,
-        String? className,
         String? foto,
         Map<String, dynamic>? accessibilityOptions,
       }) async {
@@ -216,7 +210,6 @@ class ApiClient {
         headers: _headers,
         body: jsonEncode({
           if (username != null) 'username': username,
-          if (className != null) 'class': className,
           if (foto != null) 'foto': foto,
           ..._optionsFields(accessibilityOptions),
         }),
@@ -246,6 +239,83 @@ class ApiClient {
       throw ApiException(
         'No se ha podido cambiar la contraseña. Revisa la contraseña actual.',
         statusCode: 400,
+      );
+    }
+    _check(res);
+  }
+
+  // endregion
+
+  // region Clases
+
+  /// GET /class -> [{ id, nombre }]. Todas las clases, tengan alumnos o no.
+  Future<List<Map<String, dynamic>>> getClasses() async {
+    final res = await _send(
+          () => http.get(Uri.parse('$baseUrl/class'), headers: _headers),
+    );
+    _check(res);
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  /// POST /class. Crea una clase y devuelve { id, nombre } (201).
+  /// POST /class. Crea una clase (201). No se lee la respuesta: el id se
+  /// obtiene después recargando GET /class.
+  Future<void> createClass(String nombre) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/class'),
+        headers: _headers,
+        body: jsonEncode({'nombre': nombre}),
+      ),
+    );
+    // 409: ya hay una clase con ese nombre.
+    if (res.statusCode == 409) {
+      throw ApiException(
+        'Ya existe una clase con ese nombre.',
+        statusCode: 409,
+      );
+    }
+    // 400: el nombre no es válido.
+    if (res.statusCode == 400) {
+      throw ApiException(
+        'El nombre de la clase no es válido. Revísalo.',
+        statusCode: 400,
+      );
+    }
+    _check(res);
+  }
+
+  /// POST /users/{userId}/classes/{classId}. Añade un usuario a una clase.
+  /// Solo la administradora puede hacerlo (403 si no).
+  Future<void> addUserToClass(String userId, int classId) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/users/$userId/classes/$classId'),
+        headers: _headers,
+      ),
+    );
+    _checkClassMembership(res);
+  }
+
+  /// DELETE /users/{userId}/classes/{classId}. Quita a un usuario de una clase.
+  Future<void> removeUserFromClass(String userId, int classId) async {
+    final res = await _send(
+          () => http.delete(
+        Uri.parse('$baseUrl/users/$userId/classes/$classId'),
+        headers: _headers,
+      ),
+    );
+    _checkClassMembership(res);
+  }
+
+  /// Errores propios de añadir o quitar a alguien de una clase.
+  void _checkClassMembership(http.Response res) {
+    // 422: la API no admite esa relación (por ejemplo, por el rol del usuario).
+    if (res.statusCode == 422) {
+      throw ApiException(
+        'Ese usuario no se puede añadir a esa clase.',
+        statusCode: 422,
       );
     }
     _check(res);
@@ -465,8 +535,14 @@ class ApiClient {
   }
 
   /// Comprueba el código de respuesta y lanza un ApiException si no es 2xx.
+  /// Comprueba el código de respuesta y lanza un ApiException si no es 2xx.
   void _check(http.Response res) {
     if (res.statusCode >= 200 && res.statusCode < 300) return;
+    // El detalle técnico va a la consola, no al usuario.
+    debugPrint(
+      'Error ${res.statusCode} en ${res.request?.method} '
+          '${res.request?.url}: ${res.body}',
+    );
     if (res.statusCode == 401) {
       throw ApiException(
         'Tu sesión ha caducado. Vuelve a entrar.',

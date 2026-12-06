@@ -9,7 +9,8 @@ import 'student_accessibility_screen.dart';
 
 // Edición de un usuario para la administradora (HU-40 y HU-56): nombre de
 // usuario y rol. Mismo estilo que el formulario de alta.
-// La clase se deja fuera por ahora (ver el TODO del formulario).
+// Las clases no se editan aquí: se gestionan desde la pantalla de Clases.
+// Ojo: al cambiar de rol, la API quita al usuario de todas sus clases.
 // Si el rol elegido es Alumno (lo fuera ya o vaya a serlo), el botón es
 // "Siguiente" y lleva a la pantalla de opciones de accesibilidad, donde se
 // guarda todo. Con cualquier otro rol, el botón es "Guardar".
@@ -173,7 +174,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
         return;
       }
 
-      // Rol. No se envía clase (se deja para más adelante).
+      // Rol. La API quita al usuario de todas sus clases al cambiarlo.
       if (roleChanged) {
         await api.changeRole(original.id, role.apiName);
         // Ya está guardado: si lo siguiente falla y se reintenta, no se
@@ -182,7 +183,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
           id: original.id,
           username: original.username,
           role: role,
-          className: original.className,
+          classes: const [],
         );
       }
 
@@ -196,15 +197,9 @@ class _UserEditScreenState extends State<UserEditScreen> {
       context.pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
-      // Los textos de 409 y 422 ya vienen listos desde ApiClient.changeRole.
-      setState(() {
-        // 422: ese rol necesita datos que aquí no se piden (la clase).
-        // TODO: quitar este caso cuando se resuelva el tema de las clases.
-        _error = e.statusCode == 422
-            ? 'Ese rol necesita una clase, y de momento no se puede '
-            'asignar desde aquí.'
-            : e.message;
-      });
+      // El texto del 409 (último administrador) ya viene listo desde
+      // ApiClient.changeRole.
+      setState(() => _error = e.message);
       // Si la sesión caducó, se cierra y el router vuelve al login.
       if (e.isUnauthorized) session.logout();
     } finally {
@@ -278,7 +273,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
               id: original.id,
               username: original.username,
               role: UserRole.student,
-              className: original.className,
+              classes: const [],
             );
           }
           // 2) Opciones de accesibilidad (y el nombre, si cambió). Solo se
@@ -353,8 +348,7 @@ class _UserEditScreenState extends State<UserEditScreen> {
             _buildRoleField(),
 
             // region Campos que la pantalla aún no tiene
-            // TODO: clase (pendiente de aclarar con el backend qué es y cómo
-            //  se elige).
+            // Las clases se gestionan desde la pantalla de Clases.
             // TODO: foto del usuario (la API admite `foto` en base64, falta
             //  decidir cómo se elige).
             // TODO: cambiar la contraseña (la API tiene POST /users/{id}/password).
@@ -397,12 +391,23 @@ class _UserEditScreenState extends State<UserEditScreen> {
   // rol: su sesión guarda el rol con el que entró y se quedaría desactualizada.
   Widget _buildRoleField() {
     final isSelf = widget.userId == context.watch<Session>().user?.id;
+    final original = _original;
+
+    // Al cambiar de rol, la API quita al usuario de sus clases: se avisa.
+    final losesClasses = original != null &&
+        _role != original.role &&
+        original.classes.isNotEmpty;
 
     return DropdownButtonFormField<UserRole>(
       value: _role,
       decoration: InputDecoration(
         labelText: 'Rol',
-        helperText: isSelf ? 'No puedes cambiar tu propio rol.' : null,
+        helperText: isSelf
+            ? 'No puedes cambiar tu propio rol.'
+            : losesClasses
+            ? 'Al cambiar el rol, se quitará a este usuario de sus clases.'
+            : null,
+        helperMaxLines: 2,
       ),
       items: [
         for (final r in UserRole.values)

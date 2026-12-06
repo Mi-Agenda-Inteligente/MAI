@@ -19,11 +19,11 @@ import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 import 'student_accessibility_screen.dart';
-import 'class_screen.dart';
 
 // Inicio del tutor (profesor o familiar): lista de sus alumnos.
 // Desde aquí entra a las actividades de cada uno (HU-31) y, si es profesor,
 // a sus opciones de accesibilidad y personalización (HU-36).
+// Las clases solo las gestiona la administradora, así que aquí solo se ven.
 class TutorHomeScreen extends StatefulWidget {
   const TutorHomeScreen({super.key});
 
@@ -55,13 +55,6 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
   void initState() {
     super.initState();
     _load();
-  }
-
-  Future<void> _openClasses() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ClassesScreen()),
-    );
-    if (mounted) _load();
   }
 
   // endregion
@@ -240,21 +233,13 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
                 if (session.isTeacher)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: _addStudent,
-                          icon: const Icon(Icons.person_add),
-                          label: const Text('Añadir alumno'),
-                        ),
-                        FilledButton.tonalIcon(
-                          onPressed: _openClasses,
-                          icon: const Icon(Icons.groups),
-                          label: const Text('Clases'),
-                        ),
-                      ],
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.icon(
+                        onPressed: _addStudent,
+                        icon: const Icon(Icons.person_add),
+                        label: const Text('Añadir alumno'),
+                      ),
                     ),
                   ),
                 Expanded(child: _buildBody()),
@@ -365,7 +350,9 @@ class _StudentCard extends StatelessWidget {
                 Text('Alumno: ${student.username}', style: text.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  'Clase: ${student.className ?? 'ninguna'}',
+                  student.classes.isEmpty
+                      ? 'Clases: ninguna'
+                      : 'Clases: ${student.classes.join(', ')}',
                   style: text.bodyLarge,
                 ),
               ],

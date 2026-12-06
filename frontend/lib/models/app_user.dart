@@ -33,39 +33,45 @@ class AppUser {
   final String id; // UUID que genera la API
   final String username; // Nombre de usuario (la API no tiene "nombre")
   final UserRole role; // Admin, Alumno, Profesor o Familiar
-  final String? className; // Clase (en la API se llama "class"); null = sin clase
+
+  // Nombres de las clases del usuario (la API las devuelve en `classes`).
+  // Puede estar en varias; vacía = sin clase.
+  final List<String> classes;
 
   const AppUser({
     required this.id,
     required this.username,
     required this.role,
-    this.className,
+    this.classes = const [],
   });
 
   // Crea un AppUser a partir del JSON que manda la API.
-  // "class" es palabra reservada en Dart, por eso el campo se llama className.
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as String,
       username: json['username'] as String,
       role: UserRole.fromApi(json['role'] as String),
-      className: _blankToNull(json['class'] as String?),
+      classes: _parseClasses(json['classes']),
     );
   }
 
-  // Una clase vacía ("" o solo espacios) cuenta como "sin clase". Así es como
-  // se quita a un alumno de su clase: se le manda una clase vacía a la API.
-  static String? _blankToNull(String? value) =>
-      (value == null || value.trim().isEmpty) ? null : value.trim();
+  // Lista de nombres de clase sin vacíos ni espacios sobrantes.
+  static List<String> _parseClasses(Object? value) {
+    if (value is! List) return const [];
+    return value
+        .map((e) => e.toString().trim())
+        .where((name) => name.isNotEmpty)
+        .toList();
+  }
 
   // Texto del rol para mostrarlo en la tarjeta ("Alumno", "Profesor"...).
   String get roleLabel => role.label;
 
   // Palabras por las que el listado puede filtrar a este usuario:
-  // su rol, "Tutor" si lo es, y su clase si tiene.
+  // su rol, "Tutor" si lo es, y sus clases.
   Set<String> get filterKeys => {
     role.label,
     if (role.isTutor) 'Tutor',
-    if (className != null && className!.isNotEmpty) className!,
+    ...classes,
   };
 }

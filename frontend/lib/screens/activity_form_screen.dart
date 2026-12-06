@@ -90,9 +90,8 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   List<SchoolClass> get _classes => groupClasses(_students);
 
   // Alumnos de la clase elegida.
-  List<AppUser> get _classStudents => _students
-      .where((s) => classKey(s.className) == classKey(_className))
-      .toList();
+  List<AppUser> get _classStudents =>
+      _students.where((s) => inClass(s, _className)).toList();
 
   // Solo se puede elegir "toda la clase" al crear (no al editar) y desde la
   // vista de un tutor o de la administradora, no cuando el alumno crea una
@@ -150,14 +149,19 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       final students = await loadAllStudents(context.read<Session>());
       if (!mounted) return;
 
-      // La clase de este alumno es la que sale elegida al principio.
+      // Un alumno puede estar en varias clases: sale elegida al principio la
+      // primera de las suyas.
       String? initial;
       final me = students.where((s) => s.id == widget.studentId);
-      if (me.isNotEmpty && classKey(me.first.className).isNotEmpty) {
-        final key = classKey(me.first.className);
-        initial = groupClasses(students)
-            .firstWhere((c) => classKey(c.name) == key)
-            .name;
+      if (me.isNotEmpty) {
+        final all = groupClasses(students);
+        for (final name in me.first.classes) {
+          final match = all.where((c) => classKey(c.name) == classKey(name));
+          if (match.isNotEmpty) {
+            initial = match.first.name;
+            break;
+          }
+        }
       }
       setState(() {
         _students = students;

@@ -92,7 +92,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
   }
 
   // HU-40 y HU-56: abre la pantalla de edición del usuario (nombre, rol y
-  // clase). Si se guardó algo, devuelve true y aquí se recarga la lista.
+  // clases). Si se guardó algo, devuelve true y aquí se recarga la lista.
   Future<void> _editUser(AppUser user) async {
     final saved = await context.push<bool>('/admin/users/${user.id}/edit');
     if (saved == true && mounted) {
@@ -110,8 +110,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
   // Filtros que se ofrecen: los roles y las clases que existen.
   List<String> get _allFilters {
     final classes = _users
-        .map((u) => u.className)
-        .whereType<String>()
+        .expand((u) => u.classes)
         .where((c) => c.isNotEmpty)
         .toSet();
     return [
@@ -373,7 +372,9 @@ class _UserCard extends StatelessWidget {
                       Text('Rol: ${user.roleLabel}', style: text.bodyLarge),
                       const SizedBox(height: 4),
                       Text(
-                        'Clase: ${user.className ?? 'ninguna'}',
+                        user.classes.isEmpty
+                            ? 'Clases: ninguna'
+                            : 'Clases: ${user.classes.join(', ')}',
                         style: text.bodyLarge,
                       ),
                     ],
@@ -399,7 +400,7 @@ class _UserCard extends StatelessWidget {
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Editar usuario (HU-40 y HU-56): nombre, rol y clase.
+                    // Editar usuario (HU-40 y HU-56): nombre, rol y clases.
                     IconButton.filledTonal(
                       tooltip: 'Editar a ${user.username}',
                       style: bigButton,

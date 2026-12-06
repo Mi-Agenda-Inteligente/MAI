@@ -3,11 +3,9 @@ import '../state/session.dart';
 
 // Utilidades para las clases.
 //
-// La API NO tiene clases como tal: solo guarda un texto opcional `class` en
-// cada usuario. Aquí una "clase" es el conjunto de alumnos que comparten ese
-// texto. Por eso una clase solo existe mientras tenga algún alumno.
-// Si algún día el backend añade endpoints de clases, solo habrá que tocar
-// este archivo y api_client.dart.
+// La API tiene clases propias (GET /class, con id y nombre) y cada usuario
+// trae la lista de NOMBRES de sus clases. Un alumno puede estar en varias.
+// Para asignar o quitar a alguien hace falta el ID de la clase.
 
 // region Agrupar
 
@@ -15,28 +13,62 @@ import '../state/session.dart';
 // ("1A", "1a" y " 1A " son la misma clase).
 String classKey(String? name) => (name ?? '').trim().toLowerCase();
 
-// Una clase: su nombre (tal y como lo escribió el primero) y sus alumnos.
+// ¿Está este usuario en la clase `name`?
+bool inClass(AppUser user, String? name) {
+  final key = classKey(name);
+  return key.isNotEmpty && user.classes.any((c) => classKey(c) == key);
+}
+
+// Una clase: su nombre, sus alumnos y, si viene de GET /class, su id.
 class SchoolClass {
+  final int? id;
   final String name;
   final List<AppUser> students;
 
-  SchoolClass(this.name, this.students);
+  SchoolClass(this.name, this.students, {this.id});
 }
 
-// Agrupa a los alumnos por clase. Los alumnos sin clase no salen. Las
-// clases salen ordenadas por nombre.
+// Agrupa a los alumnos por las clases que traen (sin ids). Sirve para los
+// tutores, que no pueden llamar a GET /class pero sí ven las clases de sus
+// alumnos. Los alumnos sin clase no salen. Ordenadas por nombre.
 List<SchoolClass> groupClasses(List<AppUser> students) {
   final byKey = <String, SchoolClass>{};
   for (final s in students) {
-    final key = classKey(s.className);
-    if (key.isEmpty) continue;
-    byKey.putIfAbsent(key, () => SchoolClass(s.className!.trim(), [])).students
-        .add(s);
+    for (final name in s.classes) {
+      final key = classKey(name);
+      if (key.isEmpty) continue;
+      final c = byKey.putIfAbsent(key, () => SchoolClass(name.trim(), []));
+      if (!c.students.contains(s)) c.students.add(s);
+    }
   }
-  final list = byKey.values.toList()
-    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-  return list;
+  return _sorted(byKey.values);
 }
+
+// Construye las clases a partir de GET /class (con id, incluso las que no
+// tienen alumnos) y reparte en ellas a los alumnos.
+List<SchoolClass> buildClasses(
+    List<Map<String, dynamic>> data,
+    List<AppUser> students,
+    ) {
+  final byKey = <String, SchoolClass>{
+    for (final j in data)
+      classKey(j['nombre'] as String): SchoolClass(
+        (j['nombre'] as String).trim(),
+        [],
+        id: (j['id'] as num).toInt(),
+      ),
+  };
+  for (final s in students) {
+    for (final name in s.classes) {
+      final c = byKey[classKey(name)];
+      if (c != null && !c.students.contains(s)) c.students.add(s);
+    }
+  }
+  return _sorted(byKey.values);
+}
+
+List<SchoolClass> _sorted(Iterable<SchoolClass> classes) => classes.toList()
+  ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
 // endregion
 
