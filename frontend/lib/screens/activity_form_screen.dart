@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
+import '../models/app_user.dart';
 import '../state/session.dart';
+import '../utils/class_utils.dart';
 import '../widgets/back_button.dart';
 import '../widgets/task_pictos.dart';
 
@@ -25,6 +27,11 @@ class ActivityFormArgs {
 
 // Formulario para crear (HU-31 y HU-25) o editar una actividad.
 // Al guardar con éxito vuelve atrás con `true`, para que la lista se recargue.
+//
+// Al crear una actividad desde la vista de un tutor o de la administradora se
+// puede elegir "Toda la clase": la tarea se crea una vez por cada alumno de la
+// clase (la API no tiene un endpoint para repartirla). Si falla para algunos,
+// se avisa de cuáles y se puede reintentar solo con ellos.
 class ActivityFormScreen extends StatefulWidget {
   final String studentId;
   final Activity? activity;
@@ -61,6 +68,42 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   // true si se está editando una actividad que ya existe.
   bool get _editing => widget.activity != null;
 
+  // --- Para toda la clase ---
+
+  // Todos los alumnos que puede ver quien crea la tarea (se cargan al abrir).
+  List<AppUser> _students = [];
+
+  // true = la tarea es para toda la clase; false = solo para este alumno.
+  bool _forClass = false;
+
+  // Clase elegida (nombre tal y como sale en la lista).
+  String? _className;
+
+  // Alumnos a los que todavía falta crearles la tarea tras un fallo parcial
+  // (null = aún no se ha intentado o ya está todo creado).
+  List<AppUser>? _pending;
+
+  // Cuántos alumnos tiene la clase en el primer intento (para el aviso).
+  int _classTotal = 0;
+
+  // Clases que salen de los alumnos cargados.
+  List<SchoolClass> get _classes => groupClasses(_students);
+
+  // Alumnos de la clase elegida.
+  List<AppUser> get _classStudents => _students
+      .where((s) => classKey(s.className) == classKey(_className))
+      .toList();
+
+  // Solo se puede elegir "toda la clase" al crear (no al editar) y desde la
+  // vista de un tutor o de la administradora, no cuando el alumno crea una
+  // tarea para sí mismo.
+  bool get _canPickClass =>
+      !_editing && widget.studentId != context.read<Session>().user?.id;
+
+  // Tras un fallo parcial, el formulario se bloquea: así los alumnos que
+  // faltan reciben exactamente la misma tarea que los demás.
+  bool get _locked => _pending != null;
+
   // endregion
 
   // region Ciclo de vida
@@ -85,6 +128,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       final now = DateTime.now();
       _startDate = DateTime(now.year, now.month, now.day);
       _endDate = _startDate;
+      if (_canPickClass) _loadStudents();
     }
   }
 
@@ -93,6 +137,35 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     _title.dispose();
     _description.dispose();
     super.dispose();
+  }
+
+  // endregion
+
+  // region Alumnos y clases
+
+  // Carga los alumnos para poder ofrecer "Toda la clase". Si falla, el
+  // selector simplemente no sale y se puede crear la tarea para un alumno.
+  Future<void> _loadStudents() async {
+    try {
+      final students = await loadAllStudents(context.read<Session>());
+      if (!mounted) return;
+
+      // La clase de este alumno es la que sale elegida al principio.
+      String? initial;
+      final me = students.where((s) => s.id == widget.studentId);
+      if (me.isNotEmpty && classKey(me.first.className).isNotEmpty) {
+        final key = classKey(me.first.className);
+        initial = groupClasses(students)
+            .firstWhere((c) => classKey(c.name) == key)
+            .name;
+      }
+      setState(() {
+        _students = students;
+        _className = initial;
+      });
+    } on ApiException catch (e) {
+      debugPrint('No se han podido cargar los alumnos: ${e.message}');
+    }
   }
 
   // endregion
@@ -141,7 +214,12 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
   // region Guardar
 
-  // Valida y guarda: crea la actividad o, si se está editando, la modifica.
+  // Cierra el formulario. Si ya se había creado la tarea para algunos
+  // alumnos, avisa con `true` para que la lista se recargue.
+  void _close() => context.pop(_pending != null);
+
+  // Valida y guarda: crea la actividad (para un alumno o para toda la clase)
+  // o, si se está editando, la modifica.
   Future<void> _save() async {
     final title = _title.text.trim();
     final description = _description.text.trim();
@@ -164,6 +242,11 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       setState(
             () => _error = 'La hora de fin tiene que ser después de la de inicio.',
       );
+      return;
+    }
+    // Toda la clase: hay que haber elegido una.
+    if (_forClass && _className == null) {
+      setState(() => _error = 'Elige una clase.');
       return;
     }
 
@@ -193,6 +276,18 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
         _titlePictos.map((p) => p.id).toList(),
         _descriptionPictos.map((p) => p.id).toList(),
       );
+
+      // Toda la clase: una petición por alumno.
+      if (_forClass && !_editing) {
+        await _saveForClass(
+          api,
+          text: text,
+          pictogramas: pictogramas,
+          start: startText,
+          end: endText,
+        );
+        return;
+      }
 
       final existing = widget.activity;
       if (existing == null) {
@@ -231,6 +326,55 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     }
   }
 
+  // Crea la tarea para cada alumno de la clase. Si falla para algunos, se
+  // queda en el formulario con la lista de los que faltan y el botón pasa a
+  // "Reintentar": así no se duplica la tarea a los que ya la tienen.
+  Future<void> _saveForClass(
+      ApiClient api, {
+        required String text,
+        required List<int> pictogramas,
+        required String start,
+        required String end,
+      }) async {
+    final targets = _pending ?? _classStudents;
+    // Solo en el primer intento: cuántos alumnos tiene la clase.
+    if (_pending == null) _classTotal = targets.length;
+
+    final result = await runBatch<AppUser>(targets, (s) async {
+      await api.createActivity(
+        s.id,
+        pictogramas: pictogramas,
+        description: text,
+        start: start,
+        end: end,
+      );
+    });
+    if (!mounted) return;
+
+    // Todo bien: se vuelve a la lista.
+    if (result.failed.isEmpty) {
+      context.pop(true);
+      return;
+    }
+
+    // Si la sesión caducó, se cierra y el router vuelve al login.
+    final expired = result.failed.any(
+          (f) => f.error is ApiException && (f.error as ApiException).isUnauthorized,
+    );
+    final failedUsers = result.failed.map((f) => f.item).toList();
+    final created = _classTotal - failedUsers.length;
+    final names = failedUsers.map((s) => s.username).join(', ');
+
+    setState(() {
+      _pending = failedUsers;
+      _error =
+      'La tarea se ha creado para $created de $_classTotal alumnos. '
+          'No se ha podido crear para: $names. '
+          'Pulsa "Reintentar" para volver a probar solo con ellos.';
+    });
+    if (expired) context.read<Session>().logout();
+  }
+
   // endregion
 
   // region Interfaz
@@ -243,7 +387,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     return Scaffold(
       appBar: AppBar(
         leadingWidth: AppBackButton.width,
-        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
+        leading: AppBackButton(onPressed: _saving ? null : _close),
       ),
       body: SafeArea(
         child: Align(
@@ -262,72 +406,91 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 ),
                 const SizedBox(height: 32),
 
-                // Título (obligatorio): texto, pictogramas o ambos.
-                _PictoTextField(
-                  controller: _title,
-                  label: 'Título',
-                  maxLines: 1,
-                  pictos: _titlePictos,
-                  onPictosChanged: (list) =>
-                      setState(() => _titlePictos = list),
-                ),
-                const SizedBox(height: 24),
+                // Tras un fallo parcial, los campos se bloquean y se ven
+                // apagados.
+                IgnorePointer(
+                  ignoring: _locked,
+                  child: Opacity(
+                    opacity: _locked ? 0.55 : 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Para quién: un alumno o toda su clase.
+                        if (_canPickClass && _classes.isNotEmpty) ...[
+                          _buildTargetPicker(theme),
+                          const SizedBox(height: 24),
+                        ],
 
-                // Descripción (opcional): texto, pictogramas o ambos.
-                _PictoTextField(
-                  controller: _description,
-                  label: 'Descripción (opcional)',
-                  maxLines: 3,
-                  pictos: _descriptionPictos,
-                  onPictosChanged: (list) =>
-                      setState(() => _descriptionPictos = list),
-                ),
-                const SizedBox(height: 24),
+                        // Título (obligatorio): texto, pictogramas o ambos.
+                        _PictoTextField(
+                          controller: _title,
+                          label: 'Título',
+                          maxLines: 1,
+                          pictos: _titlePictos,
+                          onPictosChanged: (list) =>
+                              setState(() => _titlePictos = list),
+                        ),
+                        const SizedBox(height: 24),
 
-                // Día de inicio y de fin.
-                Row(
-                  children: [
-                    Expanded(
-                      child: _PickerButton(
-                        icon: Icons.calendar_today,
-                        label: 'Desde',
-                        value: ApiClient.formatDate(_startDate),
-                        onPressed: _pickStartDate,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _PickerButton(
-                        icon: Icons.event,
-                        label: 'Hasta',
-                        value: ApiClient.formatDate(_endDate),
-                        onPressed: _pickEndDate,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                        // Descripción (opcional): texto, pictogramas o ambos.
+                        _PictoTextField(
+                          controller: _description,
+                          label: 'Descripción (opcional)',
+                          maxLines: 3,
+                          pictos: _descriptionPictos,
+                          onPictosChanged: (list) =>
+                              setState(() => _descriptionPictos = list),
+                        ),
+                        const SizedBox(height: 24),
 
-                // Hora de inicio y de fin (reloj digital).
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _DigitalTimeField(
-                        label: 'Inicio',
-                        value: _start,
-                        onChanged: (t) => setState(() => _start = t),
-                      ),
+                        // Día de inicio y de fin.
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _PickerButton(
+                                icon: Icons.calendar_today,
+                                label: 'Desde',
+                                value: ApiClient.formatDate(_startDate),
+                                onPressed: _pickStartDate,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _PickerButton(
+                                icon: Icons.event,
+                                label: 'Hasta',
+                                value: ApiClient.formatDate(_endDate),
+                                onPressed: _pickEndDate,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Hora de inicio y de fin (reloj digital).
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _DigitalTimeField(
+                                label: 'Inicio',
+                                value: _start,
+                                onChanged: (t) => setState(() => _start = t),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _DigitalTimeField(
+                                label: 'Fin',
+                                value: _end,
+                                onChanged: (t) => setState(() => _end = t),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _DigitalTimeField(
-                        label: 'Fin',
-                        value: _end,
-                        onChanged: (t) => setState(() => _end = t),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
 
                 // Error de validación o de la API.
@@ -356,12 +519,12 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                         height: 24,
                         child: CircularProgressIndicator(strokeWidth: 3),
                       )
-                          : const Text('Guardar'),
+                          : Text(_saveLabel),
                     ),
                     const SizedBox(width: 12),
                     TextButton(
-                      onPressed: _saving ? null : () => context.pop(),
-                      child: const Text('Cancelar'),
+                      onPressed: _saving ? null : _close,
+                      child: Text(_locked ? 'Cerrar' : 'Cancelar'),
                     ),
                   ],
                 ),
@@ -370,6 +533,75 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  // Texto del botón de guardar.
+  String get _saveLabel {
+    final pending = _pending;
+    if (pending != null) return 'Reintentar (${pending.length})';
+    return _forClass ? 'Guardar para la clase' : 'Guardar';
+  }
+
+  // "Para quién": un alumno o toda la clase, y la clase elegida.
+  Widget _buildTargetPicker(ThemeData theme) {
+    final classes = _classes;
+    final count = _classStudents.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('¿Para quién es?', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          style: SegmentedButton.styleFrom(minimumSize: const Size(0, 56)),
+          segments: const [
+            ButtonSegment(
+              value: false,
+              icon: Icon(Icons.person),
+              label: Text('Un alumno'),
+            ),
+            ButtonSegment(
+              value: true,
+              icon: Icon(Icons.groups),
+              label: Text('Toda la clase'),
+            ),
+          ],
+          selected: {_forClass},
+          onSelectionChanged: _saving
+              ? null
+              : (s) => setState(() => _forClass = s.first),
+        ),
+        if (_forClass) ...[
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: _className,
+            decoration: const InputDecoration(labelText: 'Clase'),
+            items: [
+              for (final c in classes)
+                DropdownMenuItem(
+                  value: c.name,
+                  child: Text('${c.name} (${c.students.length})'),
+                ),
+            ],
+            onChanged: _saving
+                ? null
+                : (name) => setState(() {
+              _className = name;
+              _error = null;
+            }),
+          ),
+          if (_className != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              count == 1
+                  ? 'Se creará la tarea para 1 alumno.'
+                  : 'Se creará la tarea para $count alumnos.',
+              style: theme.textTheme.bodyLarge,
+            ),
+          ],
+        ],
+      ],
     );
   }
 
@@ -902,7 +1134,7 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
                   : ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _selected.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, i) => _SelectedPicto(
                   picto: _selected[i],
                   onRemove: () => _removeAt(i),
@@ -944,10 +1176,7 @@ class PictoImage extends StatelessWidget {
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
       ),
-      errorBuilder: (_, __, ___) => Icon(
-        Icons.broken_image_outlined,
-        size: size,
-      ),
+      errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, size: size),
     );
   }
 }
