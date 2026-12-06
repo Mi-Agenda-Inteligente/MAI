@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
+import 'class_screen.dart';
 
 // Listado de usuarios para la administradora (HU-56).
 // Estilo "SIBW": buscador arriba y lista de tarjetas debajo.
@@ -44,6 +45,13 @@ class _UsersListScreenState extends State<UsersListScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _openClasses() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ClassesScreen()),
+    );
+    if (mounted) _load();
   }
 
   // endregion
@@ -177,6 +185,11 @@ class _UsersListScreenState extends State<UsersListScreen> {
       appBar: AppBar(
         title: const Text('Usuarios'),
         actions: [
+          TextButton.icon(
+            onPressed: _openClasses,
+            icon: const Icon(Icons.groups),
+            label: const Text('Clases'),
+          ),
           TextButton(onPressed: session.logout, child: const Text('Salir')),
         ],
       ),

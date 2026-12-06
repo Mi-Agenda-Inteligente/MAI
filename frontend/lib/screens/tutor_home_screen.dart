@@ -19,6 +19,7 @@ import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 import 'student_accessibility_screen.dart';
+import 'class_screen.dart';
 
 // Inicio del tutor (profesor o familiar): lista de sus alumnos.
 // Desde aquí entra a las actividades de cada uno (HU-31) y, si es profesor,
@@ -54,6 +55,13 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _openClasses() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ClassesScreen()),
+    );
+    if (mounted) _load();
   }
 
   // endregion
@@ -232,10 +240,21 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
                 if (session.isTeacher)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                    child: FilledButton.icon(
-                      onPressed: _addStudent,
-                      icon: const Icon(Icons.person_add),
-                      label: const Text('Añadir alumno'),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _addStudent,
+                          icon: const Icon(Icons.person_add),
+                          label: const Text('Añadir alumno'),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: _openClasses,
+                          icon: const Icon(Icons.groups),
+                          label: const Text('Clases'),
+                        ),
+                      ],
                     ),
                   ),
                 Expanded(child: _buildBody()),

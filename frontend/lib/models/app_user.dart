@@ -33,7 +33,7 @@ class AppUser {
   final String id; // UUID que genera la API
   final String username; // Nombre de usuario (la API no tiene "nombre")
   final UserRole role; // Admin, Alumno, Profesor o Familiar
-  final String? className; // Clase (en la API se llama "class"); puede ser null
+  final String? className; // Clase (en la API se llama "class"); null = sin clase
 
   const AppUser({
     required this.id,
@@ -49,9 +49,14 @@ class AppUser {
       id: json['id'] as String,
       username: json['username'] as String,
       role: UserRole.fromApi(json['role'] as String),
-      className: json['class'] as String?,
+      className: _blankToNull(json['class'] as String?),
     );
   }
+
+  // Una clase vacía ("" o solo espacios) cuenta como "sin clase". Así es como
+  // se quita a un alumno de su clase: se le manda una clase vacía a la API.
+  static String? _blankToNull(String? value) =>
+      (value == null || value.trim().isEmpty) ? null : value.trim();
 
   // Texto del rol para mostrarlo en la tarjeta ("Alumno", "Profesor"...).
   String get roleLabel => role.label;
