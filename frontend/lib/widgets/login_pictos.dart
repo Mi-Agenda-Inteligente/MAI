@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../utils/picto_tts.dart';
+
 // Pictogramas del login del alumno y selector para elegirlos.
 // Lo usan dos pantallas, para que SIEMPRE traduzcan igual:
 //  - el login del alumno (entra eligiendo el pictograma);
@@ -717,6 +719,9 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
   }
 
   void _add(int index) {
+    final picto = loginPictos[index];
+    PictoSpeech.speak(picto.label);
+
     if (!_isAllowed(index)) return;
     widget.onChanged([...widget.value, index]);
   }
@@ -945,7 +950,9 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
         children: cells,
       );
       // Con altura limitada, las 3 filas se reparten el hueco; si no, 100 px.
-      rows.add(bounded ? Expanded(child: row) : SizedBox(height: 100, child: row));
+      rows.add(
+        bounded ? Expanded(child: row) : SizedBox(height: 100, child: row),
+      );
       if (r < _rows - 1) rows.add(const SizedBox(height: gap));
     }
 

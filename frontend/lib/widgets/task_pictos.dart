@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../utils/picto_tts.dart';
+
 // Pictogramas para tareas y actividades, organizados por categorías, y el
 // teclado para elegirlos. Parte del teclado del login (login_pictos.dart),
 // pero sin sus reglas: aquí no hay límite de pictogramas, se pueden repetir
@@ -383,13 +385,14 @@ final List<TaskCategory> taskCategories = [
 
 // endregion
 
-// region Búsqueda de IDs en ARASAAC
+// region Búsqueda de IDs y etiquetas en ARASAAC
 
 // Busca en ARASAAC el ID del pictograma de una palabra (el mejor resultado
 // de /bestsearch, en español) y lo guarda en memoria para no repetir la
 // petición. Hace como mucho 6 peticiones a la vez para no saturar la API.
 class TaskArasaacIds {
   static final Map<String, Future<int?>> _cache = {};
+  static final Map<int, Future<String?>> _labelCache = {};
   static const _maxParallel = 6;
   static int _running = 0;
   static final List<Completer<void>> _waiting = [];
@@ -399,6 +402,14 @@ class TaskArasaacIds {
     // Si falla (sin internet...), se olvida para poder reintentarlo luego.
     return future.catchError((Object _) {
       _cache.remove(keyword);
+      return null;
+    });
+  }
+
+  static Future<String?> labelOf(int id) {
+    final future = _labelCache.putIfAbsent(id, () => _fetchLabel(id));
+    return future.catchError((Object _) {
+      _labelCache.remove(id);
       return null;
     });
   }
@@ -419,6 +430,31 @@ class TaskArasaacIds {
       final list = jsonDecode(res.body) as List;
       if (list.isEmpty) return null;
       return (list.first as Map)['_id'] as int;
+    } finally {
+      _release();
+    }
+  }
+
+  static Future<String?> _fetchLabel(int id) async {
+    await _acquire();
+    try {
+      final uri = Uri.parse('https://api.arasaac.org/v1/pictograms/es/$id');
+      final res = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 404) return null;
+      if (res.statusCode != 200) {
+        throw Exception('ARASAAC respondió ${res.statusCode}');
+      }
+      final data = jsonDecode(res.body);
+      if (data is Map) {
+        final keywords = data['keywords'];
+        if (keywords is List && keywords.isNotEmpty) {
+          final first = keywords.first;
+          if (first is Map && first['keyword'] is String) {
+            return first['keyword'] as String;
+          }
+        }
+      }
+      return null;
     } finally {
       _release();
     }
@@ -818,7 +854,12 @@ class _TaskPictoKeyboardState extends State<TaskPictoKeyboard> {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: widget.enabled ? () => widget.onPicked(picto) : null,
+          onTap: widget.enabled
+              ? () {
+            PictoSpeech.speak(picto.label);
+            widget.onPicked(picto);
+          }
+              : null,
           child: LayoutBuilder(
             builder: (context, box) {
               // El dibujo ocupa algo más de la mitad del alto, sin pasar
