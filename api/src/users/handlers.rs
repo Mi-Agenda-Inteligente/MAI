@@ -483,6 +483,8 @@ async fn authorize_user_class_change(
 fn map_class_assignment_error(error: crate::db::classes::ClassDbError) -> StatusCode {
     match error {
         crate::db::classes::ClassDbError::NotFound => StatusCode::NOT_FOUND,
+        crate::db::classes::ClassDbError::MemberNotFound => StatusCode::NOT_FOUND,
+        crate::db::classes::ClassDbError::WrongMemberRole => StatusCode::UNPROCESSABLE_ENTITY,
         crate::db::classes::ClassDbError::UnsupportedRole => StatusCode::UNPROCESSABLE_ENTITY,
         crate::db::classes::ClassDbError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }

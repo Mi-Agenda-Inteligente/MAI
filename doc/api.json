@@ -484,9 +484,12 @@
         "tags": [
           "class"
         ],
+        "summary": "Listar clases",
+        "description": "Los administradores obtienen todas las clases. Los profesores solo obtienen las clases a las que pertenecen.",
         "operationId": "list_classes",
         "responses": {
           "200": {
+            "description": "Listado de clases permitidas para el solicitante",
             "content": {
               "application/json": {
                 "schema": {
@@ -498,8 +501,12 @@
               }
             }
           },
-          "401": {},
-          "403": {}
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador ni profesor"
+          }
         },
         "security": [
           {
@@ -511,6 +518,8 @@
         "tags": [
           "class"
         ],
+        "summary": "Crear clase",
+        "description": "Crea una clase con el nombre indicado. Solo los administradores pueden crear clases; el nombre debe ser no vacío y único.",
         "operationId": "create_class",
         "requestBody": {
           "content": {
@@ -524,6 +533,7 @@
         },
         "responses": {
           "201": {
+            "description": "Clase creada",
             "content": {
               "application/json": {
                 "schema": {
@@ -532,10 +542,18 @@
               }
             }
           },
-          "400": {},
-          "401": {},
-          "403": {},
-          "409": {}
+          "400": {
+            "description": "El nombre está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "409": {
+            "description": "Ya existe una clase con ese nombre"
+          }
         },
         "security": [
           {
@@ -549,6 +567,8 @@
         "tags": [
           "class"
         ],
+        "summary": "Consultar clase",
+        "description": "Devuelve una clase por su identificador. Los profesores solo pueden consultar clases a las que pertenecen; los administradores pueden consultar cualquiera.",
         "operationId": "get_class",
         "parameters": [
           {
@@ -564,6 +584,7 @@
         ],
         "responses": {
           "200": {
+            "description": "Clase consultada",
             "content": {
               "application/json": {
                 "schema": {
@@ -572,9 +593,15 @@
               }
             }
           },
-          "401": {},
-          "403": {},
-          "404": {}
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no puede consultar esta clase"
+          },
+          "404": {
+            "description": "No existe una clase con ese identificador"
+          }
         },
         "security": [
           {
@@ -586,6 +613,8 @@
         "tags": [
           "class"
         ],
+        "summary": "Renombrar clase",
+        "description": "Reemplaza el nombre de una clase. Solo los administradores pueden hacerlo; el nombre debe ser no vacío y único.",
         "operationId": "update_class",
         "parameters": [
           {
@@ -610,12 +639,24 @@
           "required": true
         },
         "responses": {
-          "204": {},
-          "400": {},
-          "401": {},
-          "403": {},
-          "404": {},
-          "409": {}
+          "204": {
+            "description": "Nombre actualizado"
+          },
+          "400": {
+            "description": "El nombre está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe una clase con ese identificador"
+          },
+          "409": {
+            "description": "Ya existe una clase con ese nombre"
+          }
         },
         "security": [
           {
@@ -627,6 +668,8 @@
         "tags": [
           "class"
         ],
+        "summary": "Eliminar clase",
+        "description": "Elimina una clase y sus asociaciones con alumnos y profesores. Solo los administradores pueden hacerlo.",
         "operationId": "delete_class",
         "parameters": [
           {
@@ -641,10 +684,18 @@
           }
         ],
         "responses": {
-          "204": {},
-          "401": {},
-          "403": {},
-          "404": {}
+          "204": {
+            "description": "Clase eliminada"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe una clase con ese identificador"
+          }
         },
         "security": [
           {
@@ -656,6 +707,8 @@
         "tags": [
           "class"
         ],
+        "summary": "Renombrar clase parcialmente",
+        "description": "Actualiza el nombre de una clase. Solo los administradores pueden hacerlo; el nombre debe ser no vacío y único.",
         "operationId": "rename_class",
         "parameters": [
           {
@@ -680,12 +733,346 @@
           "required": true
         },
         "responses": {
-          "204": {},
-          "400": {},
-          "401": {},
-          "403": {},
-          "404": {},
-          "409": {}
+          "204": {
+            "description": "Nombre actualizado"
+          },
+          "400": {
+            "description": "El nombre está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe una clase con ese identificador"
+          },
+          "409": {
+            "description": "Ya existe una clase con ese nombre"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/class/{id}/alum": {
+      "get": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Consultar alumnos asignados",
+        "description": "Devuelve los alumnos asignados a una clase. Pueden consultarlos los administradores y los profesores que pertenecen a la clase.",
+        "operationId": "get_class_students",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alumnos asignados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClassMemberResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no puede consultar los miembros de esta clase"
+          },
+          "404": {
+            "description": "No existe una clase con ese identificador"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Asignar alumnos a una clase",
+        "description": "Asigna en lote los alumnos indicados. Solo los administradores pueden modificar asignaciones; enviar IDs repetidos es seguro e idempotente.",
+        "operationId": "add_class_students",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Alumnos asignados"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe la clase o alguno de los usuarios"
+          },
+          "422": {
+            "description": "Alguno de los usuarios no es alumno"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Quitar alumnos de una clase",
+        "description": "Quita en lote de la clase a los alumnos indicados. Solo los administradores pueden modificar asignaciones.",
+        "operationId": "remove_class_students",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Alumnos quitados"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe la clase o alguno de los usuarios"
+          },
+          "422": {
+            "description": "Alguno de los usuarios no es alumno"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/class/{id}/prof": {
+      "get": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Consultar profesores asignados",
+        "description": "Devuelve los profesores asignados a una clase. Pueden consultarlos los administradores y los profesores que pertenecen a la clase.",
+        "operationId": "get_class_professors",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profesores asignados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClassMemberResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no puede consultar los miembros de esta clase"
+          },
+          "404": {
+            "description": "No existe una clase con ese identificador"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Asignar profesores a una clase",
+        "description": "Asigna en lote los profesores indicados. Solo los administradores pueden modificar asignaciones; enviar IDs repetidos es seguro e idempotente.",
+        "operationId": "add_class_professors",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Profesores asignados"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe la clase o alguno de los usuarios"
+          },
+          "422": {
+            "description": "Alguno de los usuarios no es profesor"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Quitar profesores de una clase",
+        "description": "Quita en lote de la clase a los profesores indicados. Solo los administradores pueden modificar asignaciones.",
+        "operationId": "remove_class_professors",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Profesores quitados"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe la clase o alguno de los usuarios"
+          },
+          "422": {
+            "description": "Alguno de los usuarios no es profesor"
+          }
         },
         "security": [
           {
@@ -1270,6 +1657,21 @@
         "properties": {
           "role": {
             "$ref": "#/components/schemas/UserRole"
+          }
+        }
+      },
+      "ClassMemberResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "username"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
           }
         }
       },

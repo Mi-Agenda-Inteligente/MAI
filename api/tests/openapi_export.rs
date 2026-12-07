@@ -16,6 +16,47 @@ fn openapi_document_is_serializable_and_contains_routes() {
     assert!(json["paths"]["/class/{id}"]["patch"].is_object());
     assert!(json["paths"]["/class/{id}"]["put"].is_object());
     assert!(json["paths"]["/class/{id}"]["delete"].is_object());
+    for (path, method) in [
+        ("/class/{id}/prof", "get"),
+        ("/class/{id}/prof", "post"),
+        ("/class/{id}/prof", "delete"),
+        ("/class/{id}/alum", "get"),
+        ("/class/{id}/alum", "post"),
+        ("/class/{id}/alum", "delete"),
+    ] {
+        assert!(json["paths"][path][method].is_object());
+        assert!(
+            json["paths"][path][method]["summary"]
+                .as_str()
+                .is_some_and(|summary| !summary.is_empty())
+        );
+    }
+    for path in ["/class/{id}/prof", "/class/{id}/alum"] {
+        for method in ["post", "delete"] {
+            assert_eq!(
+                json["paths"][path][method]["requestBody"]["content"]["application/json"]["schema"]
+                    ["type"],
+                "array"
+            );
+        }
+    }
+    for (path, method, summary) in [
+        ("/class", "get", "Listar clases"),
+        ("/class", "post", "Crear clase"),
+        ("/class/{id}", "get", "Consultar clase"),
+        ("/class/{id}", "patch", "Renombrar clase parcialmente"),
+        ("/class/{id}", "put", "Renombrar clase"),
+        ("/class/{id}", "delete", "Eliminar clase"),
+    ] {
+        let operation = &json["paths"][path][method];
+        assert_eq!(operation["summary"], summary);
+        assert!(
+            operation["description"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty()),
+            "{method} {path} should document its behavior"
+        );
+    }
     assert!(json["paths"]["/users/{id}/classes/{class_id}"]["post"].is_object());
     assert!(json["paths"]["/users/{id}/classes/{class_id}"]["delete"].is_object());
     assert!(json["paths"]["/users/{id}/classes"]["post"].is_object());

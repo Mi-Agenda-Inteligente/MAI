@@ -208,6 +208,307 @@ async fn professor_only_lists_and_reads_assigned_classes() {
 }
 
 #[tokio::test]
+async fn class_member_routes_list_and_manage_students_and_professors_in_batches() {
+    let (app, pool) = app_with_pool().await;
+    let admin = admin_token(&app).await;
+
+    for (username, role) in [("batch-student", "Alumno"), ("batch-professor", "Profesor")] {
+        let body = format!(r#"{{"username":"{username}","password":"secret","role":"{role}"}}"#);
+        assert_eq!(
+            send(&app, "POST", "/users", Some(&admin), Some(&body))
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+
+    let student_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'batch-student'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let professor_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'batch-professor'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
+    assert_eq!(
+        send(&app, "GET", "/class/1/alum", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/class/1/alum",
+            Some(&admin),
+            Some(&format!(r#"["{student_id}"]"#))
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/class/1/prof",
+            Some(&admin),
+            Some(&format!(r#"["{professor_id}"]"#))
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    let students = send(&app, "GET", "/class/1/alum", Some(&admin), None).await;
+    let students: serde_json::Value =
+        serde_json::from_str(&common::response_text(students).await).unwrap();
+    assert_eq!(students.as_array().unwrap().len(), 2);
+    assert!(
+        students
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|student| student["id"] == student_id && student["username"] == "batch-student")
+    );
+
+    let professors = send(&app, "GET", "/class/1/prof", Some(&admin), None).await;
+    let professors: serde_json::Value =
+        serde_json::from_str(&common::response_text(professors).await).unwrap();
+    assert_eq!(
+        professors,
+        serde_json::json!([{"id": professor_id, "username": "batch-professor"}])
+    );
+
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            "/class/1/alum",
+            Some(&admin),
+            Some(&format!(r#"["{student_id}"]"#))
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let students = send(&app, "GET", "/class/1/alum", Some(&admin), None).await;
+    let students: serde_json::Value =
+        serde_json::from_str(&common::response_text(students).await).unwrap();
+    assert_eq!(students.as_array().unwrap().len(), 1);
+    assert_eq!(students[0]["username"], "student");
+
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            "/class/1/prof",
+            Some(&admin),
+            Some(&format!(r#"["{professor_id}"]"#))
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let professors = send(&app, "GET", "/class/1/prof", Some(&admin), None).await;
+    let professors: serde_json::Value =
+        serde_json::from_str(&common::response_text(professors).await).unwrap();
+    assert!(professors.as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn class_member_routes_enforce_permissions_and_validate_batches_atomically() {
+    let (app, pool) = app_with_pool().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    for (username, role) in [
+        ("atomic-student", "Alumno"),
+        ("atomic-professor", "Profesor"),
+    ] {
+        let body = format!(r#"{{"username":"{username}","password":"secret","role":"{role}"}}"#);
+        assert_eq!(
+            send(&app, "POST", "/users", Some(&admin), Some(&body))
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+    let student_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'atomic-student'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let professor_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'atomic-professor'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            &format!("/users/{professor_id}/classes/1"),
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let professor = login_token(&app, "atomic-professor", "secret").await;
+
+    for (method, path, body) in [
+        (
+            "POST",
+            "/class/1/alum",
+            Some(format!(r#"["{student_id}","missing"]"#)),
+        ),
+        (
+            "POST",
+            "/class/1/prof",
+            Some(format!(r#"["{professor_id}","missing"]"#)),
+        ),
+    ] {
+        assert_eq!(
+            send(&app, method, path, Some(&admin), body.as_deref())
+                .await
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+    let students = send(&app, "GET", "/class/1/alum", Some(&admin), None).await;
+    let students: serde_json::Value =
+        serde_json::from_str(&common::response_text(students).await).unwrap();
+    assert_eq!(
+        students,
+        serde_json::json!([{"id":"student-user","username":"student"}])
+    );
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/class/1/alum",
+            Some(&admin),
+            Some(r#"["admin-user"]"#)
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/class/1/prof",
+            Some(&admin),
+            Some(r#"["student-user"]"#)
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/class/1/alum",
+            Some(&admin),
+            Some(&format!(r#"["{student_id}"]"#))
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            "/class/1/alum",
+            Some(&admin),
+            Some(&format!(r#"["{student_id}","missing"]"#))
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    let students = send(&app, "GET", "/class/1/alum", Some(&admin), None).await;
+    let students: serde_json::Value =
+        serde_json::from_str(&common::response_text(students).await).unwrap();
+    assert!(
+        students
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["id"] == student_id)
+    );
+
+    assert_eq!(
+        send(&app, "GET", "/class/1/alum", Some(&student), None)
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "GET", "/class/1/alum", Some(&professor), None)
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        send(&app, "GET", "/class/2/alum", Some(&professor), None)
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "POST", "/class/1/alum", Some(&student), Some("[]"))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "GET", "/class/999/alum", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            "/class/1/prof",
+            Some(&professor),
+            Some(&format!(r#"["{professor_id}"]"#))
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    for (method, path, body) in [
+        ("POST", "/class/999/alum", Some("[]")),
+        ("DELETE", "/class/999/prof", Some("[]")),
+    ] {
+        assert_eq!(
+            send(&app, method, path, Some(&admin), body).await.status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+    assert_eq!(
+        send(&app, "GET", "/class/1/prof", None, None)
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
 async fn only_admin_can_mutate_classes_and_non_admin_roles_cannot_list_them() {
     let app = app().await;
     let admin = admin_token(&app).await;

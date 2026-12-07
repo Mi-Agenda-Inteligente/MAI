@@ -11,10 +11,20 @@ pub struct ClassRecord {
     pub nombre: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct ClassMemberRecord {
+    pub id: String,
+    pub username: String,
+}
+
 #[derive(Debug, Error)]
 pub enum ClassDbError {
     #[error("clase no encontrada")]
     NotFound,
+    #[error("usuario no encontrado")]
+    MemberNotFound,
+    #[error("el usuario no tiene el rol requerido para pertenecer a la clase")]
+    WrongMemberRole,
     #[error("el usuario no puede pertenecer a clases")]
     UnsupportedRole,
     #[error("error de base de datos")]
@@ -76,6 +86,157 @@ pub async fn professor_belongs_to_class(
     .fetch_one(pool)
     .await
     .map_err(ClassDbError::from)
+}
+
+pub async fn class_members(
+    pool: &SqlitePool,
+    class_id: i64,
+    role: UserRole,
+) -> Result<Vec<ClassMemberRecord>, ClassDbError> {
+    let class_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Clase WHERE idClase = ?)")
+            .bind(class_id)
+            .fetch_one(pool)
+            .await?;
+    if !class_exists {
+        return Err(ClassDbError::NotFound);
+    }
+
+    let rows = match role {
+        UserRole::Alumno => {
+            sqlx::query_as::<_, (String, String)>(
+                "SELECT u.uuid, u.Usuario
+             FROM Clase_Tiene_Alumno ca
+             JOIN Alumno a ON a.idAlum = ca.idAlum
+             JOIN Usuario u ON u.uuid = a.idAlum
+             WHERE ca.idClase = ?
+             ORDER BY u.Usuario, u.uuid",
+            )
+            .bind(class_id)
+            .fetch_all(pool)
+            .await?
+        }
+        UserRole::Profesor => {
+            sqlx::query_as::<_, (String, String)>(
+                "SELECT u.uuid, u.Usuario
+             FROM Clase_Tiene_Profesor cp
+             JOIN Profesor p ON p.idTutor = cp.idProfesor
+             JOIN Usuario u ON u.uuid = p.idTutor
+             WHERE cp.idClase = ?
+             ORDER BY u.Usuario, u.uuid",
+            )
+            .bind(class_id)
+            .fetch_all(pool)
+            .await?
+        }
+        UserRole::Admin | UserRole::Familiar => return Err(ClassDbError::UnsupportedRole),
+    };
+
+    Ok(rows
+        .into_iter()
+        .map(|(id, username)| ClassMemberRecord { id, username })
+        .collect())
+}
+
+pub async fn add_members_to_class(
+    pool: &SqlitePool,
+    class_id: i64,
+    role: UserRole,
+    member_ids: &[String],
+) -> Result<(), ClassDbError> {
+    let (membership_table, member_column, role_table, role_column) = match role {
+        UserRole::Alumno => ("Clase_Tiene_Alumno", "idAlum", "Alumno", "idAlum"),
+        UserRole::Profesor => ("Clase_Tiene_Profesor", "idProfesor", "Profesor", "idTutor"),
+        UserRole::Admin | UserRole::Familiar => return Err(ClassDbError::UnsupportedRole),
+    };
+
+    let mut transaction = pool.begin().await?;
+    ensure_class_exists(&mut transaction, class_id).await?;
+    validate_class_members(&mut transaction, member_ids, role_table, role_column).await?;
+
+    for member_id in member_ids {
+        sqlx::query(&format!(
+            "INSERT OR IGNORE INTO {membership_table} (idClase, {member_column}) VALUES (?, ?)"
+        ))
+        .bind(class_id)
+        .bind(member_id)
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+
+pub async fn remove_members_from_class(
+    pool: &SqlitePool,
+    class_id: i64,
+    role: UserRole,
+    member_ids: &[String],
+) -> Result<(), ClassDbError> {
+    let (membership_table, member_column, role_table, role_column) = match role {
+        UserRole::Alumno => ("Clase_Tiene_Alumno", "idAlum", "Alumno", "idAlum"),
+        UserRole::Profesor => ("Clase_Tiene_Profesor", "idProfesor", "Profesor", "idTutor"),
+        UserRole::Admin | UserRole::Familiar => return Err(ClassDbError::UnsupportedRole),
+    };
+
+    let mut transaction = pool.begin().await?;
+    ensure_class_exists(&mut transaction, class_id).await?;
+    validate_class_members(&mut transaction, member_ids, role_table, role_column).await?;
+
+    for member_id in member_ids {
+        sqlx::query(&format!(
+            "DELETE FROM {membership_table} WHERE idClase = ? AND {member_column} = ?"
+        ))
+        .bind(class_id)
+        .bind(member_id)
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+
+async fn ensure_class_exists(
+    transaction: &mut sqlx::Transaction<'_, Sqlite>,
+    class_id: i64,
+) -> Result<(), ClassDbError> {
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Clase WHERE idClase = ?)")
+        .bind(class_id)
+        .fetch_one(&mut **transaction)
+        .await?;
+    if !exists {
+        return Err(ClassDbError::NotFound);
+    }
+    Ok(())
+}
+
+async fn validate_class_members(
+    transaction: &mut sqlx::Transaction<'_, Sqlite>,
+    member_ids: &[String],
+    role_table: &str,
+    role_column: &str,
+) -> Result<(), ClassDbError> {
+    for member_id in member_ids {
+        let user_exists: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Usuario WHERE uuid = ?)")
+                .bind(member_id)
+                .fetch_one(&mut **transaction)
+                .await?;
+        if !user_exists {
+            return Err(ClassDbError::MemberNotFound);
+        }
+
+        let has_role: bool = sqlx::query_scalar(&format!(
+            "SELECT EXISTS(SELECT 1 FROM {role_table} WHERE {role_column} = ?)"
+        ))
+        .bind(member_id)
+        .fetch_one(&mut **transaction)
+        .await?;
+        if !has_role {
+            return Err(ClassDbError::WrongMemberRole);
+        }
+    }
+    Ok(())
 }
 
 pub async fn classes_for_user(

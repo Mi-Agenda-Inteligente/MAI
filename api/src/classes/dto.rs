@@ -7,6 +7,12 @@ pub struct ClassResponse {
     pub nombre: String,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+pub struct ClassMemberResponse {
+    pub id: String,
+    pub username: String,
+}
+
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ClassRequest {
     pub nombre: String,
