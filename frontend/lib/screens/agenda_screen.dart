@@ -1,0 +1,985 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../api/api_client.dart';
+import '../models/accessibility_personalization_options.dart';
+import '../models/activity.dart';
+import '../state/session.dart';
+import '../widgets/complete_activity_dialogs.dart';
+import '../widgets/discard_activity_dialogs.dart';
+import 'activity_form_screen.dart';
+
+// Agenda del alumno. Se abre desde la barra de abajo (StudentShell) y hay una
+// ruta para cada pestaña:
+//  - HOY (/agenda): el día de hoy dividido en franjas de media hora.
+//  - SEMANA (/week): un día cada vez (Lunes, Martes...), con flechas para
+//    pasar de un día al siguiente.
+// En las dos, el botón "Añadir actividad" (solo para alumnos "Capaces") pasa
+// al modo AÑADIR (?mode=add en la ruta): cada franja vacía tiene un hueco
+// "Añadir actividad" que abre el formulario sencillo con el día y la hora de
+// ese hueco. El modo lo manda la ruta, así que el botón de inicio también
+// puede abrir la agenda directamente en él (/agenda?mode=add).
+// No tiene scroll: las franjas se ven de pocas en pocas y las flechas de
+// arriba y abajo suben y bajan por las horas del día, de franja en franja.
+// Cada actividad lleva a su lado tres botones: marcarla como hecha,
+// editarla o descartarla.
+class AgendaScreen extends StatefulWidget {
+  // false = pestaña Hoy; true = pestaña Semana.
+  final bool week;
+
+  // true = modo Añadir (solo si el alumno es Capaz). Lo manda la ruta con
+  // ?mode=add.
+  final bool adding;
+
+  const AgendaScreen({super.key, this.week = false, this.adding = false});
+
+  @override
+  State<AgendaScreen> createState() => _AgendaScreenState();
+}
+
+// region Datos de la rejilla
+
+// Minutos de cada franja y franjas que tiene un día (24 h / 30 min = 48).
+const _slotMinutes = 30;
+const _slotsPerDay = 48;
+
+// Alto mínimo de una franja. Con él se decide cuántas caben en pantalla.
+const _minSlotHeight = 100.0;
+
+// Parte de una actividad que cae dentro del día que se está viendo. Una
+// actividad de varios días tiene un trozo en cada uno.
+class _Segment {
+  final Activity activity;
+
+  // Minutos desde las 00:00 del día en el que empieza y acaba el trozo.
+  final int start;
+  final int end;
+
+  // Columna en la que se dibuja (si dos actividades se solapan, van una al
+  // lado de la otra).
+  int column = 0;
+
+  _Segment(this.activity, this.start, this.end);
+}
+
+// endregion
+
+class _AgendaScreenState extends State<AgendaScreen>
+    with WidgetsBindingObserver {
+  // region Estado
+
+  // Actividades del alumno (GET /alum/{id}/act).
+  List<Activity> _activities = [];
+
+  // Mientras carga se muestra una ruedecita.
+  bool _loading = true;
+
+  // Mensaje de error si falla la carga (null = sin error).
+  String? _error;
+
+  // Pestaña Semana: se ve un día elegido, con su cabecera de semana.
+  bool get _week => widget.week;
+
+  // Modo añadir: se ven los huecos para crear actividades. Solo para los
+  // alumnos "Capaces", aunque la ruta lo pida.
+  bool get _adding => widget.adding && context.read<Session>().isCapable;
+
+  // Día que se ve en la pestaña Semana. En Hoy no se usa: siempre se enseña
+  // el día de hoy, calculado en el momento.
+  late DateTime _day;
+
+  // Primera franja que se ve (0 = 00:00, 1 = 00:30...) y cuántas caben.
+  int _firstSlot = 0;
+  int _visible = 3;
+
+  // Alumno que ha entrado.
+  String? get _studentId => context.read<Session>().user?.id;
+
+  // Hoy, sin hora.
+  DateTime get _today {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  // Día que se está viendo: el elegido en la semana o el de hoy.
+  DateTime get _shownDay => _week ? _day : _today;
+
+  // Franja en la que estamos ahora mismo.
+  int get _nowSlot {
+    final now = DateTime.now();
+    return (now.hour * 60 + now.minute) ~/ _slotMinutes;
+  }
+
+  // endregion
+
+  // region Ciclo de vida
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _day = _today;
+    // Se empieza viendo la franja actual.
+    _firstSlot = _nowSlot;
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Al volver a la app (por ejemplo, de un día para otro) se recalcula qué
+  // día es y se recargan las actividades.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+      _load();
+    }
+  }
+
+  // endregion
+
+  // region Carga de datos
+
+  // Pide las actividades a GET /alum/{id}/act.
+  Future<void> _load() async {
+    final id = _studentId;
+    if (id == null) {
+      setState(() {
+        _loading = false;
+        _error = 'No se ha podido saber de quién son las actividades.';
+      });
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final api = context.read<Session>().api;
+      final data = await api.getActivities(id);
+      if (!mounted) return;
+      setState(() => _activities = data.map(Activity.fromJson).toList());
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) context.read<Session>().logout();
+    } catch (_) {
+      // Datos que no tienen el formato esperado.
+      if (!mounted) return;
+      setState(() => _error = 'No he podido leer las actividades.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  // endregion
+
+  // region Actividades de un día
+
+  // Fecha y hora de un día y un texto "08:30".
+  DateTime _at(DateTime date, String hhmm) {
+    final parts = hhmm.split(':');
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+      int.tryParse(parts[0]) ?? 0,
+      parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0,
+    );
+  }
+
+  // Trozos de actividad que caen en [day], con su columna ya asignada. Las
+  // actividades completadas no salen: tienen su propia pestaña.
+  List<_Segment> _segmentsFor(DateTime day) {
+    final dayStart = DateTime(day.year, day.month, day.day);
+    final dayEnd = DateTime(day.year, day.month, day.day + 1);
+    final result = <_Segment>[];
+
+    for (final a in _activities) {
+      if (a.done) continue;
+      final start = _at(a.startDate, a.start);
+      var end = _at(a.endDate, a.end);
+      // Si el fin no es posterior al inicio, se dibuja una franja.
+      if (!end.isAfter(start)) {
+        end = start.add(const Duration(minutes: _slotMinutes));
+      }
+      // No toca este día.
+      if (!start.isBefore(dayEnd) || !end.isAfter(dayStart)) continue;
+
+      final s = start.isBefore(dayStart)
+          ? 0
+          : start.difference(dayStart).inMinutes;
+      final e = end.isAfter(dayEnd) ? 1440 : end.difference(dayStart).inMinutes;
+      result.add(_Segment(a, s, e));
+    }
+
+    // Orden por inicio y reparto en columnas: cada actividad va en la primera
+    // columna que ya esté libre.
+    result.sort((x, y) {
+      final byStart = x.start.compareTo(y.start);
+      return byStart != 0 ? byStart : x.activity.id.compareTo(y.activity.id);
+    });
+    final columnEnds = <int>[];
+    for (final seg in result) {
+      var col = columnEnds.indexWhere((end) => end <= seg.start);
+      if (col == -1) {
+        columnEnds.add(seg.end);
+        col = columnEnds.length - 1;
+      } else {
+        columnEnds[col] = seg.end;
+      }
+      seg.column = col;
+    }
+    return result;
+  }
+
+  // ¿Hay alguna actividad en la franja que empieza en el minuto [slotStart]
+  // (minutos desde las 00:00)? Si no, la franja está libre para añadir.
+  bool _slotTaken(List<_Segment> segments, int slotStart) {
+    final slotEnd = slotStart + _slotMinutes;
+    return segments.any((s) => s.end > slotStart && s.start < slotEnd);
+  }
+
+  // endregion
+
+  // region Acciones
+
+  // Pasa al modo añadir (huecos) en la misma pestaña: cambia la ruta, no hace
+  // falta recargar nada.
+  void _goAdd() => context.go(_week ? '/week?mode=add' : '/agenda?mode=add');
+
+  // Sale del modo añadir y vuelve a la misma pestaña normal.
+  void _exitAdd() => context.go(_week ? '/week' : '/agenda');
+
+  // Flecha de la izquierda (-1) o de la derecha (+1) en la pestaña Semana.
+  void _moveDay(int delta) => setState(
+        () => _day = DateTime(_day.year, _day.month, _day.day + delta),
+  );
+
+  // Flechas de arriba (-1) y de abajo (+1): suben o bajan una franja.
+  void _page(int direction) => setState(() {
+    _firstSlot = (_firstSlot + direction).clamp(0, _slotsPerDay - _visible);
+  });
+
+  // Pulsar un hueco libre: abre el formulario sencillo con el día y la hora
+  // de ese hueco. La actividad dura una franja. Al volver se recarga.
+  Future<void> _addAt(int slot) async {
+    final id = _studentId;
+    if (id == null) return;
+    final day = _shownDay;
+    final startMin = slot * _slotMinutes;
+    final start = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      startMin ~/ 60,
+      startMin % 60,
+    );
+    // Si el hueco es el de las 23:30, DateTime pasa solo al día siguiente.
+    final end = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      startMin ~/ 60,
+      startMin % 60 + _slotMinutes,
+    );
+    final saved = await context.push<bool>(
+      '/activities/form',
+      extra: ActivityFormArgs(
+        studentId: id,
+        slot: DateTimeRange(start: start, end: end),
+        simple: true,
+      ),
+    );
+    if (saved == true && mounted) _load();
+  }
+
+  // endregion
+
+  // region Acciones sobre una actividad
+
+  // Marca la actividad como hecha en la API (POST .../completa) y solo la deja
+  // marcada si la API lo confirma (HU-23). Antes pregunta "¿Has terminado esta
+  // tarea?" y, al guardar, sale el "¡Bien hecho!" (con confeti si el alumno
+  // lo tiene activado). La actividad deja de verse en la agenda y pasa a la
+  // pestaña "Completadas".
+  Future<void> _markDone(Activity activity) async {
+    final confirmed = await askStudentToComplete(context);
+    if (!confirmed || !mounted) return;
+
+    final studentId = _studentId;
+    if (studentId == null) return;
+    // Se guarda la sesión antes del await para no usar el context después.
+    final session = context.read<Session>();
+
+    // Se mira si tiene el confeti a la vez que se guarda, para no retrasar el
+    // "¡Bien hecho!".
+    final confettiFuture = _confettiEnabled(session, studentId);
+
+    try {
+      final data = await session.api.setActivityCompletion(
+        studentId,
+        activity.id,
+        done: true,
+      );
+      if (!mounted) return;
+      // La API devuelve la actividad ya actualizada: se usa su estado.
+      setState(() {
+        final i = _activities.indexWhere((a) => a.id == activity.id);
+        if (i != -1) {
+          _activities[i] = _activities[i].copyWith(
+            done: data['completa'] == true,
+          );
+        }
+      });
+
+      final confetti = await confettiFuture;
+      if (!mounted) return;
+      await showCelebration(context, confetti: confetti);
+    } on ApiException catch (e) {
+      _showError(e, session);
+    }
+  }
+
+  // ¿Tiene el alumno el confeti activado? Se lee de sus opciones de
+  // personalización. Si no hay dato o falla la consulta, se deja desactivado:
+  // un fallo aquí no debe estropear el "¡Bien hecho!".
+  Future<bool> _confettiEnabled(Session session, String studentId) async {
+    try {
+      final data = await session.api.getUser(studentId);
+      return personalizationFromApi(data)[confettiKey] ?? false;
+    } catch (e) {
+      debugPrint('No he podido leer la opción de confeti: $e');
+      return false;
+    }
+  }
+
+  // Abre el formulario sencillo con la actividad ya rellena: solo se puede
+  // cambiar el título y el pictograma, el día y la hora se quedan. Si se
+  // guardó, el formulario devuelve true y aquí se recarga la agenda.
+  Future<void> _editActivity(Activity activity) async {
+    final id = _studentId;
+    if (id == null) return;
+    final saved = await context.push<bool>(
+      '/activities/form',
+      extra: ActivityFormArgs(
+        studentId: id,
+        activity: activity,
+        simple: true,
+      ),
+    );
+    if (saved == true && mounted) _load();
+  }
+
+  // Pregunta (con los dos avisos grandes del alumno) y borra la actividad en
+  // la API (DELETE). Solo desaparece de la agenda si la API confirma el
+  // borrado. OJO: la API solo deja borrar al alumno si tiene la
+  // independencia en "Capaz"; si no, avisará del motivo.
+  Future<void> _discard(Activity activity) async {
+    final ok = await askStudentToDiscard(context);
+    if (!ok || !mounted) return;
+
+    final studentId = _studentId;
+    if (studentId == null) return;
+    final session = context.read<Session>();
+
+    try {
+      await session.api.deleteActivity(studentId, activity.id);
+      if (!mounted) return;
+      setState(() => _activities.removeWhere((a) => a.id == activity.id));
+
+      // Aviso grande de que se ha eliminado (rojo con letras negras).
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFEF5350),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            duration: const Duration(seconds: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Colors.black, width: 2),
+            ),
+            content: Semantics(
+              liveRegion: true,
+              child: Row(
+                children: [
+                  const Icon(Icons.delete_rounded, color: Colors.black, size: 36),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      'Actividad eliminada',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+    } on ApiException catch (e) {
+      _showError(e, session);
+    }
+  }
+
+  // Avisa del motivo de un fallo. La actividad se queda como estaba.
+  void _showError(ApiException e, Session session) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Semantics(liveRegion: true, child: Text(e.message))),
+      );
+    // Si la sesión caducó, se cierra y el router vuelve al login.
+    if (e.isUnauthorized) session.logout();
+  }
+
+  // endregion
+
+  // region Interfaz
+
+  @override
+  Widget build(BuildContext context) {
+    final buttons = _buildButtons();
+
+    // En el modo añadir, el gesto de volver sale del modo (no de la agenda).
+    return PopScope(
+      canPop: !_adding,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exitAdd();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                child: Column(
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 8),
+                    _buildArrow(
+                      up: true,
+                      enabled: _firstSlot > 0,
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(child: _buildGrid()),
+                    const SizedBox(height: 8),
+                    _buildArrow(
+                      up: false,
+                      enabled: _firstSlot + _visible < _slotsPerDay,
+                    ),
+                    if (buttons.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      ...buttons,
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Cabecera: "HOY" o, en la semana, el día con sus flechas.
+  Widget _buildHeader() {
+    final text = Theme.of(context).textTheme;
+    const weekdays = [
+      'Lunes',
+      'Martes',
+      'Miércoles',
+      'Jueves',
+      'Viernes',
+      'Sábado',
+      'Domingo',
+    ];
+
+    if (!_week) {
+      return Semantics(
+        header: true,
+        child: Column(
+          children: [
+            Text(
+              'HOY',
+              style: text.headlineLarge,
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              ApiClient.formatDate(_today),
+              style: text.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    }
+
+    // La semana en la que estamos, de lunes a domingo.
+    final monday = DateTime(_day.year, _day.month, _day.day - (_day.weekday - 1));
+    final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+
+    return Row(
+      children: [
+        IconButton.filledTonal(
+          tooltip: 'Día anterior',
+          iconSize: 36,
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+          onPressed: () => _moveDay(-1),
+          icon: const Icon(Icons.arrow_back),
+        ),
+        Expanded(
+          child: Semantics(
+            header: true,
+            liveRegion: true,
+            child: Column(
+              children: [
+                Text(
+                  weekdays[_day.weekday - 1],
+                  style: text.headlineLarge,
+                  textAlign: TextAlign.center,
+                ),
+                Text(
+                  ApiClient.formatDate(_day),
+                  style: text.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                Text(
+                  'Semana del ${ApiClient.formatDate(monday)} '
+                      'al ${ApiClient.formatDate(sunday)}',
+                  style: text.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+        IconButton.filledTonal(
+          tooltip: 'Día siguiente',
+          iconSize: 36,
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+          onPressed: () => _moveDay(1),
+          icon: const Icon(Icons.arrow_forward),
+        ),
+      ],
+    );
+  }
+
+  // Flecha de arriba o de abajo para moverse por las horas del día.
+  Widget _buildArrow({required bool up, required bool enabled}) {
+    return Center(
+      child: IconButton.filledTonal(
+        tooltip: up ? 'Horas anteriores' : 'Horas siguientes',
+        iconSize: 36,
+        constraints: const BoxConstraints(minWidth: 96, minHeight: 56),
+        onPressed: enabled ? () => _page(up ? -1 : 1) : null,
+        icon: Icon(up ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
+      ),
+    );
+  }
+
+  // Texto de una franja: 0 -> "00:00", 1 -> "00:30", 2 -> "01:00"...
+  String _slotLabel(int slot) {
+    final minutes = slot * _slotMinutes;
+    final h = (minutes ~/ 60).toString().padLeft(2, '0');
+    final m = (minutes % 60).toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  // Rejilla de franjas con las actividades colocadas donde les toca.
+  Widget _buildGrid() {
+    final theme = Theme.of(context);
+    final adding = _adding;
+
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _error!,
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _load, child: const Text('Reintentar')),
+          ],
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Cuántas franjas caben, de 1 a 4, y lo que mide cada una.
+        final visible = (constraints.maxHeight / _minSlotHeight)
+            .floor()
+            .clamp(1, 4);
+        final slotH = constraints.maxHeight / visible;
+        final first = _firstSlot.clamp(0, _slotsPerDay - visible);
+
+        // Si ha cambiado lo que cabe, se guarda para las flechas (después de
+        // dibujar, para no cambiar el estado mientras se dibuja).
+        if (visible != _visible || first != _firstSlot) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            setState(() {
+              _visible = visible;
+              _firstSlot = first;
+            });
+          });
+        }
+
+        const labelWidth = 76.0;
+        const gap = 8.0;
+        final pixelsPerMinute = slotH / _slotMinutes;
+        final windowStart = first * _slotMinutes;
+        final windowEnd = windowStart + visible * _slotMinutes;
+
+        final segments = _segmentsFor(_shownDay);
+        final columns = segments.isEmpty
+            ? 1
+            : segments.map((s) => s.column).reduce(math.max) + 1;
+        final columnWidth =
+            (constraints.maxWidth - labelWidth - gap) / columns;
+
+        return Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            // Línea y hora de cada franja.
+            for (var i = 0; i < visible; i++)
+              Positioned(
+                top: i * slotH,
+                left: 0,
+                right: 0,
+                height: slotH,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 2,
+                      color: theme.colorScheme.outlineVariant,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: SizedBox(
+                        width: labelWidth,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _slotLabel(first + i),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // Huecos para añadir (solo en el modo añadir): uno por cada
+            // franja libre. Van debajo de las actividades.
+            if (adding)
+              for (var i = 0; i < visible; i++)
+                if (!_slotTaken(segments, (first + i) * _slotMinutes))
+                  Positioned(
+                    left: labelWidth + gap,
+                    right: 0,
+                    top: i * slotH + 4,
+                    height: slotH - 8,
+                    child: _AddSlotButton(
+                      time: _slotLabel(first + i),
+                      onTap: () => _addAt(first + i),
+                    ),
+                  ),
+
+            // Actividades: cada una ocupa de su hora de inicio a la de fin,
+            // con sus tres botones al lado.
+            for (final seg in segments)
+              if (seg.end > windowStart && seg.start < windowEnd)
+                Positioned(
+                  left: labelWidth + gap + seg.column * columnWidth,
+                  top: (seg.start - windowStart) * pixelsPerMinute,
+                  width: columns > 1 ? columnWidth - 6 : columnWidth,
+                  height: math.max(
+                    (seg.end - seg.start) * pixelsPerMinute,
+                    slotH * 0.6,
+                  ),
+                  child: _ActivityBlock(
+                    activity: seg.activity,
+                    onDone: () => _markDone(seg.activity),
+                    onEdit: () => _editActivity(seg.activity),
+                    onDiscard: () => _discard(seg.activity),
+                  ),
+                ),
+          ],
+        );
+      },
+    );
+  }
+
+  // El botón de abajo, según el modo. Crear actividades solo se ofrece a los
+  // alumnos "Capaces" (independencia); para el resto no hay ningún botón.
+  List<Widget> _buildButtons() {
+    if (!context.read<Session>().isCapable) return const [];
+
+    if (_adding) {
+      return [_buildButton('Terminar de añadir', _exitAdd)];
+    }
+    return [
+      _buildButton('Añadir actividad', _goAdd),
+    ];
+  }
+
+  // Botón grande, a todo lo ancho (64 px de alto).
+  Widget _buildButton(String label, VoidCallback onPressed) {
+    return FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(64),
+        textStyle: Theme.of(context).textTheme.titleLarge,
+      ),
+      onPressed: onPressed,
+      child: Text(label),
+    );
+  }
+
+// endregion
+}
+
+// region Hueco para añadir
+
+// Hueco de una franja libre en el modo añadir: un recuadro pastel con un "+"
+// y "Añadir actividad". Al pulsarlo se abre el formulario con esa hora.
+class _AddSlotButton extends StatelessWidget {
+  // Hora de la franja ("10:30"), para los lectores de pantalla.
+  final String time;
+  final VoidCallback onTap;
+
+  const _AddSlotButton({required this.time, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Semantics(
+      button: true,
+      label: 'Añadir actividad a las $time',
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.hardEdge,
+        child: InkWell(
+          onTap: onTap,
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.add, size: 32),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Añadir actividad',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// endregion
+
+// region Actividad en la rejilla
+
+// Recuadro de una actividad dentro de la rejilla: su pictograma a la
+// izquierda, el título centrado en medio y, a la derecha, tres botones:
+// hecha (verde), editar y descartar. Solo se dibuja lo que la actividad
+// tiene (pictograma y/o texto).
+class _ActivityBlock extends StatelessWidget {
+  final Activity activity;
+  final VoidCallback onDone;
+  final VoidCallback onEdit;
+  final VoidCallback onDiscard;
+
+  const _ActivityBlock({
+    required this.activity,
+    required this.onDone,
+    required this.onEdit,
+    required this.onDiscard,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    final hasText = activity.title.isNotEmpty;
+    final hasPicto = activity.titlePictos.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Material(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.hardEdge,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // El pictograma crece hasta 56 px, pero nunca más que el hueco.
+              final pictoSize = math.min(56.0, constraints.maxHeight);
+              // Los botones, hasta 48 px, tampoco más que el hueco.
+              final buttonSize = math.min(48.0, constraints.maxHeight);
+
+              return Row(
+                children: [
+                  if (hasPicto) ...[
+                    SizedBox(
+                      width: pictoSize,
+                      height: pictoSize,
+                      child: PictoImage(
+                        picto: Picto.fromId(activity.titlePictos.first),
+                        size: pictoSize,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+
+                  // Título centrado en el espacio que dejan pictograma y
+                  // botones. Los lectores de pantalla leen la hora y el
+                  // título.
+                  Expanded(
+                    child: Semantics(
+                      label: '${activity.start}. '
+                          '${hasText ? activity.title : 'Actividad'}',
+                      excludeSemantics: true,
+                      child: Center(
+                        child: Text(
+                          hasText ? activity.title : 'Actividad',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Hecha (verde, como el "Confirmar" de los avisos).
+                  _ActionButton(
+                    tooltip: 'Hecha',
+                    icon: Icons.check,
+                    size: buttonSize,
+                    background: completedGreen,
+                    foreground: Colors.black,
+                    onPressed: onDone,
+                  ),
+                  const SizedBox(width: 6),
+
+                  // Editar.
+                  _ActionButton(
+                    tooltip: 'Editar',
+                    icon: Icons.edit,
+                    size: buttonSize,
+                    background: scheme.secondaryContainer,
+                    foreground: scheme.onSecondaryContainer,
+                    onPressed: onEdit,
+                  ),
+                  const SizedBox(width: 6),
+
+                  // Para los alumnos no se dice "eliminar", sino "descartar".
+                  _ActionButton(
+                    tooltip: 'Descartar',
+                    icon: Icons.close,
+                    size: buttonSize,
+                    background: scheme.secondaryContainer,
+                    foreground: scheme.onSecondaryContainer,
+                    onPressed: onDiscard,
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Botón cuadrado con un icono, para las acciones de una actividad. El
+// tooltip es también lo que leen los lectores de pantalla.
+class _ActionButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final double size;
+  final Color background;
+  final Color foreground;
+  final VoidCallback onPressed;
+
+  const _ActionButton({
+    required this.tooltip,
+    required this.icon,
+    required this.size,
+    required this.background,
+    required this.foreground,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton.filled(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      iconSize: size * 0.6,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        fixedSize: Size(size, size),
+        minimumSize: Size(size, size),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icon),
+    );
+  }
+}
+
+// endregion

@@ -1,12 +1,15 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'screens/activities_screen.dart';
 import 'screens/activity_form_screen.dart';
+import 'screens/agenda_screen.dart';
 import 'screens/completed_activities_screen.dart';
 import 'screens/login_pictograms_screen.dart';
 import 'screens/login_staff_screen.dart';
 import 'screens/login_student_screen.dart';
 import 'screens/login_username_screen.dart';
 import 'screens/student_accessibility_screen.dart';
+import 'screens/student_home_screen.dart';
 import 'screens/student_personalization_screen.dart';
 import 'screens/student_tutors_screen.dart';
 import 'screens/tutor_home_screen.dart';
@@ -14,6 +17,7 @@ import 'screens/user_edit_screen.dart';
 import 'screens/user_form_screen.dart';
 import 'screens/users_list_screen.dart';
 import 'state/session.dart';
+import 'widgets/student_shell.dart';
 
 // region Rutas públicas
 
@@ -64,18 +68,29 @@ GoRouter buildRouter(Session session) {
 
       // Con sesión: no tiene sentido volver al login, vamos a su pantalla.
       // Administración -> lista de usuarios; tutores -> su inicio;
-      // alumnos -> actividades.
+      // alumnos -> su pantalla de inicio (próximas actividades).
       if (session.loggedIn && isPublic) {
         if (session.isAdmin) return '/admin';
         if (session.isTutor) return '/tutor';
-        return '/activities';
+        return '/home';
       }
 
       // Un alumno no entra en la zona de personal.
       if (session.loggedIn &&
           !session.isStaff &&
           (loc.startsWith('/admin') || loc.startsWith('/tutor'))) {
-        return '/activities';
+        return '/home';
+      }
+
+      // La pantalla de inicio, la agenda, la semana y las completadas del
+      // alumno son solo para alumnos: el personal va a la suya.
+      if (session.loggedIn &&
+          session.isStaff &&
+          (loc == '/home' ||
+              loc == '/agenda' ||
+              loc == '/week' ||
+              loc == '/activities/completed')) {
+        return session.isAdmin ? '/admin' : '/tutor';
       }
 
       // La lista de usuarios (GET /users) es solo de administración.
@@ -146,18 +161,55 @@ GoRouter buildRouter(Session session) {
 
       // endregion
 
-      // region Alumno
+      // region Alumno (con barra inferior fija)
 
-      // Pantalla del alumno: sus actividades.
+      ShellRoute(
+        builder: (context, state, child) => StudentShell(
+          path: state.uri.path,
+          child: child,
+        ),
+        routes: [
+          // Inicio del alumno: sus próximas actividades y botones de acceso.
+          GoRoute(
+            path: '/home',
+            builder: (_, _) => const StudentHomeScreen(),
+          ),
+
+          // Hoy: el día actual dividido en franjas de media hora.
+          GoRoute(
+            path: '/agenda',
+            builder: (_, state) => AgendaScreen(
+              week: false,
+              adding: state.uri.queryParameters['mode'] == 'add',
+            ),
+          ),
+
+          // Semana: un día cada vez, con flechas para cambiar de día.
+          GoRoute(
+            path: '/week',
+            builder: (_, state) => AgendaScreen(
+              week: true,
+              adding: state.uri.queryParameters['mode'] == 'add',
+            ),
+          ),
+
+          // HU-23 (CA-02): tareas que el alumno ya ha completado.
+          GoRoute(
+            path: '/activities/completed',
+            builder: (_, _) => const CompletedActivitiesScreen(),
+          ),
+        ],
+      ),
+
+      // endregion
+
+      // region Actividades (fuera de la barra inferior)
+
+      // Actividades del alumno en forma de lista y formulario de alta/edición.
       GoRoute(
         path: '/activities',
         builder: (_, _) => const ActivitiesScreen(),
         routes: [
-          // HU-23 (CA-02): tareas que el alumno ya ha completado.
-          GoRoute(
-            path: 'completed',
-            builder: (_, _) => const CompletedActivitiesScreen(),
-          ),
           // HU-31 y HU-25: formulario para crear (o editar) una actividad.
           // Lo pueden abrir alumnos, tutores y administración. Los datos
           // (alumno y, si se edita, la actividad) llegan en `extra`.
@@ -169,13 +221,15 @@ GoRouter buildRouter(Session session) {
               if (state.extra is ActivityFormArgs) return null;
               if (session.isAdmin) return '/admin';
               if (session.isTutor) return '/tutor';
-              return '/activities';
+              return '/home';
             },
             builder: (_, state) {
               final args = state.extra as ActivityFormArgs;
               return ActivityFormScreen(
                 studentId: args.studentId,
                 activity: args.activity,
+                slot: args.slot,
+                simple: args.simple,
               );
             },
           ),

@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
-import '../widgets/back_button.dart';
 import 'activities_screen.dart';
 
 // PROVISIONAL: lista de tareas completadas del alumno (HU-23, CA-02).
@@ -89,20 +87,6 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
 
   // endregion
 
-  // region Navegación
-
-  // Vuelve a la lista de actividades. Si se recargó la página (web) y no hay
-  // pantalla anterior a la que volver, va a ella directamente.
-  void _goBack() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/activities');
-    }
-  }
-
-  // endregion
-
   // region Interfaz
 
   @override
@@ -110,10 +94,6 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(
-        leadingWidth: AppBackButton.width,
-        leading: AppBackButton(onPressed: _goBack),
-      ),
       body: SafeArea(
         // Menú de alumno: centrado.
         child: Align(
@@ -121,7 +101,7 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(32, 32, 32, 48),
+              padding: const EdgeInsets.fromLTRB(32, 16, 32, 48),
               children: [
                 Semantics(
                   header: true,

@@ -18,6 +18,10 @@ class Session extends ChangeNotifier {
   // las tienen; para el personal, vacío).
   Map<String, dynamic> _personalization = const {};
 
+  // El alumno tiene la independencia en "Capaz". Se lee al entrar. Solo
+  // entonces la API le deja crear y descartar sus propias actividades.
+  bool _capable = false;
+
   // Hay sesión iniciada.
   bool get loggedIn => _user != null;
 
@@ -26,6 +30,10 @@ class Session extends ChangeNotifier {
 
   // Id del tema de color del alumno (null si no tiene o no ha entrado nadie).
   String? get themeId => _personalization[themeKey] as String?;
+
+  // El alumno es "Capaz" (independencia). Si no tiene la opción elegida o es
+  // "No capaz", es false.
+  bool get isCapable => _capable;
 
   // Es administradora.
   bool get isAdmin => _user?.role == UserRole.admin;
@@ -64,6 +72,14 @@ class Session extends ChangeNotifier {
       _user = AppUser.fromJson(data);
       _personalization = personalizationFromApi(data);
 
+      // 4. ¿Es "Capaz"? Se mira la independencia de sus opciones de
+      // accesibilidad (true = Capaz). Sin dato, se considera no capaz.
+      final accessibility = data['opciones_accesibilidad'];
+      _capable = accessibilityFromApi(
+        accessibility is Map<String, dynamic> ? accessibility : null,
+      )['independencia'] ==
+          AccessibilityValue.yes;
+
       // Avisa al router para que redirija.
       notifyListeners();
     } catch (_) {
@@ -82,6 +98,7 @@ class Session extends ChangeNotifier {
     await api.logout();
     _user = null;
     _personalization = const {};
+    _capable = false;
     notifyListeners();
   }
 
