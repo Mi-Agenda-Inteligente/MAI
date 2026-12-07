@@ -7,10 +7,10 @@ import '../utils/class_utils.dart';
 import '../widgets/back_button.dart';
 
 // Clases de la administradora (solo ella decide quién va a cada clase).
-// Las clases existen en la API (GET/POST /class) y un alumno puede estar en
-// varias:
+// Las clases existen en la API (GET/POST /class) y tanto alumnos como
+// profesores pueden estar en varias:
 //  - crear una clase = POST /class con su nombre;
-//  - añadir o quitar alumnos = POST/DELETE /users/{id}/classes/{class_id}.
+//  - añadir o quitar miembros = POST/DELETE /users/{id}/classes/{class_id}.
 class ClassesScreen extends StatefulWidget {
   const ClassesScreen({super.key});
 
@@ -21,10 +21,11 @@ class ClassesScreen extends StatefulWidget {
 class _ClassesScreenState extends State<ClassesScreen> {
   // region Estado
 
-  // Alumnos cargados de la API.
+  // Alumnos y profesores cargados de la API.
   List<AppUser> _students = [];
+  List<AppUser> _teachers = [];
 
-  // Clases de la API, con sus alumnos repartidos.
+  // Clases de la API, con sus alumnos y profesores repartidos.
   List<SchoolClass> _classes = [];
 
   // Mientras carga se muestra una ruedecita.
@@ -62,11 +63,13 @@ class _ClassesScreenState extends State<ClassesScreen> {
     final session = context.read<Session>();
     try {
       final students = await loadAllStudents(session);
+      final teachers = await loadAllTeachers(session);
       final data = await session.api.getClasses();
       if (!mounted) return;
       setState(() {
         _students = students;
-        _classes = buildClasses(data, students);
+        _teachers = teachers;
+        _classes = buildClasses(data, students, teachers);
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -87,7 +90,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
   // region Acciones
 
-  // Pide el nombre, crea la clase y ofrece elegir sus alumnos.
+  // Pide el nombre, crea la clase y ofrece elegir sus miembros.
   Future<void> _newClass() async {
     final existing = _classes.map((c) => classKey(c.name)).toSet();
     final name = await showDialog<String>(
@@ -131,23 +134,25 @@ class _ClassesScreenState extends State<ClassesScreen> {
     await _editMembers(created);
   }
 
-  // Abre la lista de alumnos para elegir quién está en la clase.
+  // Abre el diálogo de miembros (profesores y alumnos) de la clase.
   Future<void> _editMembers(SchoolClass c) async {
-    final selected = await showDialog<Set<String>>(
+    final result = await showDialog<_MembersSelection>(
       context: context,
       builder: (_) => _MembersDialog(
         className: c.name,
-        students: _students,
-        initial: c.students.map((s) => s.id).toSet(),
+        allTeachers: _teachers,
+        allStudents: _students,
+        initialTeachers: c.teachers.map((t) => t.id).toSet(),
+        initialStudents: c.students.map((s) => s.id).toSet(),
       ),
     );
-    if (selected == null || !mounted) return;
-    await _applyMembers(c, selected);
+    if (result == null || !mounted) return;
+    await _applyMembers(c, result);
   }
 
-  // Guarda los cambios: añade a los nuevos y quita a los desmarcados.
-  // Solo se llama a la API por los que cambian.
-  Future<void> _applyMembers(SchoolClass c, Set<String> selected) async {
+  // Guarda los cambios: añade a los nuevos y quita a los desmarcados
+  // (tanto profesores como alumnos). Solo se llama a la API por los que cambian.
+  Future<void> _applyMembers(SchoolClass c, _MembersSelection selected) async {
     final classId = c.id;
     if (classId == null) {
       _showMessage('No se conoce el identificador de la clase.', error: true);
@@ -156,12 +161,21 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
     final toAdd = <AppUser>[];
     final toRemove = <AppUser>[];
+
+    for (final t in _teachers) {
+      final isIn = inClass(t, c.name);
+      final wants = selected.teacherIds.contains(t.id);
+      if (wants && !isIn) toAdd.add(t);
+      if (!wants && isIn) toRemove.add(t);
+    }
+
     for (final s in _students) {
       final isIn = inClass(s, c.name);
-      final wants = selected.contains(s.id);
+      final wants = selected.studentIds.contains(s.id);
       if (wants && !isIn) toAdd.add(s);
       if (!wants && isIn) toRemove.add(s);
     }
+
     if (toAdd.isEmpty && toRemove.isEmpty) return;
 
     setState(() => _saving = true);
@@ -172,11 +186,11 @@ class _ClassesScreenState extends State<ClassesScreen> {
     try {
       final added = await runBatch<AppUser>(
         toAdd,
-            (s) => api.addUserToClass(s.id, classId),
+            (u) => api.addUserToClass(u.id, classId),
       );
       final removed = await runBatch<AppUser>(
         toRemove,
-            (s) => api.removeUserFromClass(s.id, classId),
+            (u) => api.removeUserFromClass(u.id, classId),
       );
       failures
         ..addAll(added.failed)
@@ -187,7 +201,9 @@ class _ClassesScreenState extends State<ClassesScreen> {
     if (!mounted) return;
 
     for (final f in failures) {
-      debugPrint('Fallo con ${f.item.username} en la clase ${c.name}: ${f.error}');
+      debugPrint(
+        'Fallo con ${f.item.username} en la clase ${c.name}: ${f.error}',
+      );
     }
 
     // Si la sesión caducó, se cierra y el router vuelve al login.
@@ -346,8 +362,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
 // region Tarjeta de clase
 
-// Una clase del listado: nombre, número de alumnos y sus nombres, y botón
-// para cambiar quién está en ella.
+// Una clase del listado: nombre, resumen de profesores y alumnos, y botón
+// "Miembros" para gestionar quién está en ella.
 class _ClassCard extends StatelessWidget {
   final SchoolClass schoolClass;
 
@@ -360,7 +376,8 @@ class _ClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final count = schoolClass.students.length;
+    final studentCount = schoolClass.students.length;
+    final teacherCount = schoolClass.teachers.length;
 
     return Container(
       width: double.infinity,
@@ -376,29 +393,27 @@ class _ClassCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Clase: ${schoolClass.name}', style: text.titleMedium),
+                const SizedBox(height: 6),
+                Text(
+                  teacherCount == 0
+                      ? 'Sin profesores'
+                      : 'Profesores ($teacherCount): ${schoolClass.teachers.map((t) => t.username).join(', ')}',
+                  style: text.bodyMedium,
+                ),
                 const SizedBox(height: 4),
                 Text(
-                  count == 0
+                  studentCount == 0
                       ? 'Sin alumnos'
-                      : count == 1
-                      ? '1 alumno'
-                      : '$count alumnos',
-                  style: text.bodyLarge,
+                      : 'Alumnos ($studentCount): ${schoolClass.students.map((s) => s.username).join(', ')}',
+                  style: text.bodyMedium,
                 ),
-                if (count > 0) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    schoolClass.students.map((s) => s.username).join(', '),
-                    style: text.bodyMedium,
-                  ),
-                ],
               ],
             ),
           ),
           const SizedBox(width: 12),
           FilledButton.tonal(
             onPressed: onManage,
-            child: const Text('Alumnos'),
+            child: const Text('Miembros'),
           ),
         ],
       ),
@@ -476,20 +491,35 @@ class _ClassNameDialogState extends State<_ClassNameDialog> {
 
 // endregion
 
-// region Diálogo: alumnos de la clase
+// region Diálogos: miembros de la clase
 
-// Lista de alumnos con casillas para elegir quién está en la clase.
-// Devuelve los ids de los marcados (puede ser ninguno: una clase vacía es
-// válida).
+// Resultado que devuelve el diálogo principal de miembros al pulsar Guardar.
+class _MembersSelection {
+  final Set<String> teacherIds;
+  final Set<String> studentIds;
+
+  const _MembersSelection({
+    required this.teacherIds,
+    required this.studentIds,
+  });
+}
+
+// Diálogo principal de miembros: muestra dos zonas (Profesores y Alumnos).
+// Al lado de cada título hay un icono de lápiz que abre el selector con
+// checkboxes para añadir o quitar usuarios de ese tipo.
 class _MembersDialog extends StatefulWidget {
   final String className;
-  final List<AppUser> students;
-  final Set<String> initial;
+  final List<AppUser> allTeachers;
+  final List<AppUser> allStudents;
+  final Set<String> initialTeachers;
+  final Set<String> initialStudents;
 
   const _MembersDialog({
     required this.className,
-    required this.students,
-    required this.initial,
+    required this.allTeachers,
+    required this.allStudents,
+    required this.initialTeachers,
+    required this.initialStudents,
   });
 
   @override
@@ -497,6 +527,177 @@ class _MembersDialog extends StatefulWidget {
 }
 
 class _MembersDialogState extends State<_MembersDialog> {
+  late Set<String> _selectedTeachers = {...widget.initialTeachers};
+  late Set<String> _selectedStudents = {...widget.initialStudents};
+
+  List<AppUser> get _currentTeachers => widget.allTeachers
+      .where((t) => _selectedTeachers.contains(t.id))
+      .toList();
+
+  List<AppUser> get _currentStudents => widget.allStudents
+      .where((s) => _selectedStudents.contains(s.id))
+      .toList();
+
+  Future<void> _pickTeachers() async {
+    final picked = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) => _PickRoleMembersDialog(
+        title: 'Profesores de ${widget.className}',
+        emptyMessage: 'No hay profesores.',
+        users: widget.allTeachers,
+        initial: _selectedTeachers,
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedTeachers = picked);
+    }
+  }
+
+  Future<void> _pickStudents() async {
+    final picked = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) => _PickRoleMembersDialog(
+        title: 'Alumnos de ${widget.className}',
+        emptyMessage: 'No hay alumnos.',
+        users: widget.allStudents,
+        initial: _selectedStudents,
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedStudents = picked);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final teachers = _currentTeachers;
+    final students = _currentStudents;
+
+    return AlertDialog(
+      title: Text('Miembros de ${widget.className}'),
+      content: SizedBox(
+        width: 480,
+        height: 440,
+        child: ListView(
+          children: [
+            _buildSectionHeader(
+              title: 'Profesores',
+              tooltip: 'Editar profesores',
+              onEdit: _pickTeachers,
+            ),
+            const SizedBox(height: 4),
+            _buildUserList(
+              users: teachers,
+              emptyText: 'No hay profesores asignados.',
+              icon: Icons.school_outlined,
+            ),
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            _buildSectionHeader(
+              title: 'Alumnos',
+              tooltip: 'Editar alumnos',
+              onEdit: _pickStudents,
+            ),
+            const SizedBox(height: 4),
+            _buildUserList(
+              users: students,
+              emptyText: 'No hay alumnos asignados.',
+              icon: Icons.person_outline,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            _MembersSelection(
+              teacherIds: _selectedTeachers,
+              studentIds: _selectedStudents,
+            ),
+          ),
+          child: const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionHeader({
+    required String title,
+    required String tooltip,
+    required VoidCallback onEdit,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip: tooltip,
+          icon: const Icon(Icons.edit),
+          onPressed: onEdit,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUserList({
+    required List<AppUser> users,
+    required String emptyText,
+    required IconData icon,
+  }) {
+    final theme = Theme.of(context);
+    if (users.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(emptyText, style: theme.textTheme.bodyMedium),
+      );
+    }
+
+    return Column(
+      children: [
+        for (final u in users)
+          ListTile(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            leading: Icon(icon),
+            title: Text(u.username, style: theme.textTheme.bodyLarge),
+          ),
+      ],
+    );
+  }
+}
+
+// Sub-diálogo con checkboxes para marcar o desmarcar usuarios de un rol
+// (profesores o alumnos). Devuelve los ids marcados al pulsar Guardar.
+class _PickRoleMembersDialog extends StatefulWidget {
+  final String title;
+  final String emptyMessage;
+  final List<AppUser> users;
+  final Set<String> initial;
+
+  const _PickRoleMembersDialog({
+    required this.title,
+    required this.emptyMessage,
+    required this.users,
+    required this.initial,
+  });
+
+  @override
+  State<_PickRoleMembersDialog> createState() => _PickRoleMembersDialogState();
+}
+
+class _PickRoleMembersDialogState extends State<_PickRoleMembersDialog> {
   late final Set<String> _selected = {...widget.initial};
 
   @override
@@ -504,25 +705,25 @@ class _MembersDialogState extends State<_MembersDialog> {
     final theme = Theme.of(context);
 
     return AlertDialog(
-      title: Text('Alumnos de ${widget.className}'),
+      title: Text(widget.title),
       content: SizedBox(
         width: 480,
         height: 420,
-        child: widget.students.isEmpty
-            ? Text('No hay alumnos.', style: theme.textTheme.bodyLarge)
+        child: widget.users.isEmpty
+            ? Text(widget.emptyMessage, style: theme.textTheme.bodyLarge)
             : ListView(
           children: [
-            for (final s in widget.students)
+            for (final u in widget.users)
               CheckboxListTile(
-                value: _selected.contains(s.id),
+                value: _selected.contains(u.id),
                 onChanged: (v) => setState(() {
-                  v == true ? _selected.add(s.id) : _selected.remove(s.id);
+                  v == true ? _selected.add(u.id) : _selected.remove(u.id);
                 }),
-                title: Text(s.username),
-                // Un alumno puede estar en varias clases: solo se informa.
-                subtitle: s.classes.isEmpty
+                title: Text(u.username),
+                // Un usuario puede estar en varias clases: solo se informa.
+                subtitle: u.classes.isEmpty
                     ? null
-                    : Text('Clases: ${s.classes.join(', ')}'),
+                    : Text('Clases: ${u.classes.join(', ')}'),
               ),
           ],
         ),

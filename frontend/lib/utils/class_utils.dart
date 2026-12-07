@@ -4,8 +4,8 @@ import '../state/session.dart';
 // Utilidades para las clases.
 //
 // La API tiene clases propias (GET /class, con id y nombre) y cada usuario
-// trae la lista de NOMBRES de sus clases. Un alumno puede estar en varias.
-// Para asignar o quitar a alguien hace falta el ID de la clase.
+// trae la lista de NOMBRES de sus clases. Un alumno o profesor puede estar en
+// varias. Para asignar o quitar a alguien hace falta el ID de la clase.
 
 // region Agrupar
 
@@ -19,13 +19,20 @@ bool inClass(AppUser user, String? name) {
   return key.isNotEmpty && user.classes.any((c) => classKey(c) == key);
 }
 
-// Una clase: su nombre, sus alumnos y, si viene de GET /class, su id.
+// Una clase: su nombre, sus alumnos, sus profesores y, si viene de GET /class,
+// su id.
 class SchoolClass {
   final int? id;
   final String name;
   final List<AppUser> students;
+  final List<AppUser> teachers;
 
-  SchoolClass(this.name, this.students, {this.id});
+  SchoolClass(
+      this.name,
+      this.students, {
+        this.id,
+        List<AppUser>? teachers,
+      }) : teachers = teachers ?? [];
 }
 
 // Agrupa a los alumnos por las clases que traen (sin ids). Sirve para los
@@ -45,23 +52,31 @@ List<SchoolClass> groupClasses(List<AppUser> students) {
 }
 
 // Construye las clases a partir de GET /class (con id, incluso las que no
-// tienen alumnos) y reparte en ellas a los alumnos.
+// tienen miembros) y reparte en ellas a los alumnos y profesores.
 List<SchoolClass> buildClasses(
-    List<Map<String, dynamic>> data,
-    List<AppUser> students,
-    ) {
+  List data,
+  List<AppUser> students,
+  [List<AppUser> teachers = const [],]
+) {
   final byKey = <String, SchoolClass>{
     for (final j in data)
       classKey(j['nombre'] as String): SchoolClass(
         (j['nombre'] as String).trim(),
         [],
         id: (j['id'] as num).toInt(),
+        teachers: [],
       ),
   };
   for (final s in students) {
     for (final name in s.classes) {
       final c = byKey[classKey(name)];
       if (c != null && !c.students.contains(s)) c.students.add(s);
+    }
+  }
+  for (final t in teachers) {
+    for (final name in t.classes) {
+      final c = byKey[classKey(name)];
+      if (c != null && !c.teachers.contains(t)) c.teachers.add(t);
     }
   }
   return _sorted(byKey.values);
@@ -72,7 +87,7 @@ List<SchoolClass> _sorted(Iterable<SchoolClass> classes) => classes.toList()
 
 // endregion
 
-// region Cargar alumnos
+// region Cargar usuarios
 
 // Todos los alumnos que puede ver quien ha entrado:
 //  - un tutor (profesor o familiar): los suyos, con GET /alum;
@@ -89,9 +104,23 @@ Future<List<AppUser>> loadAllStudents(Session session) async {
       .where((u) => u.role == UserRole.student)
       .toList()
     ..sort(
-          (a, b) => a.username.toLowerCase().compareTo(b.username.toLowerCase()),
+      (a, b) => a.username.toLowerCase().compareTo(b.username.toLowerCase()),
     );
   return students;
+}
+
+// Todos los profesores (solo disponible para el admin con GET /users).
+// Salen ordenados por nombre de usuario.
+Future<List<AppUser>> loadAllTeachers(Session session) async {
+  final data = await session.api.getUsers(role: UserRole.teacher.apiName);
+  final teachers = data
+      .map(AppUser.fromJson)
+      .where((u) => u.role == UserRole.teacher)
+      .toList()
+    ..sort(
+      (a, b) => a.username.toLowerCase().compareTo(b.username.toLowerCase()),
+    );
+  return teachers;
 }
 
 // endregion
@@ -119,10 +148,10 @@ class BatchResult<T> {
 // se devuelve quién ha ido bien y quién no, para poder reintentar solo a los
 // que fallaron.
 Future<BatchResult<T>> runBatch<T>(
-    List<T> items,
-    Future<void> Function(T item) task, {
-      int limit = 5,
-    }) async {
+  List<T> items,
+  Future<void> Function(T item) task, {
+  int limit = 5,
+}) async {
   final ok = <T>[];
   final failed = <BatchFailure<T>>[];
 
