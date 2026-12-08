@@ -51,8 +51,8 @@ CREATE TABLE Alumno_Tiene_Opciones_Accesibilidad (
      idAlum TEXT,
      idOpc INTEGER,
      PRIMARY KEY (idAlum, idOpc),
-     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum),
-     FOREIGN KEY (idOpc) REFERENCES Opciones_Personalizacion(idOpc)
+     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE,
+     FOREIGN KEY (idOpc) REFERENCES Opciones_Personalizacion(idOpc) ON DELETE CASCADE
  );
 
 
@@ -117,7 +117,9 @@ CREATE TABLE Actividad (
     idActividad INTEGER PRIMARY KEY AUTOINCREMENT,
     FechaInicio TEXT NOT NULL,
     FechaFin TEXT NOT NULL,
-    Descripcion TEXT
+    Descripcion TEXT,
+    idPlan INTEGER,
+    FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan)
 );
 
 
@@ -137,37 +139,24 @@ CREATE TABLE Actividad_Tiene_Picto (
     idActividad INTEGER,
     Orden INTEGER NOT NULL,
     PRIMARY KEY (idPict, idActividad, Orden),
-    FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad)
+    FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad) ON DELETE CASCADE
 );
 
--- CREATE TABLE PlanB (
---     idPlan INTEGER PRIMARY KEY AUTOINCREMENT,
---     descripcion TEXT NOT NULL
--- );
---
---
--- CREATE TABLE Bateria (
---     idBateria INTEGER PRIMARY KEY AUTOINCREMENT,
---     idTutor TEXT,
---     publico BOOLEAN NOT NULL,
---     Nombre TEXT NOT NULL,
---     FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor)
--- );
---
---
--- CREATE TABLE Bateria_Planes (
---     idPlan INTEGER,
---     idBateria INTEGER,
---     PRIMARY KEY (idPlan, idBateria),
---     FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan),
---     FOREIGN KEY (idBateria) REFERENCES Bateria(idBateria)
--- );
---
---
--- CREATE TABLE Plan_Tiene_Pictograma (
---     idPlan INTEGER,
---     idPicto INTEGER,
---     orden INTEGER NOT NULL,
---     PRIMARY KEY (idPlan, idPicto),
---     FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan)
--- );
+
+CREATE TABLE PlanB (
+    idPlan INTEGER PRIMARY KEY AUTOINCREMENT,
+    descripcion TEXT NOT NULL,
+    idTutor TEXT,
+    --publico BOOLEAN NOT NULL,
+    Nombre TEXT NOT NULL,
+    FOREIGN KEY (idTutor) REFERENCES Tutor(idTutor)
+);
+
+
+CREATE TABLE Plan_Tiene_Pictograma (
+    idPlan INTEGER,
+    idPicto INTEGER,
+    orden INTEGER NOT NULL,
+    PRIMARY KEY (idPlan, idPicto, orden),
+    FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan) ON DELETE CASCADE
+);
