@@ -678,8 +678,8 @@ class _MembersDialogState extends State<_MembersDialog> {
   }
 }
 
-// Sub-diálogo con checkboxes para marcar o desmarcar usuarios de un rol
-// (profesores o alumnos). Devuelve los ids marcados al pulsar Guardar.
+// Sub-diálogo con buscador y checkboxes para marcar o desmarcar usuarios de
+// un rol (profesores o alumnos). Devuelve los ids marcados al pulsar Guardar.
 class _PickRoleMembersDialog extends StatefulWidget {
   final String title;
   final String emptyMessage;
@@ -699,32 +699,80 @@ class _PickRoleMembersDialog extends StatefulWidget {
 
 class _PickRoleMembersDialogState extends State<_PickRoleMembersDialog> {
   late final Set<String> _selected = {...widget.initial};
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<AppUser> get _filtered {
+    final query = _search.text.trim().toLowerCase();
+    if (query.isEmpty) return widget.users;
+    return widget.users
+        .where((u) => u.username.toLowerCase().contains(query))
+        .toList();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final filteredUsers = _filtered;
 
     return AlertDialog(
       title: Text(widget.title),
       content: SizedBox(
         width: 480,
-        height: 420,
+        height: 440,
         child: widget.users.isEmpty
             ? Text(widget.emptyMessage, style: theme.textTheme.bodyLarge)
-            : ListView(
+            : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final u in widget.users)
-              CheckboxListTile(
-                value: _selected.contains(u.id),
-                onChanged: (v) => setState(() {
-                  v == true ? _selected.add(u.id) : _selected.remove(u.id);
-                }),
-                title: Text(u.username),
-                // Un usuario puede estar en varias clases: solo se informa.
-                subtitle: u.classes.isEmpty
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Buscar usuario...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.text.isEmpty
                     ? null
-                    : Text('Clases: ${u.classes.join(', ')}'),
+                    : IconButton(
+                  tooltip: 'Limpiar búsqueda',
+                  icon: const Icon(Icons.clear),
+                  onPressed: () => setState(() => _search.clear()),
+                ),
               ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: filteredUsers.isEmpty
+                  ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  'No hay usuarios que coincidan.',
+                  style: theme.textTheme.bodyLarge,
+                ),
+              )
+                  : ListView(
+                children: [
+                  for (final u in filteredUsers)
+                    CheckboxListTile(
+                      value: _selected.contains(u.id),
+                      onChanged: (v) => setState(() {
+                        v == true
+                            ? _selected.add(u.id)
+                            : _selected.remove(u.id);
+                      }),
+                      title: Text(u.username),
+                      subtitle: u.classes.isEmpty
+                          ? null
+                          : Text('Clases: ${u.classes.join(', ')}'),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -742,4 +790,4 @@ class _PickRoleMembersDialogState extends State<_PickRoleMembersDialog> {
   }
 }
 
-// endregion
+//endregion

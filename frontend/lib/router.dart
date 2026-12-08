@@ -12,6 +12,7 @@ import 'screens/student_accessibility_screen.dart';
 import 'screens/student_home_screen.dart';
 import 'screens/student_personalization_screen.dart';
 import 'screens/student_tutors_screen.dart';
+import 'screens/teacher_class_screen.dart';
 import 'screens/tutor_home_screen.dart';
 import 'screens/user_edit_screen.dart';
 import 'screens/user_form_screen.dart';
@@ -123,6 +124,13 @@ GoRouter buildRouter(Session session) {
           !session.isTeacher &&
           loc.startsWith('/tutor/students/') &&
           loc.contains('/accessibility')) {
+        return session.isAdmin ? '/admin' : '/tutor';
+      }
+
+      // Vista de clase del profesor: solo profesores.
+      if (session.loggedIn &&
+          !session.isTeacher &&
+          loc.startsWith('/tutor/classes/')) {
         return session.isAdmin ? '/admin' : '/tutor';
       }
 
@@ -240,11 +248,22 @@ GoRouter buildRouter(Session session) {
 
       // region Tutor (profesor o familiar)
 
-      // Inicio del tutor: lista de sus alumnos.
+      // Inicio del tutor: lista de sus alumnos y clases.
       GoRoute(
         path: '/tutor',
         builder: (_, _) => const TutorHomeScreen(),
         routes: [
+          // Vista de una clase del profesor: miembros, tareas y añadir tarea.
+          // Vista de una clase del profesor: miembros, tareas y añadir tarea.
+          GoRoute(
+            path: 'classes/detail',
+            redirect: (_, state) =>
+            state.extra is String ? null : '/tutor',
+            builder: (_, state) => TeacherClassScreen(
+              className: state.extra as String,
+            ),
+          ),
+
           // HU-31: actividades de un alumno del tutor. El id va en la ruta
           // y el nombre llega en `extra`.
           GoRoute(
