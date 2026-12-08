@@ -395,6 +395,59 @@
         ]
       }
     },
+    "/alum/{id}/tarea-escolar": {
+      "post": {
+        "tags": [
+          "alum"
+        ],
+        "summary": "Asignación de una tarea escolar a un alumno",
+        "description": "Solo un administrador puede solicitar la asignación. La persistencia de\ntareas escolares todavía no está implementada, por lo que las solicitudes\nválidas responden con HTTP 501.",
+        "operationId": "assign_school_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del alumno",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSchoolTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no es administrador"
+          },
+          "404": {
+            "description": "Alumno no encontrado"
+          },
+          "422": {
+            "description": "La tarea escolar no es válida"
+          },
+          "501": {
+            "description": "La asignación de tareas escolares todavía no está implementada"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "tags": [
@@ -1617,6 +1670,18 @@
           }
         }
       },
+      "AssignSchoolTaskRequest": {
+        "type": "object",
+        "description": "Tarea escolar que se quiere asignar a un alumno.",
+        "required": [
+          "tarea"
+        ],
+        "properties": {
+          "tarea": {
+            "$ref": "#/components/schemas/SchoolTask"
+          }
+        }
+      },
       "AssignStudentRequest": {
         "type": "object",
         "required": [
@@ -1962,6 +2027,16 @@
             "default": null
           }
         }
+      },
+      "SchoolTask": {
+        "type": "string",
+        "description": "Tareas escolares que se pueden asignar a un alumno.",
+        "enum": [
+          "Reprografía",
+          "Comedor",
+          "Documento de menú mensual",
+          "Guía de visita"
+        ]
       },
       "UpdateUserRequest": {
         "type": "object",

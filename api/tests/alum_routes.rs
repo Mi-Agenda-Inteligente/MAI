@@ -14,6 +14,11 @@ async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
             "/alum",
             Some(r#"{"student_id":"student-user","tutor_id":"admin-user"}"#),
         ),
+        (
+            "POST",
+            "/alum/student-user/tarea-escolar",
+            Some(r#"{"tarea":"Reprografía"}"#),
+        ),
         ("GET", "/alum/student-user/act", None),
         (
             "POST",
@@ -72,6 +77,84 @@ async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
             "/alum/student-user/act",
             Some(&admin),
             Some(r#"{"fecha_inicio":"no-es-una-fecha","fecha_fin":"2026-01-01T11:00:00"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}
+
+#[tokio::test]
+async fn school_task_assignment_is_admin_only_and_not_implemented() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    for task in [
+        "Reprografía",
+        "Comedor",
+        "Documento de menú mensual",
+        "Guía de visita",
+    ] {
+        let response = send(
+            &app,
+            "POST",
+            "/alum/student-user/tarea-escolar",
+            Some(&admin),
+            Some(&format!(r#"{{"tarea":"{task}"}}"#)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::NOT_IMPLEMENTED);
+        assert!(
+            response_text(response).await.is_empty(),
+            "501 response should have no body"
+        );
+    }
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum/student-user/tarea-escolar",
+            Some(&student),
+            Some(r#"{"tarea":"Reprografía"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum/admin-user/tarea-escolar",
+            Some(&admin),
+            Some(r#"{"tarea":"Reprografía"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND,
+        "a non-student user should not be assignable"
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum/missing/tarea-escolar",
+            Some(&admin),
+            Some(r#"{"tarea":"Reprografía"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum/student-user/tarea-escolar",
+            Some(&admin),
+            Some(r#"{"tarea":"Otra tarea"}"#)
         )
         .await
         .status(),
