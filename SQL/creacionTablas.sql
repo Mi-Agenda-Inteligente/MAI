@@ -113,6 +113,15 @@ CREATE TABLE Clase_Tiene_Alumno (
 );
 
 
+CREATE TABLE Clase_Tiene_Actividad (
+    idClase INTEGER,
+    idActividad INTEGER,
+    PRIMARY KEY (idClase, idActividad),
+    FOREIGN KEY (idClase) REFERENCES Clase(idClase) ON DELETE CASCADE,
+    FOREIGN KEY (idActividad) REFERENCES Actividad(idActividad) ON DELETE CASCADE
+);
+
+
 CREATE TABLE Actividad (
     idActividad INTEGER PRIMARY KEY AUTOINCREMENT,
     FechaInicio TEXT NOT NULL,
