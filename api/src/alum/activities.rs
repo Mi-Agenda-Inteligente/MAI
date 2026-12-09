@@ -4,4 +4,4 @@ pub mod date_time;
 pub mod dto;
 pub mod handlers;
 
-pub use dto::{ActivityCompletionRequest, ActivityRequest, ActivityResponse};
+pub use dto::{ActivityCompletionRequest, ActivityDateQuery, ActivityRequest, ActivityResponse};

@@ -565,4 +565,5 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(rename_class))
         .routes(routes!(update_class))
         .routes(routes!(delete_class))
+        .merge(super::activities::router())
 }

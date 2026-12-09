@@ -72,6 +72,45 @@ fn openapi_document_is_serializable_and_contains_routes() {
             "{method} {path} should document its behavior"
         );
     }
+    for (path, method, summary) in [
+        (
+            "/class/{id}/act",
+            "get",
+            "Listado de actividades de una clase",
+        ),
+        (
+            "/class/{id}/act",
+            "post",
+            "Asignación de una actividad a una clase",
+        ),
+        (
+            "/class/{id}/act/{idAct}",
+            "get",
+            "Detalle de una actividad de una clase",
+        ),
+        (
+            "/class/{id}/act/{idAct}",
+            "post",
+            "Actualización de una actividad de una clase",
+        ),
+        (
+            "/class/{id}/act/{idAct}",
+            "delete",
+            "Eliminación de una actividad de una clase",
+        ),
+    ] {
+        let operation = &json["paths"][path][method];
+        assert!(
+            operation.is_object(),
+            "{method} {path} should be documented"
+        );
+        assert_eq!(operation["summary"], summary);
+    }
+    assert_eq!(
+        json["paths"]["/class/{id}/act"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+            ["$ref"],
+        "#/components/schemas/ActivityRequest"
+    );
     assert!(json["paths"]["/users/{id}/classes/{class_id}"]["post"].is_object());
     assert!(json["paths"]["/users/{id}/classes/{class_id}"]["delete"].is_object());
     assert!(json["paths"]["/users/{id}/classes"]["post"].is_object());

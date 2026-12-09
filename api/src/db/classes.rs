@@ -88,6 +88,24 @@ pub async fn professor_belongs_to_class(
     .map_err(ClassDbError::from)
 }
 
+pub async fn student_belongs_to_class(
+    pool: &SqlitePool,
+    student_id: &str,
+    class_id: i64,
+) -> Result<bool, ClassDbError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS(
+            SELECT 1 FROM Clase_Tiene_Alumno
+            WHERE idClase = ? AND idAlum = ?
+        )",
+    )
+    .bind(class_id)
+    .bind(student_id)
+    .fetch_one(pool)
+    .await
+    .map_err(ClassDbError::from)
+}
+
 pub async fn class_members(
     pool: &SqlitePool,
     class_id: i64,
