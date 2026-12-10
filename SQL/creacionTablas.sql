@@ -204,11 +204,11 @@ CREATE TABLE Alumno_Menu(
     idMenu TEXT,
     PRIMARY KEY (idAlum),
     FOREIGN KEY (idMenu) REFERENCES Tipo_Menu(idMenu) ON DELETE CASCADE,
-    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE,
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE
 );
 
 CREATE TABLE Menu_entregado (
     idAlum TEXT PRIMARY KEY,
-    entregado BOOLEAN
+    entregado BOOLEAN,
     FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE
 );
