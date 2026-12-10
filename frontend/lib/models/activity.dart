@@ -27,6 +27,7 @@ class Activity implements Comparable<Activity> {
   final String start; // Hora de inicio, "08:30".
   final String end; // Hora de fin, "09:00".
   final bool done; // API: "completa".
+  final int? classId; // Id de la clase si proviene de GET /class/{id}/act.
 
   const Activity({
     required this.id,
@@ -39,6 +40,7 @@ class Activity implements Comparable<Activity> {
     required this.start,
     required this.end,
     this.done = false,
+    this.classId,
   });
 
   // region Datos para mostrar
@@ -192,7 +194,7 @@ class Activity implements Comparable<Activity> {
 
   // endregion
 
-  Activity copyWith({bool? done}) {
+  Activity copyWith({bool? done, int? classId}) {
     return Activity(
       id: id,
       title: title,
@@ -204,6 +206,7 @@ class Activity implements Comparable<Activity> {
       start: start,
       end: end,
       done: done ?? this.done,
+      classId: classId ?? this.classId,
     );
   }
 }

@@ -258,6 +258,30 @@ class ApiClient {
     return list.cast<Map<String, dynamic>>();
   }
 
+  /// GET /class/{id}/alum -> [{ id, username }]. Alumnos asignados a la clase.
+  Future<List> getClassStudents(int classId) async {
+    final res = await _send(
+          () => http.get(
+        Uri.parse('$baseUrl/class/$classId/alum'),
+        headers: _headers,
+      ),
+    );
+    _check(res);
+    return jsonDecode(res.body) as List;
+  }
+
+  /// GET /class/{id}/prof -> [{ id, username }]. Profesores asignados a la clase.
+  Future<List> getClassProfessors(int classId) async {
+    final res = await _send(
+          () => http.get(
+        Uri.parse('$baseUrl/class/$classId/prof'),
+        headers: _headers,
+      ),
+    );
+    _check(res);
+    return jsonDecode(res.body) as List;
+  }
+
   /// POST /class. Crea una clase y devuelve { id, nombre } (201).
   /// POST /class. Crea una clase (201). No se lee la respuesta: el id se
   /// obtiene después recargando GET /class.
@@ -504,6 +528,68 @@ class ApiClient {
       if (description != null && description.isNotEmpty)
         'descripcion': description,
     };
+  }
+
+  /// GET /class/{id}/act. Actividades asignadas a una clase.
+  Future<List> getClassActivities(int classId) async {
+    final res = await _send(
+          () => http.get(
+        Uri.parse('$baseUrl/class/$classId/act'),
+        headers: _headers,
+      ),
+    );
+    _check(res);
+    return jsonDecode(res.body) as List;
+  }
+
+  /// POST /class/{id}/act. Crea una actividad para toda la clase.
+  Future createClassActivity(
+      int classId, {
+        required List<int> pictogramas,
+        required String start,
+        required String end,
+        String? description,
+      }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/class/$classId/act'),
+        headers: _headers,
+        body: jsonEncode(_activityBody(pictogramas, start, end, description)),
+      ),
+    );
+    _check(res);
+    return jsonDecode(res.body) as Map;
+  }
+
+  /// POST /class/{id}/act/{idAct}. Modifica una actividad de la clase.
+  Future updateClassActivity(
+      int classId,
+      int activityId, {
+        required List<int> pictogramas,
+        required String start,
+        required String end,
+        String? description,
+      }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/class/$classId/act/$activityId'),
+        headers: _headers,
+        body: jsonEncode(_activityBody(pictogramas, start, end, description)),
+      ),
+    );
+    _check(res);
+    return jsonDecode(res.body) as Map;
+  }
+
+  /// DELETE /class/{id}/act/{idAct}. Elimina una actividad de la clase.
+  Future<void> deleteClassActivity(int classId, int activityId) async {
+    final res = await _send(
+          () => http.delete(
+        Uri.parse('$baseUrl/class/$classId/act/$activityId'),
+        headers: _headers,
+      ),
+    );
+    _check(res);
   }
 
   // endregion

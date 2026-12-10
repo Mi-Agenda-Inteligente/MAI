@@ -19,6 +19,7 @@ import 'screens/user_form_screen.dart';
 import 'screens/users_list_screen.dart';
 import 'state/session.dart';
 import 'widgets/student_shell.dart';
+import 'utils/class_utils.dart';
 
 // region Rutas públicas
 
@@ -244,6 +245,7 @@ GoRouter buildRouter(Session session) {
               final args = state.extra as ActivityFormArgs;
               return ActivityFormScreen(
                 studentId: args.studentId,
+                classId: args.classId,
                 activity: args.activity,
                 slot: args.slot,
                 simple: args.simple,
@@ -264,14 +266,15 @@ GoRouter buildRouter(Session session) {
         builder: (_, _) => const TutorHomeScreen(),
         routes: [
           // Vista de una clase del profesor: miembros, tareas y añadir tarea.
-          GoRoute(
-            path: 'classes/detail',
-            redirect: (_, state) =>
-            state.extra is String ? null : '/tutor',
-            builder: (_, state) => TeacherClassScreen(
-              className: state.extra as String,
-            ),
-          ),
+        // Vista de una clase del profesor: miembros, tareas y añadir tarea.
+        GoRoute(
+        path: 'classes/detail',
+        redirect: (_, state) =>
+        state.extra is SchoolClass ? null : '/tutor',
+        builder: (_, state) => TeacherClassScreen(
+          schoolClass: state.extra as SchoolClass,
+        ),
+      ),
 
           // Agenda de un alumno del tutor. El id va en la ruta y el nombre
           // llega en `extra`.
