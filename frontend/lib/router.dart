@@ -17,6 +17,7 @@ import 'screens/tutor_home_screen.dart';
 import 'screens/user_edit_screen.dart';
 import 'screens/user_form_screen.dart';
 import 'screens/users_list_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'state/session.dart';
 import 'widgets/student_shell.dart';
 import 'utils/class_utils.dart';
@@ -69,13 +70,13 @@ GoRouter buildRouter(Session session) {
       // Sin sesión: solo se puede estar en las pantallas de login.
       if (!session.loggedIn && !isPublic) return '/login';
 
-      // Con sesión: no tiene sentido volver al login, vamos a su pantalla.
+      // Con sesión: no tiene sentido volver al login.
       // Administración -> lista de usuarios; tutores -> su inicio;
-      // alumnos -> su inicio (si tiene recordatorios) o su agenda.
+      // alumnos -> la bienvenida.
       if (session.loggedIn && isPublic) {
         if (session.isAdmin) return '/admin';
         if (session.isTutor) return '/tutor';
-        return studentHome;
+        return '/welcome';
       }
 
       // Un alumno no entra en la zona de personal.
@@ -93,11 +94,12 @@ GoRouter buildRouter(Session session) {
         return '/agenda';
       }
 
-      // La pantalla de inicio, la agenda, la semana y las completadas del
-      // alumno son solo para alumnos: el personal va a la suya.
+      // La bienvenida, la pantalla de inicio, la agenda, la semana y las
+      // completadas son solo para alumnos: el personal va a la suya.
       if (session.loggedIn &&
           session.isStaff &&
-          (loc == '/home' ||
+          (loc == '/welcome' ||
+              loc == '/home' ||
               loc == '/agenda' ||
               loc == '/week' ||
               loc == '/activities/completed')) {
@@ -175,6 +177,16 @@ GoRouter buildRouter(Session session) {
             builder: (_, _) => const LoginPictogramsScreen(),
           ),
         ],
+      ),
+
+      // endregion
+
+      // region Bienvenida
+
+      // Bienvenida del alumno, justo después de iniciar sesión.
+      GoRoute(
+        path: '/welcome',
+        builder: (_, _) => const WelcomeScreen(),
       ),
 
       // endregion
@@ -266,15 +278,14 @@ GoRouter buildRouter(Session session) {
         builder: (_, _) => const TutorHomeScreen(),
         routes: [
           // Vista de una clase del profesor: miembros, tareas y añadir tarea.
-        // Vista de una clase del profesor: miembros, tareas y añadir tarea.
-        GoRoute(
-        path: 'classes/detail',
-        redirect: (_, state) =>
-        state.extra is SchoolClass ? null : '/tutor',
-        builder: (_, state) => TeacherClassScreen(
-          schoolClass: state.extra as SchoolClass,
-        ),
-      ),
+          GoRoute(
+            path: 'classes/detail',
+            redirect: (_, state) =>
+            state.extra is SchoolClass ? null : '/tutor',
+            builder: (_, state) => TeacherClassScreen(
+              schoolClass: state.extra as SchoolClass,
+            ),
+          ),
 
           // Agenda de un alumno del tutor. El id va en la ruta y el nombre
           // llega en `extra`.
@@ -309,8 +320,7 @@ GoRouter buildRouter(Session session) {
             path: 'students/:id/accessibility',
             // Si se recarga la página (web), `extra` se pierde: se vuelve al
             // inicio del tutor.
-            redirect: (_, state) =>
-            (state.extra is AccessibilityArgs ||
+            redirect: (_, state) => (state.extra is AccessibilityArgs ||
                 state.extra is PersonalizationArgs)
                 ? null
                 : '/tutor',
@@ -333,8 +343,7 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // al primer paso.
-                redirect: (_, state) =>
-                (state.extra is AccessibilityArgs ||
+                redirect: (_, state) => (state.extra is AccessibilityArgs ||
                     state.extra is PersonalizationArgs)
                     ? null
                     : '/tutor/users/new',
@@ -370,8 +379,7 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // al primer paso.
-                redirect: (_, state) =>
-                (state.extra is AccessibilityArgs ||
+                redirect: (_, state) => (state.extra is AccessibilityArgs ||
                     state.extra is PersonalizationArgs)
                     ? null
                     : '/admin/users/new',
@@ -415,8 +423,7 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // a la edición del usuario.
-                redirect: (_, state) =>
-                (state.extra is AccessibilityArgs ||
+                redirect: (_, state) => (state.extra is AccessibilityArgs ||
                     state.extra is PersonalizationArgs)
                     ? null
                     : '/admin/users/${state.pathParameters['id']}/edit',
