@@ -583,7 +583,10 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
   // pestaña de actuales, también sin actividades, para poder crear la primera.
   List<Widget> _buildActivityList(bool staffView, bool showCompleted) {
     final theme = Theme.of(context);
+    final session = context.watch<Session>();
     final align = staffView ? TextAlign.start : TextAlign.center;
+    final showText = staffView ? true : session.showText;
+    final showPictos = staffView ? true : session.showPictograms;
 
     if (_loading) {
       return const [
@@ -634,6 +637,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
           ActivityCard(
             key: activity.id == done.first.id ? _firstCardKey : null,
             activity: activity,
+            showText: showText,
+            showPictograms: showPictos,
           ),
           const SizedBox(height: 36),
         ],
@@ -674,6 +679,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
         ActivityCard(
           key: activity.id == activities.first.id ? _firstCardKey : null,
           activity: activity,
+          showText: showText,
+          showPictograms: showPictos,
           onDone: () => _markDone(activity),
           onEdit: () => _editActivity(activity),
           onDelete: () => _confirmDelete(activity),
@@ -694,6 +701,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
 // Así la pestaña de completadas usa la misma tarjeta sin botones.
 class ActivityCard extends StatelessWidget {
   final Activity activity;
+  final bool showText;
+  final bool showPictograms;
   final VoidCallback? onDone;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -701,6 +710,8 @@ class ActivityCard extends StatelessWidget {
   const ActivityCard({
     super.key,
     required this.activity,
+    this.showText = true,
+    this.showPictograms = true,
     this.onDone,
     this.onEdit,
     this.onDelete,
@@ -712,19 +723,25 @@ class ActivityCard extends StatelessWidget {
   // Ancho de los dos botones de 64 px y los 20 px que hay entre ellos.
   static const _actionsWidth = 64 + 20 + 64.0;
 
-  // ¿Hay algo que mostrar (texto o pictogramas, en título o descripción)?
-  bool get _hasContent =>
-      activity.title.isNotEmpty ||
-          activity.titlePictos.isNotEmpty ||
-          activity.description.isNotEmpty ||
-          activity.descriptionPictos.isNotEmpty;
+  bool get _hasVisibleTitleText => showText && activity.title.isNotEmpty;
+  bool get _hasVisibleTitlePictos =>
+      showPictograms && activity.titlePictos.isNotEmpty;
+  bool get _hasVisibleDescText => showText && activity.description.isNotEmpty;
+  bool get _hasVisibleDescPictos =>
+      showPictograms && activity.descriptionPictos.isNotEmpty;
 
-  // Nombre para los tooltips y lectores de pantalla. Si la actividad solo
-  // tiene pictogramas, "Actividad" no dice nada, así que se avisa de eso.
+  bool get _hasAnyVisibleContent =>
+      _hasVisibleTitleText ||
+          _hasVisibleTitlePictos ||
+          _hasVisibleDescText ||
+          _hasVisibleDescPictos;
+
+  // Nombre para los tooltips y lectores de pantalla.
   String get _name {
-    final hasText =
-        activity.title.isNotEmpty || activity.description.isNotEmpty;
-    if (!hasText && activity.titlePictos.isNotEmpty) {
+    if (_hasVisibleTitleText) return activity.title;
+    if (_hasVisibleDescText) return activity.description;
+    if (activity.title.isNotEmpty) return activity.title;
+    if (_hasVisibleTitlePictos || _hasVisibleDescPictos) {
       return 'actividad con pictogramas';
     }
     return activity.displayTitle;
@@ -734,6 +751,8 @@ class ActivityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final pictoFallback = !showText && !_hasAnyVisibleContent;
+    final textFallback = !_hasAnyVisibleContent && !pictoFallback;
 
     return Container(
       padding: const EdgeInsets.all(28),
@@ -753,35 +772,33 @@ class ActivityCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Si no hay nada de nada, un texto genérico.
-                    if (!_hasContent)
+                    if (textFallback)
                       _TextBox(text: 'Actividad', style: text.titleLarge),
+                    if (pictoFallback)
+                      _IconBox(
+                        icon: Icons.event_note_rounded,
+                        size: 72,
+                        color: scheme.primary,
+                      ),
 
-                    // Título: el texto y los pictogramas van cada uno en su
-                    // propio recuadro. Sin límite de líneas: el texto nunca
-                    // se corta.
-                    if (activity.title.isNotEmpty)
+                    if (_hasVisibleTitleText)
                       _TextBox(text: activity.title, style: text.titleLarge),
-                    if (activity.titlePictos.isNotEmpty) ...[
-                      if (activity.title.isNotEmpty) const SizedBox(height: 12),
+                    if (_hasVisibleTitlePictos) ...[
+                      if (_hasVisibleTitleText) const SizedBox(height: 12),
                       _PictoWrap(ids: activity.titlePictos, size: 72),
                     ],
 
-                    // Descripción: texto, pictogramas o ambos (más pequeños),
-                    // separada del título por una línea.
-                    if (activity.description.isNotEmpty ||
-                        activity.descriptionPictos.isNotEmpty) ...[
+                    if (_hasVisibleDescText || _hasVisibleDescPictos) ...[
                       const SizedBox(height: 20),
                       Divider(color: scheme.outlineVariant, height: 1),
                       const SizedBox(height: 20),
-                      if (activity.description.isNotEmpty)
+                      if (_hasVisibleDescText)
                         _TextBox(
                           text: activity.description,
                           style: text.bodyLarge,
                         ),
-                      if (activity.descriptionPictos.isNotEmpty) ...[
-                        if (activity.description.isNotEmpty)
-                          const SizedBox(height: 12),
+                      if (_hasVisibleDescPictos) ...[
+                        if (_hasVisibleDescText) const SizedBox(height: 12),
                         _PictoWrap(ids: activity.descriptionPictos, size: 48),
                       ],
                     ],
@@ -954,6 +971,40 @@ class _TextBox extends StatelessWidget {
       ),
       // Sin límite de líneas: el texto nunca se corta.
       child: Text(text, style: style),
+    );
+  }
+}
+
+// Rectángulo con un icono de respaldo cuando se ocultan los textos y no hay
+// pictogramas asociados a la actividad.
+class _IconBox extends StatelessWidget {
+  final IconData icon;
+  final double size;
+  final Color color;
+
+  const _IconBox({
+    required this.icon,
+    required this.size,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: scheme.outlineVariant, width: 1.5),
+        ),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Icon(icon, size: size, color: color),
+        ),
+      ),
     );
   }
 }

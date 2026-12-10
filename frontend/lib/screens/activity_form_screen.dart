@@ -22,16 +22,22 @@ class ActivityFormArgs {
   // null, el alta empieza en la próxima hora en punto.
   final DateTimeRange? slot;
 
-  // true = formulario sencillo de la agenda: solo título y UN pictograma. No
-  // se puede cambiar el día ni la hora: los pone el hueco (o los que ya tenía
-  // la actividad). La descripción, si la tenía, se conserva.
+  // true = formulario sencillo de la agenda del alumno: solo título y UN
+  // pictograma. No se puede cambiar el día ni la hora: los pone el hueco (o
+  // los que ya tenía la actividad). La descripción, si la tenía, se conserva.
   final bool simple;
+
+  // true = formulario del tutor desde la agenda: título y descripción (con
+  // texto y pictogramas), tomando día y hora del hueco o de la actividad
+  // sin selectores manuales de fecha/hora.
+  final bool tutor;
 
   const ActivityFormArgs({
     required this.studentId,
     this.activity,
     this.slot,
     this.simple = false,
+    this.tutor = false,
   });
 }
 
@@ -44,6 +50,7 @@ class ActivityFormScreen extends StatefulWidget {
   final Activity? activity;
   final DateTimeRange? slot;
   final bool simple;
+  final bool tutor;
 
   const ActivityFormScreen({
     super.key,
@@ -51,6 +58,7 @@ class ActivityFormScreen extends StatefulWidget {
     this.activity,
     this.slot,
     this.simple = false,
+    this.tutor = false,
   });
 
   @override
@@ -88,6 +96,14 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
   // true = formulario sencillo (el de la agenda del alumno).
   bool get _simple => widget.simple;
+
+  // true = formulario de tutor sobre una franja (título + descripción, sin
+  // selectores manuales de fecha y hora).
+  bool get _tutor => widget.tutor;
+
+  // En _simple y en _tutor el día y la hora vienen dados por el hueco o la
+  // actividad y no se eligen con selectores manuales.
+  bool get _fixedSchedule => _simple || _tutor;
 
   // endregion
 
@@ -179,8 +195,8 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   // Minutos desde las 00:00, para comparar dos horas.
   int _minutes(TimeOfDay t) => t.hour * 60 + t.minute;
 
-  // Cuándo es la actividad, en texto (para el formulario sencillo, donde no
-  // se puede cambiar): "07/12/26, 10:30 - 11:00".
+  // Cuándo es la actividad, en texto (cuando el horario viene fijado por la
+  // franja o por la actividad): "07/12/26, 10:30 - 11:00".
   String get _whenSummary {
     String hhmm(TimeOfDay t) =>
         '${t.hour.toString().padLeft(2, '0')}:'
@@ -207,9 +223,8 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       );
       return;
     }
-    // En el formulario sencillo el día y la hora no se tocan, así que no hay
-    // nada que comprobar.
-    if (!_simple) {
+    // Si el horario no viene fijado por la franja, se validan días y horas.
+    if (!_fixedSchedule) {
       if (_endDate.isBefore(_startDate)) {
         setState(
               () => _error = 'El día de fin no puede ser antes del de inicio.',
@@ -298,6 +313,8 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final text = theme.textTheme;
+    final showDescription = !_simple;
+    final showDateTimePickers = !_fixedSchedule;
 
     return Scaffold(
       appBar: AppBar(
@@ -321,9 +338,9 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 ),
                 const SizedBox(height: 32),
 
-                // Formulario sencillo: cuándo es la actividad, solo para
-                // verlo (no se puede cambiar).
-                if (_simple) ...[
+                // Horario fijado por la franja o actividad (sin selectores
+                // manuales de fecha ni hora).
+                if (_fixedSchedule) ...[
                   Semantics(
                     label: 'Cuándo: $_whenSummary',
                     excludeSemantics: true,
@@ -333,8 +350,8 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 ],
 
                 // Título (obligatorio): texto, pictogramas o ambos, en dos
-                // campos separados. En el formulario sencillo, un solo
-                // pictograma.
+                // campos separados. En el formulario sencillo del alumno, un
+                // solo pictograma.
                 TextField(
                   controller: _title,
                   maxLines: 1,
@@ -352,11 +369,9 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Lo que sigue (descripción, días y horas) solo está en el
-                // formulario completo.
-                if (!_simple) ...[
-                  // Descripción (opcional): texto y pictogramas, también en
-                  // dos campos separados.
+                // Descripción (opcional): texto y pictogramas en el formulario
+                // del tutor y en el completo.
+                if (showDescription) ...[
                   TextField(
                     controller: _description,
                     maxLines: 3,
@@ -373,9 +388,12 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                     onPictosChanged: (list) =>
                         setState(() => _descriptionPictos = list),
                   ),
-                  const SizedBox(height: 24),
+                  if (showDateTimePickers) const SizedBox(height: 24),
+                ],
 
-                  // Día de inicio y de fin.
+                // Selectores manuales de días y horas (solo fuera de _simple y
+                // _tutor).
+                if (showDateTimePickers) ...[
                   Row(
                     children: [
                       Expanded(

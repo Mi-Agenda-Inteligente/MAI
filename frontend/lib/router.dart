@@ -63,24 +63,33 @@ GoRouter buildRouter(Session session) {
     redirect: (context, state) {
       final loc = state.matchedLocation;
       final isPublic = _publicRoutes.contains(loc);
+      final studentHome = session.reminders ? '/home' : '/agenda';
 
       // Sin sesión: solo se puede estar en las pantallas de login.
       if (!session.loggedIn && !isPublic) return '/login';
 
       // Con sesión: no tiene sentido volver al login, vamos a su pantalla.
       // Administración -> lista de usuarios; tutores -> su inicio;
-      // alumnos -> su pantalla de inicio (próximas actividades).
+      // alumnos -> su inicio (si tiene recordatorios) o su agenda.
       if (session.loggedIn && isPublic) {
         if (session.isAdmin) return '/admin';
         if (session.isTutor) return '/tutor';
-        return '/home';
+        return studentHome;
       }
 
       // Un alumno no entra en la zona de personal.
       if (session.loggedIn &&
           !session.isStaff &&
           (loc.startsWith('/admin') || loc.startsWith('/tutor'))) {
-        return '/home';
+        return studentHome;
+      }
+
+      // Si el alumno no tiene activados los recordatorios, no puede ver /home.
+      if (session.loggedIn &&
+          !session.isStaff &&
+          !session.reminders &&
+          loc == '/home') {
+        return '/agenda';
       }
 
       // La pantalla de inicio, la agenda, la semana y las completadas del
@@ -229,7 +238,7 @@ GoRouter buildRouter(Session session) {
               if (state.extra is ActivityFormArgs) return null;
               if (session.isAdmin) return '/admin';
               if (session.isTutor) return '/tutor';
-              return '/home';
+              return session.reminders ? '/home' : '/agenda';
             },
             builder: (_, state) {
               final args = state.extra as ActivityFormArgs;
@@ -238,6 +247,7 @@ GoRouter buildRouter(Session session) {
                 activity: args.activity,
                 slot: args.slot,
                 simple: args.simple,
+                tutor: args.tutor,
               );
             },
           ),
@@ -254,13 +264,24 @@ GoRouter buildRouter(Session session) {
         builder: (_, _) => const TutorHomeScreen(),
         routes: [
           // Vista de una clase del profesor: miembros, tareas y añadir tarea.
-          // Vista de una clase del profesor: miembros, tareas y añadir tarea.
           GoRoute(
             path: 'classes/detail',
             redirect: (_, state) =>
             state.extra is String ? null : '/tutor',
             builder: (_, state) => TeacherClassScreen(
               className: state.extra as String,
+            ),
+          ),
+
+          // Agenda de un alumno del tutor. El id va en la ruta y el nombre
+          // llega en `extra`.
+          GoRoute(
+            path: 'students/:id/agenda',
+            builder: (_, state) => AgendaScreen(
+              studentId: state.pathParameters['id'],
+              // Si se recarga la página (web), `extra` se pierde.
+              // TODO: pedir el nombre a la API con el :id.
+              studentName: (state.extra as String?) ?? 'este alumno',
             ),
           ),
 

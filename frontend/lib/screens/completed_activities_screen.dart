@@ -125,6 +125,7 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
   // Contenido bajo el título: cargando, error, vacío o la lista de tarjetas.
   List<Widget> _buildList() {
     final theme = Theme.of(context);
+    final session = context.watch<Session>();
 
     if (_loading) {
       return const [
@@ -169,7 +170,11 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
     return [
       for (final activity in _completed) ...[
         // Sin botones: las tareas hechas solo se consultan.
-        ActivityCard(activity: activity),
+        ActivityCard(
+          activity: activity,
+          showText: session.showText,
+          showPictograms: session.showPictograms,
+        ),
         const SizedBox(height: 36),
       ],
     ];

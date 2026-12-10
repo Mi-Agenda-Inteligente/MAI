@@ -22,11 +22,18 @@ class Session extends ChangeNotifier {
   // entonces la API le deja crear y descartar sus propias actividades.
   bool _capable = false;
 
+  // Si se muestran pictogramas y/o texto al alumno.
+  bool _showPictograms = true;
+  bool _showText = true;
+
   // Hay sesión iniciada.
   bool get loggedIn => _user != null;
 
   // El alumno ha elegido letra grande (false para el resto de usuarios).
   bool get largeText => _personalization[largeTextKey] == true;
+
+  // El alumno tiene activados los recordatorios / pantalla de inicio.
+  bool get reminders => (_personalization[remindersKey] as bool?) ?? true;
 
   // Id del tema de color del alumno (null si no tiene o no ha entrado nadie).
   String? get themeId => _personalization[themeKey] as String?;
@@ -34,6 +41,12 @@ class Session extends ChangeNotifier {
   // El alumno es "Capaz" (independencia). Si no tiene la opción elegida o es
   // "No capaz", es false.
   bool get isCapable => _capable;
+
+  // Si se deben mostrar pictogramas.
+  bool get showPictograms => _showPictograms;
+
+  // Si se debe mostrar texto.
+  bool get showText => _showText;
 
   // Es administradora.
   bool get isAdmin => _user?.role == UserRole.admin;
@@ -72,13 +85,30 @@ class Session extends ChangeNotifier {
       _user = AppUser.fromJson(data);
       _personalization = personalizationFromApi(data);
 
-      // 4. ¿Es "Capaz"? Se mira la independencia de sus opciones de
-      // accesibilidad (true = Capaz). Sin dato, se considera no capaz.
+      // 4. Opciones de accesibilidad: independencia, pictogramas y texto.
       final accessibility = data['opciones_accesibilidad'];
-      _capable = accessibilityFromApi(
+      final parsedAccessibility = accessibilityFromApi(
         accessibility is Map<String, dynamic> ? accessibility : null,
-      )['independencia'] ==
-          AccessibilityValue.yes;
+      );
+      _capable =
+          parsedAccessibility['independencia'] == AccessibilityValue.yes;
+
+      if (_user?.role == UserRole.student) {
+        final wantPictos =
+            parsedAccessibility['alumno_pictogramas'] != AccessibilityValue.no;
+        final wantText =
+            parsedAccessibility['alumno_texto'] != AccessibilityValue.no;
+        if (!wantPictos && !wantText) {
+          _showPictograms = true;
+          _showText = true;
+        } else {
+          _showPictograms = wantPictos;
+          _showText = wantText;
+        }
+      } else {
+        _showPictograms = true;
+        _showText = true;
+      }
 
       // Avisa al router para que redirija.
       notifyListeners();
@@ -99,6 +129,8 @@ class Session extends ChangeNotifier {
     _user = null;
     _personalization = const {};
     _capable = false;
+    _showPictograms = true;
+    _showText = true;
     notifyListeners();
   }
 

@@ -143,21 +143,22 @@ const themeKey = 'tema';
 // grande, false = normal.
 const largeTextKey = 'tamano_letra';
 
+// Clave de recordatorios / pantalla de inicio (columna recordatorio, BOOLEAN):
+// true = muestra la pantalla de inicio con recordatorios, false = la oculta.
+const remindersKey = 'recordatorio';
+
 // Cuánto se amplía el texto de toda la app con la letra grande (1.0 = normal).
 const largeTextScale = 1.3;
 
 // Personalización (pantalla a la que también tendrá acceso el alumno).
-// De momento se pueden elegir el confeti, el tamaño de letra y el tema; el
-// resto la pantalla solo las enseña: se irán implementando una a una. Las
-// claves son las columnas de
-// Opciones_Personalizacion en la BD, y la API las guarda y devuelve dentro de
-// `opciones_personalizacion` (un objeto aparte del de accesibilidad). Ojo con
-// los tipos: en la BD `tamano_letra` es BOOLEAN y `tema` es TEXT.
+// Las claves son las columnas de Opciones_Personalizacion en la BD, y la API
+// las guarda y devuelve dentro de `opciones_personalizacion` (un objeto aparte
+// del de accesibilidad).
 const personalizationOptions = [
   AccessibilityOption(key: confettiKey, label: 'Confeti'),
   AccessibilityOption(key: largeTextKey, label: 'Tamaño de letra'),
   AccessibilityOption(key: themeKey, label: 'Tema'),
-  AccessibilityOption(key: 'recordatorio', label: 'Recordatorios'),
+  AccessibilityOption(key: remindersKey, label: 'Recordatorios'),
 ];
 
 // endregion
@@ -214,18 +215,16 @@ Map<String, AccessibilityValue> accessibilityFromApi(
 
 // endregion
 
-// Lee las opciones de personalización que se pueden elegir (de momento, el
-// confeti, el tamaño de letra y el tema) de lo que devuelve GET /users/{id}.
+// Lee las opciones de personalización de lo que devuelve GET /users/{id}.
 // La API las devuelve dentro de `opciones_personalizacion`; por si algún día
 // las pusiera en el otro objeto, también se mira en `opciones_accesibilidad`.
-// Solo salen en el mapa las que vienen con valor y con el tipo correcto:
-// confeti y tamaño de letra son true/false y el tema es un texto.
+// Solo salen en el mapa las que vienen con valor y con el tipo correcto.
 Map<String, dynamic> personalizationFromApi(Map<String, dynamic>? userJson) {
   final result = <String, dynamic>{};
   for (final group in ['opciones_personalizacion', 'opciones_accesibilidad']) {
     final json = userJson?[group];
     if (json is! Map<String, dynamic>) continue;
-    for (final key in [confettiKey, largeTextKey]) {
+    for (final key in [confettiKey, largeTextKey, remindersKey]) {
       final value = json[key];
       if (value is bool) result.putIfAbsent(key, () => value);
     }

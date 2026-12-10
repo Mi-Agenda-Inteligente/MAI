@@ -18,15 +18,15 @@ class PersonalizationArgs {
   final String confirmLabel;
 
   // Se ejecuta al confirmar, con las opciones de personalización elegidas
-  // aquí (confeti, tamaño de letra y tema). La pantalla de accesibilidad ya les
-  // suma las suyas antes de llamar a quien abrió el flujo. Si algo falla debe
-  // lanzar una ApiException: su mensaje se muestra en pantalla.
+  // aquí (confeti, tamaño de letra, tema y recordatorios). La pantalla de
+  // accesibilidad ya les suma las suyas antes de llamar a quien abrió el flujo.
+  // Si algo falla debe lanzar una ApiException: su mensaje se muestra en pantalla.
   final Future<void> Function(Map<String, dynamic> options) onConfirm;
 
   // Valores con los que arranca la pantalla, por clave de opción (por ejemplo,
   // {"confeti": false, "tema": "verde"}). Se usa al editar un alumno que ya
   // los tiene guardados. Si es null, o falta una clave, se usa el valor por
-  // defecto (confeti desactivado, letra normal, tema azul).
+  // defecto (confeti desactivado, letra normal, tema azul, recordatorios activos).
   final Map<String, dynamic>? initialPersonalization;
 
   const PersonalizationArgs({
@@ -43,8 +43,6 @@ class PersonalizationArgs {
 // Aquí se confirma: se crea la cuenta o se guardan los cambios.
 // Es la parte a la que también tendrá acceso el propio alumno (pendiente de
 // hacer cuando exista su pantalla de inicio).
-// De momento se pueden elegir el confeti, el tamaño de letra y el tema; el
-// resto se muestran con "Próximamente".
 // Al confirmar se cierra devolviendo `true`; con "Atrás" se vuelve a
 // accesibilidad sin perder lo elegido.
 class StudentPersonalizationScreen extends StatefulWidget {
@@ -69,11 +67,15 @@ class _StudentPersonalizationScreenState
 
   // Confeti al completar una tarea. Por defecto, desactivado.
   late bool _confetti =
-      widget.args.initialPersonalization?[confettiKey] ?? false;
+      (widget.args.initialPersonalization?[confettiKey] as bool?) ?? false;
 
   // Letra grande en toda la app. Por defecto, tamaño normal.
   late bool _largeText =
-      widget.args.initialPersonalization?[largeTextKey] ?? false;
+      (widget.args.initialPersonalization?[largeTextKey] as bool?) ?? false;
+
+  // Recordatorios / pantalla de inicio. Por defecto, activado.
+  late bool _reminders =
+      (widget.args.initialPersonalization?[remindersKey] as bool?) ?? true;
 
   // Tema de color (id de `appThemes`). Por defecto, el azul.
   late String _themeId = themeById(
@@ -95,11 +97,11 @@ class _StudentPersonalizationScreenState
     final session = context.read<Session>();
 
     try {
-      // TODO: añadir aquí el resto de opciones cuando se puedan elegir.
       await widget.args.onConfirm({
         confettiKey: _confetti,
         largeTextKey: _largeText,
         themeKey: _themeId,
+        remindersKey: _reminders,
       });
       if (!mounted) return;
       context.pop(true);
@@ -134,8 +136,7 @@ class _StudentPersonalizationScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Personalización de ${widget.args.username}. Las opciones '
-                        'que ponen "Próximamente" todavía no se pueden elegir.',
+                    'Personalización de ${widget.args.username}.',
                     style: theme.textTheme.bodyLarge,
                   ),
                   const SizedBox(height: 24),
@@ -171,12 +172,8 @@ class _StudentPersonalizationScreenState
     );
   }
 
-  // Una opción: su nombre a la izquierda y, a la derecha, su control. Las que
-  // todavía no se pueden elegir avisan de ello (aquí irá el control de cada
-  // una cuando se implemente).
+  // Una opción: su nombre a la izquierda y, a la derecha, su control.
   Widget _buildOption(AccessibilityOption option) {
-    final theme = Theme.of(context);
-
     final Widget control = switch (option.key) {
       confettiKey => _buildSwitch(
         label: option.label,
@@ -193,7 +190,14 @@ class _StudentPersonalizationScreenState
         onChanged: (v) => setState(() => _largeText = v),
       ),
       themeKey => _buildThemeDropdown(option.label),
-      _ => Text('Próximamente', style: theme.textTheme.bodyLarge),
+      remindersKey => _buildSwitch(
+        label: option.label,
+        value: _reminders,
+        onText: 'Activado',
+        offText: 'Desactivado',
+        onChanged: (v) => setState(() => _reminders = v),
+      ),
+      _ => const SizedBox.shrink(),
     };
 
     return Padding(
@@ -202,7 +206,10 @@ class _StudentPersonalizationScreenState
         children: [
           Expanded(
             flex: 2,
-            child: Text(option.label, style: theme.textTheme.titleMedium),
+            child: Text(
+              option.label,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(flex: 3, child: control),

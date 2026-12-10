@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
+import '../widgets/task_pictos.dart';
 import 'activity_form_screen.dart';
 
 // Pantalla de inicio del alumno: lo primero que ve al entrar en la app.
@@ -169,7 +170,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                   // Añadir actividad solo se ofrece a los alumnos "Capaces".
                   if (session.isCapable) ...[
                     const SizedBox(height: 24),
-                    _buildButton('Añadir actividad', _createTask),
+                    _buildAddButton(
+                      showText: session.showText,
+                      showPictos: session.showPictograms,
+                    ),
                   ],
                 ],
               ),
@@ -266,15 +270,29 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     ];
   }
 
-  // Botón grande, a todo lo ancho (64 px de alto).
-  Widget _buildButton(String label, VoidCallback onPressed) {
+  // Botón grande con pictograma de ARASAAC y/o texto.
+  Widget _buildAddButton({
+    required bool showText,
+    required bool showPictos,
+  }) {
     return FilledButton(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(64),
         textStyle: Theme.of(context).textTheme.titleLarge,
       ),
-      onPressed: onPressed,
-      child: Text(label),
+      onPressed: _createTask,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showPictos)
+            const TaskPictoImage(
+              TaskPicto('Añadir', search: 'añadir'),
+              size: 36,
+            ),
+          if (showPictos && showText) const SizedBox(width: 12),
+          if (showText || !showPictos) const Text('Añadir actividad'),
+        ],
+      ),
     );
   }
 
@@ -284,11 +302,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 // region Actividad próxima
 
 // Una actividad de la lista: la hora en un recuadro pastel y debajo UN solo
-// recuadro con los pictogramas a la izquierda y el título a la derecha (como
-// en el boceto). Solo se dibuja lo que la actividad tiene:
-//  - sin pictogramas, el texto ocupa todo el recuadro;
-//  - sin título escrito, los pictogramas ocupan todo el recuadro;
-//  - si no hay ni una cosa ni la otra, un texto genérico.
+// recuadro con los pictogramas y/o el título según la configuración del
+// alumno.
 class _UpcomingItem extends StatelessWidget {
   final Activity activity;
 
@@ -301,14 +316,22 @@ class _UpcomingItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final session = context.watch<Session>();
 
-    final hasText = activity.title.isNotEmpty;
-    final hasPicto = activity.titlePictos.isNotEmpty;
+    final showText = session.showText;
+    final showPictos = session.showPictograms;
+
+    final hasText = showText && activity.title.isNotEmpty;
+    final hasPicto = showPictos && activity.titlePictos.isNotEmpty;
+    final needsDefaultPicto = showPictos && !hasPicto;
+    final needsTextFallback = !hasText && !hasPicto && !needsDefaultPicto;
+
+    final spokenLabel = activity.title.isNotEmpty ? activity.title : 'Actividad';
 
     // Los lectores de pantalla leen la hora y el título juntos.
     return Semantics(
       container: true,
-      label: '$when. ${hasText ? activity.title : 'Actividad'}',
+      label: '$when. $spokenLabel',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,14 +343,27 @@ class _UpcomingItem extends StatelessWidget {
                 color: scheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
-                when,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showPictos)
+                    const TaskPictoImage(
+                      TaskPicto('Hora', search: 'reloj'),
+                      size: 28,
+                    ),
+                  if (showPictos && showText) const SizedBox(width: 8),
+                  if (showText || !showPictos)
+                    Text(
+                      when,
+                      style:
+                      text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
 
-            // Un único recuadro para pictogramas y título.
+            // Un único recuadro para pictogramas y/o título.
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
@@ -339,35 +375,39 @@ class _UpcomingItem extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Pictogramas del título (todos; si no caben, bajan de
-                  // línea). Ocupan un tercio del ancho si hay también texto.
                   if (hasPicto)
                     Flexible(
-                      flex: 1,
+                      flex: hasText ? 1 : 0,
                       child: Wrap(
                         spacing: 12,
                         runSpacing: 12,
                         children: [
                           for (final id in activity.titlePictos)
-                          // Tamaño fijo, para que el indicador de carga no
-                          // cambie el hueco mientras llega la imagen.
                             SizedBox(
                               width: 72,
                               height: 72,
-                              child: PictoImage(
-                                picto: Picto.fromId(id),
-                                size: 72,
+                              child: Image.network(
+                                TaskPicto.urlFor(id),
+                                width: 72,
+                                height: 72,
+                                fit: BoxFit.contain,
                               ),
                             ),
                         ],
                       ),
+                    )
+                  else if (needsDefaultPicto)
+                    const TaskPictoImage(
+                      TaskPicto('Actividad', search: 'tarea'),
+                      size: 72,
                     ),
-                  if (hasPicto && hasText) const SizedBox(width: 16),
 
-                  // Título escrito. Sin límite de líneas: nunca se corta.
+                  if ((hasPicto || needsDefaultPicto) && hasText)
+                    const SizedBox(width: 16),
+
                   if (hasText)
                     Expanded(
-                      flex: 2,
+                      flex: (hasPicto || needsDefaultPicto) ? 2 : 1,
                       child: Text(
                         activity.title,
                         textAlign: TextAlign.center,
@@ -375,8 +415,7 @@ class _UpcomingItem extends StatelessWidget {
                       ),
                     ),
 
-                  // Sin nada de nada, un texto genérico.
-                  if (!hasText && !hasPicto)
+                  if (needsTextFallback)
                     Expanded(
                       child: Text(
                         'Actividad',

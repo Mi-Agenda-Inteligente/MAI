@@ -5,14 +5,19 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="0a913c88-6c11-4723-8cd0-2dedabafa59e" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/frontend/lib/screens/class_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/frontend/lib/utils/class_utils.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/SQL/creacionTablas.sql" beforeDir="false" afterPath="$PROJECT_DIR$/SQL/creacionTablas.sql" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/lib/models/app_user.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/models/app_user.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/models/accessibility_personalization_options.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/models/accessibility_personalization_options.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/router.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/router.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/activities_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/activities_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/activity_form_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/activity_form_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/agenda_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/agenda_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/completed_activities_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/completed_activities_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/student_accessibility_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/student_accessibility_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/student_home_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/student_home_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/student_personalization_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/student_personalization_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/tutor_home_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/tutor_home_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/users_list_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/users_list_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/state/session.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/state/session.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/widgets/student_shell.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/widgets/student_shell.dart" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

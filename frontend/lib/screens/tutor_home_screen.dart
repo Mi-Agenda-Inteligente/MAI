@@ -21,8 +21,9 @@ import '../state/session.dart';
 import '../utils/class_utils.dart';
 import 'student_accessibility_screen.dart';
 
-// Inicio del tutor (profesor o familiar): lista de sus alumnos y, si es
-// profesor, apartado con sus clases debajo.
+// Inicio del tutor (profesor o familiar): lista de sus alumnos (con acceso a
+// su agenda/tareas y, si es profesor, a sus opciones de accesibilidad y
+// personalización, HU-36) y, si es profesor, apartado con sus clases debajo.
 class TutorHomeScreen extends StatefulWidget {
   const TutorHomeScreen({super.key});
 
@@ -33,9 +34,17 @@ class TutorHomeScreen extends StatefulWidget {
 class _TutorHomeScreenState extends State<TutorHomeScreen> {
   // region Estado
 
+  // Alumnos del tutor, cargados de la API.
   List<AppUser> _students = [];
+
+  // Mientras carga se muestra una ruedecita.
   bool _loading = true;
+
+  // Mensaje de error si falla la carga (null = sin error).
   String? _error;
+
+  // true mientras se piden las opciones de un alumno para editarlas (se
+  // bloquean los botones "Opciones" para no abrir dos veces).
   bool _openingOptions = false;
 
   // endregion
@@ -52,6 +61,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
 
   // region Carga de datos
 
+  // Pide los alumnos a GET /alum. El formato es el mismo que el de GET /users.
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -66,6 +76,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
+      // Si la sesión caducó, se cierra y el router vuelve al login.
       if (e.isUnauthorized) context.read<Session>().logout();
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -99,6 +110,8 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     return list;
   }
 
+  // Abre el formulario de alta de alumnos (HU-59). Si se creó la cuenta,
+  // el formulario devuelve true y se avisa de que falta la asignación.
   Future<void> _addStudent() async {
     final created = await context.push<bool>('/tutor/users/new');
     if (created == true && mounted) {
@@ -131,6 +144,10 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     }
   }
 
+  // Edita las opciones de un alumno (HU-36). Pide sus datos a GET /users/{id}
+  // (la API lo permite a un tutor del alumno) y abre la pantalla de
+  // accesibilidad con los valores actuales. Al confirmar en la de
+  // personalización, se guardan todas las opciones a la vez.
   Future<void> _editOptions(AppUser student) async {
     final session = context.read<Session>();
     final api = session.api;
@@ -144,6 +161,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
       if (!mounted) return;
       setState(() => _openingOptions = false);
       _showMessage(e.message, error: true);
+      // Si la sesión caducó, se cierra y el router vuelve al login.
       if (e.isUnauthorized) session.logout();
       return;
     }
@@ -158,10 +176,13 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
       extra: AccessibilityArgs(
         username: student.username,
         confirmLabel: 'Guardar cambios',
+        // Se ven las opciones guardadas; las que el alumno aún no tenga
+        // salen en "Vacío" para que las elija.
         initialValues: accessibilityFromApi(
           accessibility is Map<String, dynamic> ? accessibility : null,
         ),
         initialPersonalization: personalizationFromApi(data),
+        // Si falla, la ApiException la muestra la pantalla de personalización.
         onConfirm: (options) =>
             api.updateUser(student.id, accessibilityOptions: options),
       ),
@@ -172,6 +193,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     }
   }
 
+  // Aviso en la parte de abajo de la pantalla (verde = bien, rojo = error).
   void _showMessage(String message, {bool error = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -208,6 +230,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          // Cierra la sesión y el router vuelve al login.
           TextButton(onPressed: session.logout, child: const Text('Salir')),
         ],
       ),
@@ -272,6 +295,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
               header: true,
               child: Text('Tus alumnos', style: text.titleLarge),
             ),
+            // Solo los profesores pueden crear cuentas de alumnos (HU-59).
             if (session.isTeacher)
               FilledButton.icon(
                 onPressed: _addStudent,
@@ -333,9 +357,15 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
 
 // region Tarjeta de alumno
 
+// Una tarjeta de la lista: datos a la izquierda y los botones "Opciones" (solo
+// profesores) y "Agenda" / "Tareas" a la derecha.
 class _StudentCard extends StatelessWidget {
   final AppUser student;
+
+  // Si se ve el botón "Opciones" (solo para profesores).
   final bool showOptions;
+
+  // Qué hacer al pulsar "Opciones". Si es null, el botón se ve desactivado.
   final VoidCallback? onOptions;
 
   const _StudentCard({
@@ -353,6 +383,7 @@ class _StudentCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
+        // Pastel y sin contorno, igual que las tarjetas del listado de usuarios.
         color: scheme.primaryContainer.withAlpha(110),
         borderRadius: BorderRadius.circular(20),
       ),
@@ -374,10 +405,21 @@ class _StudentCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
+          // Opciones de accesibilidad y personalización del alumno (HU-36).
           if (showOptions) ...[
             TextButton(onPressed: onOptions, child: const Text('Opciones')),
             const SizedBox(width: 8),
           ],
+          // Abre la agenda del alumno (el nombre viaja en `extra`).
+          FilledButton.tonal(
+            onPressed: () => context.go(
+              '/tutor/students/${student.id}/agenda',
+              extra: student.username,
+            ),
+            child: const Text('Agenda'),
+          ),
+          const SizedBox(width: 8),
+          // Abre las tareas del alumno (el nombre viaja en `extra`).
           FilledButton.tonal(
             onPressed: () => context.go(
               '/tutor/students/${student.id}/activities',

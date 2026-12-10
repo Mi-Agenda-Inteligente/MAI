@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import '../state/session.dart';
 
 // Marco de las pantallas del alumno: una barra superior con "Salir", la
-// pantalla de cada pestaña (`child`) y, debajo, una barra fija con cuatro
-// apartados:
-//  - Inicio (/home): sus próximas actividades.
+// pantalla de cada pestaña (`child`) y, debajo, una barra fija con los
+// apartados activos según su configuración:
+//  - Inicio (/home): sus próximas actividades / recordatorios (si está activo).
 //  - Hoy (/agenda): el día de hoy por franjas.
 //  - Semana (/week): un día cada vez, de lunes a domingo.
 //  - Completadas (/activities/completed): tareas ya hechas.
@@ -23,32 +23,53 @@ class StudentShell extends StatelessWidget {
 
   const StudentShell({super.key, required this.path, required this.child});
 
-  // region Pestañas
-
-  // Ruta de cada pestaña, en el orden de la barra.
-  static const _paths = [
-    '/home',
-    '/agenda',
-    '/week',
-    '/activities/completed',
-  ];
-
-  // Pestaña marcada según la ruta.
-  int get _index {
-    if (path.startsWith('/agenda')) return 1;
-    if (path.startsWith('/week')) return 2;
-    if (path.startsWith('/activities/completed')) return 3;
-    return 0;
-  }
-
-  // endregion
-
   // region Interfaz
 
   @override
   Widget build(BuildContext context) {
+    final session = context.watch<Session>();
+    final showHome = session.reminders;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+
+    final items = <({String route, NavigationDestination destination})>[
+      if (showHome)
+        (
+        route: '/home',
+        destination: const NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: 'Inicio',
+        ),
+        ),
+      (
+      route: '/agenda',
+      destination: const NavigationDestination(
+        icon: Icon(Icons.today_outlined),
+        selectedIcon: Icon(Icons.today),
+        label: 'Hoy',
+      ),
+      ),
+      (
+      route: '/week',
+      destination: const NavigationDestination(
+        icon: Icon(Icons.calendar_view_week_outlined),
+        selectedIcon: Icon(Icons.calendar_view_week),
+        label: 'Semana',
+      ),
+      ),
+      (
+      route: '/activities/completed',
+      destination: const NavigationDestination(
+        icon: Icon(Icons.check_circle_outline),
+        selectedIcon: Icon(Icons.check_circle),
+        label: 'Completadas',
+      ),
+      ),
+    ];
+
+    int selectedIndex = items.indexWhere((item) => path.startsWith(item.route));
+    if (selectedIndex < 0) selectedIndex = 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -83,31 +104,10 @@ class StudentShell extends StatelessWidget {
           ),
         ),
         child: NavigationBar(
-          selectedIndex: _index,
+          selectedIndex: selectedIndex,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          onDestinationSelected: (i) => context.go(_paths[i]),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Inicio',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.today_outlined),
-              selectedIcon: Icon(Icons.today),
-              label: 'Hoy',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.calendar_view_week_outlined),
-              selectedIcon: Icon(Icons.calendar_view_week),
-              label: 'Semana',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.check_circle_outline),
-              selectedIcon: Icon(Icons.check_circle),
-              label: 'Completadas',
-            ),
-          ],
+          onDestinationSelected: (i) => context.go(items[i].route),
+          destinations: [for (final item in items) item.destination],
         ),
       ),
     );

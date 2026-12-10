@@ -6,33 +6,50 @@ import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/discard_activity_dialogs.dart';
+import '../widgets/task_pictos.dart';
 import 'activity_form_screen.dart';
 
-// Agenda del alumno. Se abre desde la barra de abajo (StudentShell) y hay una
-// ruta para cada pestaña:
+// Agenda del alumno. En la vista de alumno se abre desde la barra de abajo
+// (StudentShell) con una ruta para cada pestaña:
 //  - HOY (/agenda): el día de hoy dividido en franjas de media hora.
 //  - SEMANA (/week): un día cada vez (Lunes, Martes...), con flechas para
 //    pasar de un día al siguiente.
-// En las dos, el botón "Añadir actividad" (solo para alumnos "Capaces") pasa
-// al modo AÑADIR (?mode=add en la ruta): cada franja vacía tiene un hueco
-// "Añadir actividad" que abre el formulario sencillo con el día y la hora de
-// ese hueco. El modo lo manda la ruta, así que el botón de inicio también
-// puede abrir la agenda directamente en él (/agenda?mode=add).
+// También puede abrirla un tutor para consultar la agenda de un alumno
+// concreto (pasando `studentId` y `studentName`), pudiendo alternar entre
+// Hoy y Semana y crearle tareas en los huecos libres.
+// En la vista de alumno, el botón "Añadir actividad" (solo para alumnos
+// "Capaces") pasa al modo AÑADIR (?mode=add en la ruta): cada franja vacía
+// tiene un hueco "Añadir actividad" que abre el formulario sencillo con el
+// día y la hora de ese hueco.
 // No tiene scroll: las franjas se ven de pocas en pocas y las flechas de
 // arriba y abajo suben y bajan por las horas del día, de franja en franja.
 // Cada actividad lleva a su lado tres botones: marcarla como hecha,
 // editarla o descartarla.
 class AgendaScreen extends StatefulWidget {
-  // false = pestaña Hoy; true = pestaña Semana.
+  // false = pestaña Hoy; true = pestaña Semana (valor inicial).
   final bool week;
 
   // true = modo Añadir (solo si el alumno es Capaz). Lo manda la ruta con
   // ?mode=add.
   final bool adding;
 
-  const AgendaScreen({super.key, this.week = false, this.adding = false});
+  // Si viene, se muestra la agenda de este alumno (vista de tutor). Si no,
+  // la del usuario que ha iniciado sesión (vista de alumno).
+  final String? studentId;
+
+  // Nombre del alumno cuando lo consulta un tutor.
+  final String? studentName;
+
+  const AgendaScreen({
+    super.key,
+    this.week = false,
+    this.adding = false,
+    this.studentId,
+    this.studentName,
+  });
 
   @override
   State<AgendaScreen> createState() => _AgendaScreenState();
@@ -78,12 +95,25 @@ class _AgendaScreenState extends State<AgendaScreen>
   // Mensaje de error si falla la carga (null = sin error).
   String? _error;
 
-  // Pestaña Semana: se ve un día elegido, con su cabecera de semana.
-  bool get _week => widget.week;
+  // Modo Semana activo. En vista de alumno sigue `widget.week`; en vista de
+  // tutor permite alternar entre Hoy y Semana sin salir de la agenda del
+  // alumno.
+  late bool _weekMode;
 
-  // Modo añadir: se ven los huecos para crear actividades. Solo para los
-  // alumnos "Capaces", aunque la ruta lo pida.
-  bool get _adding => widget.adding && context.read<Session>().isCapable;
+  bool get _week => _tutorView ? _weekMode : widget.week;
+
+  // ¿La está consultando un tutor sobre un alumno concreto?
+  bool get _tutorView => widget.studentId != null;
+
+  // Modo añadir activado cuando la está viendo un tutor.
+  bool _tutorAdding = false;
+
+  // Modo añadir: se ven los huecos para crear actividades. En vista de tutor
+  // depende de `_tutorAdding`; en vista de alumno, solo para "Capaces" si la
+  // ruta lo pide.
+  bool get _adding => _tutorView
+      ? _tutorAdding
+      : (widget.adding && context.read<Session>().isCapable);
 
   // Día que se ve en la pestaña Semana. En Hoy no se usa: siempre se enseña
   // el día de hoy, calculado en el momento.
@@ -93,8 +123,9 @@ class _AgendaScreenState extends State<AgendaScreen>
   int _firstSlot = 0;
   int _visible = 3;
 
-  // Alumno que ha entrado.
-  String? get _studentId => context.read<Session>().user?.id;
+  // Alumno del que se consultan las actividades.
+  String? get _studentId =>
+      widget.studentId ?? context.read<Session>().user?.id;
 
   // Hoy, sin hora.
   DateTime get _today {
@@ -119,6 +150,7 @@ class _AgendaScreenState extends State<AgendaScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _weekMode = widget.week;
     _day = _today;
     // Se empieza viendo la franja actual.
     _firstSlot = _nowSlot;
@@ -257,7 +289,22 @@ class _AgendaScreenState extends State<AgendaScreen>
   void _goAdd() => context.go(_week ? '/week?mode=add' : '/agenda?mode=add');
 
   // Sale del modo añadir y vuelve a la misma pestaña normal.
-  void _exitAdd() => context.go(_week ? '/week' : '/agenda');
+  void _exitAdd() {
+    if (_tutorView) {
+      setState(() => _tutorAdding = false);
+      return;
+    }
+    context.go(_week ? '/week' : '/agenda');
+  }
+
+  // Activa el modo añadir en la vista de tutor.
+  void _enterTutorAdd() => setState(() => _tutorAdding = true);
+
+  // Cambia entre Hoy y Semana en la vista de tutor.
+  void _setTutorWeek(bool week) => setState(() {
+    _weekMode = week;
+    if (week) _day = _today;
+  });
 
   // Flecha de la izquierda (-1) o de la derecha (+1) en la pestaña Semana.
   void _moveDay(int delta) => setState(
@@ -269,8 +316,8 @@ class _AgendaScreenState extends State<AgendaScreen>
     _firstSlot = (_firstSlot + direction).clamp(0, _slotsPerDay - _visible);
   });
 
-  // Pulsar un hueco libre: abre el formulario sencillo con el día y la hora
-  // de ese hueco. La actividad dura una franja. Al volver se recarga.
+  // Pulsar un hueco libre: abre el formulario con el día y la hora de ese
+  // hueco. Al volver se recarga.
   Future<void> _addAt(int slot) async {
     final id = _studentId;
     if (id == null) return;
@@ -296,7 +343,8 @@ class _AgendaScreenState extends State<AgendaScreen>
       extra: ActivityFormArgs(
         studentId: id,
         slot: DateTimeRange(start: start, end: end),
-        simple: true,
+        simple: !_tutorView,
+        tutor: _tutorView,
       ),
     );
     if (saved == true && mounted) _load();
@@ -362,8 +410,7 @@ class _AgendaScreenState extends State<AgendaScreen>
     }
   }
 
-  // Abre el formulario sencillo con la actividad ya rellena: solo se puede
-  // cambiar el título y el pictograma, el día y la hora se quedan. Si se
+  // Abre el formulario con la actividad ya rellena para editarla. Si se
   // guardó, el formulario devuelve true y aquí se recarga la agenda.
   Future<void> _editActivity(Activity activity) async {
     final id = _studentId;
@@ -373,7 +420,8 @@ class _AgendaScreenState extends State<AgendaScreen>
       extra: ActivityFormArgs(
         studentId: id,
         activity: activity,
-        simple: true,
+        simple: !_tutorView,
+        tutor: _tutorView,
       ),
     );
     if (saved == true && mounted) _load();
@@ -453,7 +501,10 @@ class _AgendaScreenState extends State<AgendaScreen>
 
   @override
   Widget build(BuildContext context) {
-    final buttons = _buildButtons();
+    final session = context.watch<Session>();
+    final showText = _tutorView ? true : session.showText;
+    final showPictos = _tutorView ? true : session.showPictograms;
+    final buttons = _buildButtons(showText: showText, showPictos: showPictos);
 
     // En el modo añadir, el gesto de volver sale del modo (no de la agenda).
     return PopScope(
@@ -462,6 +513,12 @@ class _AgendaScreenState extends State<AgendaScreen>
         if (!didPop) _exitAdd();
       },
       child: Scaffold(
+        appBar: _tutorView
+            ? AppBar(
+          leadingWidth: AppBackButton.width,
+          leading: AppBackButton(onPressed: () => context.go('/tutor')),
+        )
+            : null,
         body: SafeArea(
           child: Align(
             alignment: Alignment.topCenter,
@@ -471,14 +528,23 @@ class _AgendaScreenState extends State<AgendaScreen>
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                 child: Column(
                   children: [
-                    _buildHeader(),
+                    if (_tutorView) ...[
+                      _buildTutorModeSwitch(),
+                      const SizedBox(height: 12),
+                    ],
+                    _buildHeader(showText: showText, showPictos: showPictos),
                     const SizedBox(height: 8),
                     _buildArrow(
                       up: true,
                       enabled: _firstSlot > 0,
                     ),
                     const SizedBox(height: 8),
-                    Expanded(child: _buildGrid()),
+                    Expanded(
+                      child: _buildGrid(
+                        showText: showText,
+                        showPictos: showPictos,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     _buildArrow(
                       up: false,
@@ -498,8 +564,32 @@ class _AgendaScreenState extends State<AgendaScreen>
     );
   }
 
-  // Cabecera: "HOY" o, en la semana, el día con sus flechas.
-  Widget _buildHeader() {
+  // Selector entre vista de Hoy y vista de Semana cuando lo consulta un tutor.
+  Widget _buildTutorModeSwitch() {
+    return SegmentedButton<bool>(
+      segments: const [
+        ButtonSegment<bool>(
+          value: false,
+          icon: Icon(Icons.today),
+          label: Text('Hoy'),
+        ),
+        ButtonSegment<bool>(
+          value: true,
+          icon: Icon(Icons.calendar_view_week),
+          label: Text('Semana'),
+        ),
+      ],
+      selected: {_week},
+      onSelectionChanged: (selection) => _setTutorWeek(selection.first),
+    );
+  }
+
+  // Cabecera: "HOY" o, en la semana, el día con sus flechas. Si lo ve un
+  // tutor, indica también el alumno. Incluye pictograma de ARASAAC.
+  Widget _buildHeader({
+    required bool showText,
+    required bool showPictos,
+  }) {
     final text = Theme.of(context).textTheme;
     const weekdays = [
       'Lunes',
@@ -511,28 +601,50 @@ class _AgendaScreenState extends State<AgendaScreen>
       'Domingo',
     ];
 
+    final headerPicto = _week
+        ? const TaskPicto('Semana', search: 'calendario')
+        : const TaskPicto('Hoy', search: 'hoy');
+
     if (!_week) {
       return Semantics(
         header: true,
         child: Column(
           children: [
-            Text(
-              'HOY',
-              style: text.headlineLarge,
-              textAlign: TextAlign.center,
+            if (_tutorView && showText)
+              Text(
+                'Agenda de ${widget.studentName ?? 'este alumno'}',
+                style: text.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (showPictos) TaskPictoImage(headerPicto, size: 44),
+                if (showPictos && (showText || !showPictos))
+                  const SizedBox(width: 10),
+                if (showText || !showPictos)
+                  Text(
+                    'HOY',
+                    style: text.headlineLarge,
+                    textAlign: TextAlign.center,
+                  ),
+              ],
             ),
-            Text(
-              ApiClient.formatDate(_today),
-              style: text.titleMedium,
-              textAlign: TextAlign.center,
-            ),
+            if (showText)
+              Text(
+                ApiClient.formatDate(_today),
+                style: text.titleMedium,
+                textAlign: TextAlign.center,
+              ),
           ],
         ),
       );
     }
 
     // La semana en la que estamos, de lunes a domingo.
-    final monday = DateTime(_day.year, _day.month, _day.day - (_day.weekday - 1));
+    final monday =
+    DateTime(_day.year, _day.month, _day.day - (_day.weekday - 1));
     final sunday = DateTime(monday.year, monday.month, monday.day + 6);
 
     return Row(
@@ -550,22 +662,40 @@ class _AgendaScreenState extends State<AgendaScreen>
             liveRegion: true,
             child: Column(
               children: [
-                Text(
-                  weekdays[_day.weekday - 1],
-                  style: text.headlineLarge,
-                  textAlign: TextAlign.center,
+                if (_tutorView && showText)
+                  Text(
+                    'Agenda de ${widget.studentName ?? 'este alumno'}',
+                    style: text.titleMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (showPictos) TaskPictoImage(headerPicto, size: 44),
+                    if (showPictos && (showText || !showPictos))
+                      const SizedBox(width: 10),
+                    if (showText || !showPictos)
+                      Text(
+                        weekdays[_day.weekday - 1],
+                        style: text.headlineLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                  ],
                 ),
-                Text(
-                  ApiClient.formatDate(_day),
-                  style: text.titleMedium,
-                  textAlign: TextAlign.center,
-                ),
-                Text(
-                  'Semana del ${ApiClient.formatDate(monday)} '
-                      'al ${ApiClient.formatDate(sunday)}',
-                  style: text.bodyMedium,
-                  textAlign: TextAlign.center,
-                ),
+                if (showText) ...[
+                  Text(
+                    ApiClient.formatDate(_day),
+                    style: text.titleMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  Text(
+                    'Semana del ${ApiClient.formatDate(monday)} '
+                        'al ${ApiClient.formatDate(sunday)}',
+                    style: text.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
             ),
           ),
@@ -603,7 +733,10 @@ class _AgendaScreenState extends State<AgendaScreen>
   }
 
   // Rejilla de franjas con las actividades colocadas donde les toca.
-  Widget _buildGrid() {
+  Widget _buildGrid({
+    required bool showText,
+    required bool showPictos,
+  }) {
     final theme = Theme.of(context);
     final adding = _adding;
 
@@ -714,6 +847,8 @@ class _AgendaScreenState extends State<AgendaScreen>
                     height: slotH - 8,
                     child: _AddSlotButton(
                       time: _slotLabel(first + i),
+                      showText: showText,
+                      showPictos: showPictos,
                       onTap: () => _addAt(first + i),
                     ),
                   ),
@@ -732,6 +867,8 @@ class _AgendaScreenState extends State<AgendaScreen>
                   ),
                   child: _ActivityBlock(
                     activity: seg.activity,
+                    showText: showText,
+                    showPictograms: showPictos,
                     onDone: () => _markDone(seg.activity),
                     onEdit: () => _editActivity(seg.activity),
                     onDiscard: () => _discard(seg.activity),
@@ -743,28 +880,81 @@ class _AgendaScreenState extends State<AgendaScreen>
     );
   }
 
-  // El botón de abajo, según el modo. Crear actividades solo se ofrece a los
-  // alumnos "Capaces" (independencia); para el resto no hay ningún botón.
-  List<Widget> _buildButtons() {
+  // El botón de abajo, según el modo. En vista de tutor permite activar o
+  // cerrar el modo añadir; en vista de alumno requiere ser "Capaz".
+  List<Widget> _buildButtons({
+    required bool showText,
+    required bool showPictos,
+  }) {
+    if (_tutorView) {
+      if (_tutorAdding) {
+        return [
+          _buildButton(
+            label: 'Terminar de añadir',
+            onPressed: _exitAdd,
+            showText: showText,
+            showPictos: showPictos,
+          ),
+        ];
+      }
+      return [
+        _buildButton(
+          label: _week ? 'Añadir actividades' : 'Añadir actividad',
+          onPressed: _enterTutorAdd,
+          showText: showText,
+          showPictos: showPictos,
+        ),
+      ];
+    }
+
     if (!context.read<Session>().isCapable) return const [];
 
     if (_adding) {
-      return [_buildButton('Terminar de añadir', _exitAdd)];
+      return [
+        _buildButton(
+          label: 'Terminar de añadir',
+          onPressed: _exitAdd,
+          showText: showText,
+          showPictos: showPictos,
+        ),
+      ];
     }
     return [
-      _buildButton('Añadir actividad', _goAdd),
+      _buildButton(
+        label: _week ? 'Añadir actividades' : 'Añadir actividad',
+        onPressed: _goAdd,
+        showText: showText,
+        showPictos: showPictos,
+      ),
     ];
   }
 
   // Botón grande, a todo lo ancho (64 px de alto).
-  Widget _buildButton(String label, VoidCallback onPressed) {
+  Widget _buildButton({
+    required String label,
+    required VoidCallback onPressed,
+    required bool showText,
+    required bool showPictos,
+  }) {
     return FilledButton(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(64),
         textStyle: Theme.of(context).textTheme.titleLarge,
       ),
       onPressed: onPressed,
-      child: Text(label),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showPictos)
+            const TaskPictoImage(
+              TaskPicto('Añadir', search: 'añadir'),
+              size: 34,
+            ),
+          if (showPictos && (showText || !showPictos))
+            const SizedBox(width: 10),
+          if (showText || !showPictos) Text(label),
+        ],
+      ),
     );
   }
 
@@ -773,14 +963,22 @@ class _AgendaScreenState extends State<AgendaScreen>
 
 // region Hueco para añadir
 
-// Hueco de una franja libre en el modo añadir: un recuadro pastel con un "+"
-// y "Añadir actividad". Al pulsarlo se abre el formulario con esa hora.
+// Hueco de una franja libre en el modo añadir: un recuadro pastel con un
+// pictograma de ARASAAC y/o "Añadir actividad". Al pulsarlo se abre el
+// formulario con esa hora.
 class _AddSlotButton extends StatelessWidget {
   // Hora de la franja ("10:30"), para los lectores de pantalla.
   final String time;
+  final bool showText;
+  final bool showPictos;
   final VoidCallback onTap;
 
-  const _AddSlotButton({required this.time, required this.onTap});
+  const _AddSlotButton({
+    required this.time,
+    required this.showText,
+    required this.showPictos,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -801,18 +999,24 @@ class _AddSlotButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.add, size: 32),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    'Añadir actividad',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                if (showPictos)
+                  const TaskPictoImage(
+                    TaskPicto('Añadir', search: 'añadir'),
+                    size: 32,
+                  ),
+                if (showPictos && (showText || !showPictos))
+                  const SizedBox(width: 8),
+                if (showText || !showPictos)
+                  Flexible(
+                    child: Text(
+                      'Añadir actividad',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -828,16 +1032,19 @@ class _AddSlotButton extends StatelessWidget {
 
 // Recuadro de una actividad dentro de la rejilla: su pictograma a la
 // izquierda, el título centrado en medio y, a la derecha, tres botones:
-// hecha (verde), editar y descartar. Solo se dibuja lo que la actividad
-// tiene (pictograma y/o texto).
+// hecha (verde), editar y descartar.
 class _ActivityBlock extends StatelessWidget {
   final Activity activity;
+  final bool showText;
+  final bool showPictograms;
   final VoidCallback onDone;
   final VoidCallback onEdit;
   final VoidCallback onDiscard;
 
   const _ActivityBlock({
     required this.activity,
+    required this.showText,
+    required this.showPictograms,
     required this.onDone,
     required this.onEdit,
     required this.onDiscard,
@@ -848,8 +1055,12 @@ class _ActivityBlock extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    final hasText = activity.title.isNotEmpty;
-    final hasPicto = activity.titlePictos.isNotEmpty;
+    final hasText = showText && activity.title.isNotEmpty;
+    final hasPicto = showPictograms && activity.titlePictos.isNotEmpty;
+    final needsDefaultPicto = showPictograms && !hasPicto;
+    final needsTextFallback = !hasText && !hasPicto && !needsDefaultPicto;
+
+    final spokenLabel = activity.title.isNotEmpty ? activity.title : 'Actividad';
 
     return Padding(
       padding: const EdgeInsets.only(top: 3),
@@ -872,41 +1083,51 @@ class _ActivityBlock extends StatelessWidget {
                     SizedBox(
                       width: pictoSize,
                       height: pictoSize,
-                      child: PictoImage(
-                        picto: Picto.fromId(activity.titlePictos.first),
-                        size: pictoSize,
+                      child: Image.network(
+                        TaskPicto.urlFor(activity.titlePictos.first),
+                        width: pictoSize,
+                        height: pictoSize,
+                        fit: BoxFit.contain,
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                  ] else if (needsDefaultPicto) ...[
+                    TaskPictoImage(
+                      const TaskPicto('Actividad', search: 'tarea'),
+                      size: pictoSize,
                     ),
                     const SizedBox(width: 8),
                   ],
 
-                  // Título centrado en el espacio que dejan pictograma y
-                  // botones. Los lectores de pantalla leen la hora y el
-                  // título.
-                  Expanded(
-                    child: Semantics(
-                      label: '${activity.start}. '
-                          '${hasText ? activity.title : 'Actividad'}',
-                      excludeSemantics: true,
-                      child: Center(
-                        child: Text(
-                          hasText ? activity.title : 'Actividad',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: text.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                  if (hasText || needsTextFallback)
+                    Expanded(
+                      child: Semantics(
+                        label: '${activity.start}. $spokenLabel',
+                        excludeSemantics: true,
+                        child: Center(
+                          child: Text(
+                            hasText ? activity.title : 'Actividad',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: text.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                    )
+                  else
+                    const Spacer(),
                   const SizedBox(width: 8),
 
                   // Hecha (verde, como el "Confirmar" de los avisos).
                   _ActionButton(
                     tooltip: 'Hecha',
                     icon: Icons.check,
+                    picto: showPictograms
+                        ? const TaskPicto('Hecha', search: 'hecho')
+                        : null,
                     size: buttonSize,
                     background: completedGreen,
                     foreground: Colors.black,
@@ -918,6 +1139,9 @@ class _ActivityBlock extends StatelessWidget {
                   _ActionButton(
                     tooltip: 'Editar',
                     icon: Icons.edit,
+                    picto: showPictograms
+                        ? const TaskPicto('Editar', search: 'escribir')
+                        : null,
                     size: buttonSize,
                     background: scheme.secondaryContainer,
                     foreground: scheme.onSecondaryContainer,
@@ -929,6 +1153,9 @@ class _ActivityBlock extends StatelessWidget {
                   _ActionButton(
                     tooltip: 'Descartar',
                     icon: Icons.close,
+                    picto: showPictograms
+                        ? const TaskPicto('Descartar', search: 'cerrar')
+                        : null,
                     size: buttonSize,
                     background: scheme.secondaryContainer,
                     foreground: scheme.onSecondaryContainer,
@@ -944,11 +1171,13 @@ class _ActivityBlock extends StatelessWidget {
   }
 }
 
-// Botón cuadrado con un icono, para las acciones de una actividad. El
-// tooltip es también lo que leen los lectores de pantalla.
+// Botón cuadrado con pictograma de ARASAAC (o icono de respaldo) para las
+// acciones de una actividad. El tooltip es también lo que leen los lectores
+// de pantalla.
 class _ActionButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
+  final TaskPicto? picto;
   final double size;
   final Color background;
   final Color foreground;
@@ -957,6 +1186,7 @@ class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.tooltip,
     required this.icon,
+    this.picto,
     required this.size,
     required this.background,
     required this.foreground,
@@ -965,6 +1195,10 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final child = picto != null
+        ? TaskPictoImage(picto!, size: size * 0.65)
+        : Icon(icon);
+
     return IconButton.filled(
       tooltip: tooltip,
       onPressed: onPressed,
@@ -977,7 +1211,7 @@ class _ActionButton extends StatelessWidget {
         minimumSize: Size(size, size),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      icon: Icon(icon),
+      icon: child,
     );
   }
 }
