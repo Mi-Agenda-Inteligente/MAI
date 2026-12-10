@@ -536,12 +536,56 @@ pub async fn remove_user_from_all_classes(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Eliminación de una cuenta de usuario
+///
+/// Solo un administrador puede eliminar cuentas. No se puede eliminar la
+/// última cuenta de administrador. La sesión del usuario eliminado deja de
+/// ser válida automáticamente.
+#[utoipa::path(
+    delete,
+    path = "/users/{id}",
+    params(("id" = String, Path, description = "Identificador del usuario")),
+    responses(
+        (status = 204),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no es administrador"),
+        (status = 404, description = "Usuario no encontrado"),
+        (status = 409, description = "No se puede eliminar el último administrador")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "users"
+)]
+pub async fn delete_user(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    repository::delete_user(&state.pool, &id)
+        .await
+        .map_err(|error| match error {
+            repository::DeleteUserError::UserNotFound => StatusCode::NOT_FOUND,
+            repository::DeleteUserError::LastAdministrator => StatusCode::CONFLICT,
+            repository::DeleteUserError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        })?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_user))
         .routes(routes!(get_users))
         .routes(routes!(get_user))
         .routes(routes!(update_user))
+        .routes(routes!(delete_user))
         .routes(routes!(change_password))
         .routes(routes!(change_role))
         .routes(routes!(add_user_to_classes))

@@ -812,6 +812,272 @@
         ]
       }
     },
+    "/class/{id}/act": {
+      "get": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Listado de actividades de una clase",
+        "description": "Devuelve las actividades asociadas a la clase indicada. Pueden consultarlas\nlos administradores, los profesores que pertenecen a la clase y los alumnos\nmatriculados en ella.\n\nSe puede filtrar opcionalmente por fecha de inicio y fecha de fin. Los\nlímites son inclusivos y cada filtro se aplica solo si se proporciona.",
+        "operationId": "list_class_activities",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "fechaInicio",
+            "in": "query",
+            "description": "Solo se devuelven actividades cuya fecha de inicio sea igual o posterior.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-03T10:00:00"
+          },
+          {
+            "name": "fechaFin",
+            "in": "query",
+            "description": "Solo se devuelven actividades cuya fecha de fin sea igual o anterior.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-03T11:00:00"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Asignación de una actividad a una clase",
+        "description": "Crea una actividad y la asocia a la clase indicada. Solo puede hacerlo un\nprofesor que pertenece a la clase o un administrador.",
+        "operationId": "create_class_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {},
+          "422": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/class/{id}/act/{idAct}": {
+      "get": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Detalle de una actividad de una clase",
+        "description": "Devuelve la actividad indicada si está asociada a la clase. Pueden\nconsultarla los administradores, los profesores de la clase y sus alumnos.",
+        "operationId": "get_class_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "idAct",
+            "in": "path",
+            "description": "Identificador de la actividad",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Actualización de una actividad de una clase",
+        "description": "Actualiza los datos de una actividad asociada a la clase. Solo puede\nmodificarla un profesor de la clase o un administrador.",
+        "operationId": "update_class_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "idAct",
+            "in": "path",
+            "description": "Identificador de la actividad",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {},
+          "422": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "class"
+        ],
+        "summary": "Eliminación de una actividad de una clase",
+        "description": "Elimina la asociación de la actividad con la clase. Solo puede hacerlo un\nprofesor de la clase o un administrador.",
+        "operationId": "delete_class_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la clase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "idAct",
+            "in": "path",
+            "description": "Identificador de la actividad",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/class/{id}/alum": {
       "get": {
         "tags": [
@@ -1313,6 +1579,45 @@
           },
           "404": {
             "description": "Usuario no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Eliminación de una cuenta de usuario",
+        "description": "Solo un administrador puede eliminar cuentas. No se puede eliminar la\núltima cuenta de administrador. La sesión del usuario eliminado deja de\nser válida automáticamente.",
+        "operationId": "delete_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del usuario",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {
+            "description": "Token ausente, inválido o caducado"
+          },
+          "403": {
+            "description": "El usuario no es administrador"
+          },
+          "404": {
+            "description": "Usuario no encontrado"
+          },
+          "409": {
+            "description": "No se puede eliminar el último administrador"
           }
         },
         "security": [

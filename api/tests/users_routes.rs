@@ -1592,3 +1592,72 @@ async fn student_can_update_own_personalization_but_not_accessibility() {
     let detail = get_option_test_detail(&app, &student, "student-user").await;
     assert_eq!(detail["opciones_accesibilidad"]["independencia"], false);
 }
+
+#[tokio::test]
+async fn only_admins_can_delete_users_and_deletion_revokes_the_session() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    assert_eq!(
+        send(&app, "DELETE", "/users/student-user", Some(&student), None)
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&app, "DELETE", "/users/missing", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(&app, "DELETE", "/users/admin-user", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::CONFLICT,
+        "the last administrator cannot be deleted"
+    );
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"borrable","password":"secret"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let id = user_id_by_username(&app, &admin, "borrable").await;
+    let deleted_user_token = login_token(&app, "borrable", "secret").await;
+
+    assert_eq!(
+        send(&app, "DELETE", &format!("/users/{id}"), Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(&app, "GET", &format!("/users/{id}"), Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+
+    // El token del usuario eliminado ya no sirve: la cuenta no existe.
+    assert_eq!(
+        send(
+            &app,
+            "GET",
+            &format!("/users/{id}"),
+            Some(&deleted_user_token),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::UNAUTHORIZED
+    );
+}

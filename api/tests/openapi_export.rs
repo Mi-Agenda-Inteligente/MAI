@@ -111,6 +111,10 @@ fn openapi_document_is_serializable_and_contains_routes() {
             ["$ref"],
         "#/components/schemas/ActivityRequest"
     );
+    assert_eq!(
+        json["paths"]["/users/{id}"]["delete"]["operationId"],
+        "delete_user"
+    );
     assert!(json["paths"]["/users/{id}/classes/{class_id}"]["post"].is_object());
     assert!(json["paths"]["/users/{id}/classes/{class_id}"]["delete"].is_object());
     assert!(json["paths"]["/users/{id}/classes"]["post"].is_object());

@@ -4,8 +4,8 @@ use api::{
     auth::UserRole,
     db::auth::has_role,
     db::users::{
-        AdminDbError, UpdateRoleError, create_user, get_user, get_users, update_password,
-        update_role, update_user,
+        AdminDbError, DeleteUserError, UpdateRoleError, create_user, delete_user, get_user,
+        get_users, update_password, update_role, update_user,
     },
 };
 use common::database;
@@ -375,6 +375,206 @@ async fn user_repository_methods_propagate_schema_errors() {
         update_role(&pool, "id", UserRole::Profesor).await,
         Err(UpdateRoleError::Database(_))
     ));
+    assert!(matches!(
+        delete_user(&pool, "id").await,
+        Err(DeleteUserError::Database(_))
+    ));
+}
+
+#[tokio::test]
+async fn delete_user_removes_account_role_links_plans_and_keeps_activities() {
+    let pool = database().await;
+    create_user(&pool, "admin", "hash", None, UserRole::Admin, None, None)
+        .await
+        .expect("admin should be created");
+    create_user(
+        &pool,
+        "teacher",
+        "hash",
+        None,
+        UserRole::Profesor,
+        None,
+        None,
+    )
+    .await
+    .expect("teacher should be created");
+    let teacher_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'teacher'")
+            .fetch_one(&pool)
+            .await
+            .expect("teacher id should be queryable");
+    create_user(
+        &pool,
+        "student",
+        "hash",
+        None,
+        UserRole::Alumno,
+        Some(&teacher_id),
+        None,
+    )
+    .await
+    .expect("student should be created");
+    let student_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'student'")
+            .fetch_one(&pool)
+            .await
+            .expect("student id should be queryable");
+
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (1, 'Primero')")
+        .execute(&pool)
+        .await
+        .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (1, ?)")
+        .bind(&student_id)
+        .execute(&pool)
+        .await
+        .expect("student class should be inserted");
+    let activity_id: i64 = sqlx::query_scalar(
+        "INSERT INTO Actividad (FechaInicio, FechaFin)
+         VALUES ('2026-11-03T10:00:00', '2026-11-03T11:00:00')
+         RETURNING idActividad",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("activity should be inserted");
+    sqlx::query(
+        "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
+         VALUES (?, ?, FALSE)",
+    )
+    .bind(&student_id)
+    .bind(activity_id)
+    .execute(&pool)
+    .await
+    .expect("completion should be inserted");
+    let plan_id: i64 = sqlx::query_scalar(
+        "INSERT INTO PlanB (descripcion, idTutor, Nombre)
+         VALUES ('plan', ?, 'Plan del tutor')
+         RETURNING idPlan",
+    )
+    .bind(&teacher_id)
+    .fetch_one(&pool)
+    .await
+    .expect("plan should be inserted");
+    sqlx::query("UPDATE Actividad SET idPlan = ? WHERE idActividad = ?")
+        .bind(plan_id)
+        .bind(activity_id)
+        .execute(&pool)
+        .await
+        .expect("activity should reference the plan");
+
+    delete_user(&pool, &student_id)
+        .await
+        .expect("student should be deleted");
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM Usuario WHERE uuid = ?")
+            .bind(&student_id)
+            .fetch_one(&pool)
+            .await
+            .expect("users should be queryable"),
+        0
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM Alumno WHERE idAlum = ?")
+            .bind(&student_id)
+            .fetch_one(&pool)
+            .await
+            .expect("students should be queryable"),
+        0
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM Alumno_Completa_Actividad WHERE idAlum = ?"
+        )
+        .bind(&student_id)
+        .fetch_one(&pool)
+        .await
+        .expect("completion links should be queryable"),
+        0
+    );
+
+    delete_user(&pool, &teacher_id)
+        .await
+        .expect("teacher should be deleted");
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM Tutor WHERE idTutor = ?")
+            .bind(&teacher_id)
+            .fetch_one(&pool)
+            .await
+            .expect("tutors should be queryable"),
+        0
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM PlanB WHERE idPlan = ?")
+            .bind(plan_id)
+            .fetch_one(&pool)
+            .await
+            .expect("plans should be queryable"),
+        0
+    );
+    let activity_plan: Option<i64> =
+        sqlx::query_scalar("SELECT idPlan FROM Actividad WHERE idActividad = ?")
+            .bind(activity_id)
+            .fetch_one(&pool)
+            .await
+            .expect("activity should still exist");
+    assert_eq!(activity_plan, None, "the activity is kept without a plan");
+}
+
+#[tokio::test]
+async fn delete_user_reports_missing_users_and_protects_the_last_admin() {
+    let pool = database().await;
+    assert!(matches!(
+        delete_user(&pool, "missing").await,
+        Err(DeleteUserError::UserNotFound)
+    ));
+
+    create_user(
+        &pool,
+        "sole-admin",
+        "hash",
+        None,
+        UserRole::Admin,
+        None,
+        None,
+    )
+    .await
+    .expect("admin should be created");
+    let admin_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'sole-admin'")
+            .fetch_one(&pool)
+            .await
+            .expect("admin id should be queryable");
+    assert!(matches!(
+        delete_user(&pool, &admin_id).await,
+        Err(DeleteUserError::LastAdministrator)
+    ));
+    assert!(
+        get_user(&pool, &admin_id)
+            .await
+            .expect("user query should succeed")
+            .is_some()
+    );
+
+    create_user(
+        &pool,
+        "other-admin",
+        "hash",
+        None,
+        UserRole::Admin,
+        None,
+        None,
+    )
+    .await
+    .expect("second admin should be created");
+    delete_user(&pool, &admin_id)
+        .await
+        .expect("a non-last admin can be deleted");
+    assert!(
+        get_user(&pool, &admin_id)
+            .await
+            .expect("user query should succeed")
+            .is_none()
+    );
 }
 
 #[tokio::test]

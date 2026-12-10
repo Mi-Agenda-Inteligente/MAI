@@ -45,6 +45,16 @@ pub enum UpdateRoleError {
     Database(#[from] sqlx::Error),
 }
 
+#[derive(Debug, Error)]
+pub enum DeleteUserError {
+    #[error("no se puede eliminar el último administrador")]
+    LastAdministrator,
+    #[error("usuario no encontrado")]
+    UserNotFound,
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
 pub async fn create_user(
     pool: &SqlitePool,
     username: &str,
@@ -756,5 +766,89 @@ pub async fn update_role(
         .commit()
         .await
         .map_err(UpdateRoleError::Database)?;
+    Ok(())
+}
+
+/// Elimina una cuenta y todos sus datos asociados.
+///
+/// Las sesiones abiertas dejan de ser válidas porque `axum-login` vuelve a
+/// buscar el usuario en cada petición y ya no existe.
+pub async fn delete_user(pool: &SqlitePool, id: &str) -> std::result::Result<(), DeleteUserError> {
+    let mut transaction = pool.begin().await.map_err(DeleteUserError::Database)?;
+    let user_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Usuario WHERE uuid = ?)")
+            .bind(id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(DeleteUserError::Database)?;
+    if !user_exists {
+        return Err(DeleteUserError::UserNotFound);
+    }
+
+    let is_admin: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Administrador WHERE idTutor = ?)")
+            .bind(id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(DeleteUserError::Database)?;
+    if is_admin {
+        let admin_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Administrador")
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(DeleteUserError::Database)?;
+        if admin_count <= 1 {
+            return Err(DeleteUserError::LastAdministrator);
+        }
+    }
+
+    // Los planes del tutor no se borran en cascada; se desasocian de sus
+    // actividades para no perderlas y se eliminan los planes.
+    sqlx::query(
+        "UPDATE Actividad
+         SET idPlan = NULL
+         WHERE idPlan IN (SELECT idPlan FROM PlanB WHERE idTutor = ?)",
+    )
+    .bind(id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(DeleteUserError::Database)?;
+    sqlx::query("DELETE FROM PlanB WHERE idTutor = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(DeleteUserError::Database)?;
+
+    // Las filas de rol de tutor deben borrarse antes que `Tutor`, porque sus
+    // claves foráneas no tienen borrado en cascada.
+    for table in ["Profesor", "Familiar", "Administrador"] {
+        sqlx::query(&format!("DELETE FROM {table} WHERE idTutor = ?"))
+            .bind(id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(DeleteUserError::Database)?;
+    }
+    sqlx::query("DELETE FROM Tutor WHERE idTutor = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(DeleteUserError::Database)?;
+
+    // `Alumno` arrastra en cascada tutorías, clases, opciones y actividades.
+    sqlx::query("DELETE FROM Alumno WHERE idAlum = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(DeleteUserError::Database)?;
+
+    sqlx::query("DELETE FROM Usuario WHERE uuid = ?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(DeleteUserError::Database)?;
+
+    transaction
+        .commit()
+        .await
+        .map_err(DeleteUserError::Database)?;
     Ok(())
 }
