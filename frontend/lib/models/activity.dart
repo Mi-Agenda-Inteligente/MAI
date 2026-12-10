@@ -43,6 +43,9 @@ class Activity implements Comparable<Activity> {
     this.classId,
   });
 
+  // true si la actividad pertenece a una clase.
+  bool get isClassTask => classId != null;
+
   // region Datos para mostrar
 
   // Texto principal para mostrar: el título; si no hay, la descripción; si
@@ -107,6 +110,7 @@ class Activity implements Comparable<Activity> {
       start: _hhmm(startAt),
       end: _hhmm(endAt),
       done: json['completa'] == true,
+      classId: (json['id_clase'] as num?)?.toInt(),
     );
   }
 
