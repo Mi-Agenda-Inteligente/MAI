@@ -9,6 +9,7 @@ import 'activity_form_screen.dart';
 import '../widgets/back_button.dart';
 import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/discard_activity_dialogs.dart';
+import '../utils/class_utils.dart';
 
 // Actividades de un alumno. La ve el propio alumno (sin parámetros) o un
 // tutor/administradora (con el id y el nombre del alumno).
@@ -101,7 +102,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
 
   // region Carga de datos
 
-  // Pide las actividades a GET /alum/{id}/act y las ordena por fecha y hora.
+  // Pide las actividades individuales (GET /alum/{id}/act) y las de las clases
+  // del alumno (GET /class/{id}/act) y las ordena por fecha y hora.
   Future<void> _load() async {
     final id = _studentId;
     if (id == null) {
@@ -117,26 +119,68 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
       _error = null;
     });
 
+    final session = context.read<Session>();
+    final api = session.api;
+
     try {
-      final api = context.read<Session>().api;
-      final data = await api.getActivities(id);
+      // 1. Actividades individuales del alumno.
+      final rawStudentActs = await api.getActivities(id);
+      final byId = <int, Activity>{};
+      for (final item in rawStudentActs) {
+        final act = Activity.fromJson(item);
+        byId[act.id] = act;
+      }
+
+      // 2. Clases en las que está matriculado el alumno.
+      List<String> studentClassNames;
+      if (_studentView && session.user != null) {
+        studentClassNames = session.user!.classes;
+      } else {
+        final userData = await api.getUser(id);
+        final rawClasses = userData['classes'];
+        studentClassNames = rawClasses is List
+            ? rawClasses.map((e) => e.toString().trim()).toList()
+            : const [];
+      }
+
+      // 3. Si tiene clases, cruzamos por nombre para sacar su id y pedir sus tareas.
+      if (studentClassNames.isNotEmpty) {
+        final targetKeys = studentClassNames
+            .map(classKey)
+            .where((k) => k.isNotEmpty)
+            .toSet();
+
+        if (targetKeys.isNotEmpty) {
+          final allClasses = await api.getClasses();
+          for (final c in allClasses) {
+            final name = (c['nombre'] as String?) ?? '';
+            if (targetKeys.contains(classKey(name))) {
+              final classId = (c['id'] as num).toInt();
+              final rawClassActs = await api.getClassActivities(classId);
+              for (final item in rawClassActs) {
+                final act = Activity.fromJson(item as Map<String, dynamic>)
+                    .copyWith(classId: classId);
+                byId.putIfAbsent(act.id, () => act);
+              }
+            }
+          }
+        }
+      }
+
+      final merged = byId.values.toList()..sort();
       if (!mounted) return;
-      // Activity sabe compararse: fecha primero y luego hora de inicio.
-      setState(() => _activities = data.map(Activity.fromJson).toList()..sort());
+      setState(() => _activities = merged);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
-      // Si la sesión caducó, se cierra y el router vuelve al login.
-      if (e.isUnauthorized) context.read<Session>().logout();
+      if (e.isUnauthorized) session.logout();
     } catch (e) {
-      // Datos que no tienen el formato esperado (por ejemplo, una fecha rara).
       debugPrint('Actividades con formato inesperado: $e');
       if (!mounted) return;
       setState(() => _error = 'No he podido leer las actividades.');
     } finally {
       if (mounted) {
         setState(() => _loading = false);
-        // Al cambiar el contenido hay que volver a mirar si hay más abajo.
         _updateMoreBelow();
       }
     }
@@ -682,8 +726,12 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
           showText: showText,
           showPictograms: showPictos,
           onDone: () => _markDone(activity),
-          onEdit: () => _editActivity(activity),
-          onDelete: () => _confirmDelete(activity),
+          onEdit: activity.classId == null
+              ? () => _editActivity(activity)
+              : null,
+          onDelete: activity.classId == null
+              ? () => _confirmDelete(activity)
+              : null,
         ),
         const SizedBox(height: 36),
       ],

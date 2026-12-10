@@ -10,10 +10,12 @@ import '../widgets/task_pictos.dart';
 
 // region Datos de entrada
 
-// Lo que se le pasa al formulario por la ruta (`extra`).
 class ActivityFormArgs {
-  // Alumno al que pertenece la actividad.
-  final String studentId;
+  // Alumno al que pertenece la actividad (null si es de una clase).
+  final String? studentId;
+
+  // Clase a la que pertenece la actividad (null si es de un alumno).
+  final int? classId;
 
   // Actividad que se edita. Si es null, el formulario es de alta.
   final Activity? activity;
@@ -33,20 +35,18 @@ class ActivityFormArgs {
   final bool tutor;
 
   const ActivityFormArgs({
-    required this.studentId,
+    this.studentId,
+    this.classId,
     this.activity,
     this.slot,
     this.simple = false,
     this.tutor = false,
-  });
+  }) : assert(studentId != null || classId != null);
 }
 
-// endregion
-
-// Formulario para crear (HU-31 y HU-25) o editar una actividad.
-// Al guardar con éxito vuelve atrás con `true`, para que la lista se recargue.
 class ActivityFormScreen extends StatefulWidget {
-  final String studentId;
+  final String? studentId;
+  final int? classId;
   final Activity? activity;
   final DateTimeRange? slot;
   final bool simple;
@@ -54,12 +54,13 @@ class ActivityFormScreen extends StatefulWidget {
 
   const ActivityFormScreen({
     super.key,
-    required this.studentId,
+    this.studentId,
+    this.classId,
     this.activity,
     this.slot,
     this.simple = false,
     this.tutor = false,
-  });
+  }) : assert(studentId != null || classId != null);
 
   @override
   State<ActivityFormScreen> createState() => _ActivityFormScreenState();
@@ -269,23 +270,46 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       );
 
       final existing = widget.activity;
-      if (existing == null) {
-        await api.createActivity(
-          widget.studentId,
-          pictogramas: pictogramas,
-          description: text,
-          start: startText,
-          end: endText,
-        );
+      final classId = widget.classId;
+      if (classId != null) {
+        if (existing == null) {
+          await api.createClassActivity(
+            classId,
+            pictogramas: pictogramas,
+            description: text,
+            start: startText,
+            end: endText,
+          );
+        } else {
+          await api.updateClassActivity(
+            classId,
+            existing.id,
+            pictogramas: pictogramas,
+            description: text,
+            start: startText,
+            end: endText,
+          );
+        }
       } else {
-        await api.updateActivity(
-          widget.studentId,
-          existing.id,
-          pictogramas: pictogramas,
-          description: text,
-          start: startText,
-          end: endText,
-        );
+        final studentId = widget.studentId!;
+        if (existing == null) {
+          await api.createActivity(
+            studentId,
+            pictogramas: pictogramas,
+            description: text,
+            start: startText,
+            end: endText,
+          );
+        } else {
+          await api.updateActivity(
+            studentId,
+            existing.id,
+            pictogramas: pictogramas,
+            description: text,
+            start: startText,
+            end: endText,
+          );
+        }
       }
       if (!mounted) return;
       // Vuelve a la lista avisando de que hay que recargarla.

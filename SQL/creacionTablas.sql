@@ -124,12 +124,27 @@ CREATE TABLE Clase_Tiene_Actividad (
 
 CREATE TABLE Actividad (
     idActividad INTEGER PRIMARY KEY AUTOINCREMENT,
+    idTipo TEXT,
     FechaInicio TEXT NOT NULL,
     FechaFin TEXT NOT NULL,
     Descripcion TEXT,
     idPlan INTEGER,
+    FOREIGN KEY (idTipo) REFERENCES Tipo_Actividad(idTipo),
     FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan)
 );
+
+
+CREATE TABLE Tipo_Actividad (
+    idTipo TEXT PRIMARY KEY
+);
+
+INSERT INTO Tipo_Actividad (idTipo)
+VALUES 
+    ('personal'),
+    ('reprografia'),
+    ('comedor'),
+    ('menu'),
+    ('visita');
 
 
 CREATE TABLE Alumno_Completa_Actividad (
@@ -168,4 +183,32 @@ CREATE TABLE Plan_Tiene_Pictograma (
     orden INTEGER NOT NULL,
     PRIMARY KEY (idPlan, idPicto, orden),
     FOREIGN KEY (idPlan) REFERENCES PlanB(idPlan) ON DELETE CASCADE
+);
+
+
+CREATE TABLE Tipo_Menu (
+    idMenu TEXT PRIMARY KEY
+);
+
+INSERT INTO Tipo_Menu (idMenu)
+VALUES 
+    ('hiposodica'),
+    ('triturada'),
+    ('sin gluten'),
+    ('basica'),
+    ('no come');
+
+
+CREATE TABLE Alumno_Menu(
+    idAlum TEXT,
+    idMenu TEXT,
+    PRIMARY KEY (idAlum),
+    FOREIGN KEY (idMenu) REFERENCES Tipo_Menu(idMenu) ON DELETE CASCADE,
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE,
+);
+
+CREATE TABLE Menu_entregado (
+    idAlum TEXT PRIMARY KEY,
+    entregado BOOLEAN
+    FOREIGN KEY (idAlum) REFERENCES Alumno(idAlum) ON DELETE CASCADE
 );

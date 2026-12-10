@@ -37,6 +37,9 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
   // Alumnos del tutor, cargados de la API.
   List<AppUser> _students = [];
 
+  // Clases del profesor con sus alumnos, cargadas de la API.
+  List<SchoolClass> _classes = [];
+
   // Mientras carga se muestra una ruedecita.
   bool _loading = true;
 
@@ -61,53 +64,61 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
 
   // region Carga de datos
 
-  // Pide los alumnos a GET /alum. El formato es el mismo que el de GET /users.
+  // Pide los alumnos a GET /alum y, si es profesor, sus clases a GET /class.
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
 
+    final session = context.read<Session>();
+    final api = session.api;
+
     try {
-      final api = context.read<Session>().api;
       final data = await api.getStudents();
+      final students = data.map(AppUser.fromJson).toList();
+
+      final teacherClasses = <SchoolClass>[];
+      if (session.isTeacher) {
+        final rawClasses = await api.getClasses();
+        for (final c in rawClasses) {
+          final id = (c['id'] as num).toInt();
+          final name = (c['nombre'] as String).trim();
+          final rawMembers = await api.getClassStudents(id);
+          final members = rawMembers
+              .map(
+                (m) => AppUser(
+              id: m['id'] as String,
+              username: m['username'] as String,
+              role: UserRole.student,
+              classes: [name],
+            ),
+          )
+              .toList()
+            ..sort(
+                  (a, b) =>
+                  a.username.toLowerCase().compareTo(b.username.toLowerCase()),
+            );
+          teacherClasses.add(SchoolClass(name, members, id: id));
+        }
+        teacherClasses.sort(
+              (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      }
+
       if (!mounted) return;
-      setState(() => _students = data.map(AppUser.fromJson).toList());
+      setState(() {
+        _students = students;
+        _classes = teacherClasses;
+      });
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
       // Si la sesión caducó, se cierra y el router vuelve al login.
-      if (e.isUnauthorized) context.read<Session>().logout();
+      if (e.isUnauthorized) session.logout();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  // Clases del profesor: combina las clases asignadas al propio profesor
-  // (session.user.classes) con las clases de sus alumnos, ordenadas.
-  List<SchoolClass> _teacherClasses(Session session) {
-    final byKey = <String, SchoolClass>{};
-
-    // 1. Clases propias del profesor (aunque aún no tengan alumnos).
-    for (final rawName in session.user?.classes ?? const <String>[]) {
-      final key = classKey(rawName);
-      if (key.isEmpty) continue;
-      byKey.putIfAbsent(key, () => SchoolClass(rawName.trim(), []));
-    }
-
-    // 2. Repartir sus alumnos en las clases correspondientes.
-    for (final student in _students) {
-      for (final rawName in student.classes) {
-        final key = classKey(rawName);
-        if (key.isEmpty) continue;
-        final c = byKey.putIfAbsent(key, () => SchoolClass(rawName.trim(), []));
-        if (!c.students.contains(student)) c.students.add(student);
-      }
-    }
-
-    final list = byKey.values.toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    return list;
   }
 
   // Abre el formulario de alta de alumnos (HU-59). Si se creó la cuenta,
@@ -271,9 +282,6 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     }
 
     final canEditOptions = session.isTeacher;
-    final classes = session.isTeacher
-        ? _teacherClasses(session)
-        : const <SchoolClass>[];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
@@ -331,18 +339,18 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
             child: Text('Tus clases', style: text.titleLarge),
           ),
           const SizedBox(height: 16),
-          if (classes.isEmpty)
+          if (_classes.isEmpty)
             Text(
               'Todavía no tienes clases asignadas.',
               style: theme.textTheme.titleMedium,
             )
           else
-            for (final schoolClass in classes) ...[
+            for (final schoolClass in _classes) ...[
               _TeacherClassCard(
                 schoolClass: schoolClass,
                 onTap: () => context.go(
                   '/tutor/classes/detail',
-                  extra: schoolClass.name,
+                  extra: schoolClass,
                 ),
               ),
               const SizedBox(height: 12),
@@ -450,6 +458,8 @@ class _TeacherClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final count = schoolClass.students.length;
+    final subtitle = count == 1 ? '1 alumno' : '$count alumnos';
 
     return InkWell(
       onTap: onTap,
@@ -464,7 +474,14 @@ class _TeacherClassCard extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text('Clase: ${schoolClass.name}', style: text.titleMedium),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Clase: ${schoolClass.name}', style: text.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: text.bodyMedium),
+                ],
+              ),
             ),
             const SizedBox(width: 12),
             Icon(Icons.chevron_right, size: 32, color: scheme.onSurfaceVariant),
@@ -474,5 +491,4 @@ class _TeacherClassCard extends StatelessWidget {
     );
   }
 }
-
 // endregion
