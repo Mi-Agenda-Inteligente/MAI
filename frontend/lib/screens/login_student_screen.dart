@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../widgets/mascot.dart';
 
 // Colores de esta pantalla (locales, sin tocar la carpeta theme/).
 // Azul petróleo: apto para daltonismo y con mucho contraste con el blanco.
@@ -16,6 +17,10 @@ const _background = Color(0xFFF4F9FA);
 class LoginStudentScreen extends StatelessWidget {
   const LoginStudentScreen({super.key});
 
+  // Ancho máximo del bloque de tarjetas y margen del Padding de la pantalla.
+  static const _contentMaxWidth = 800.0;
+  static const _pagePadding = 24.0;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -23,75 +28,110 @@ class LoginStudentScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: _background,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  '¡Hola! ¿Quién eres?',
-                  style: text.displaySmall?.copyWith(
-                    color: _petrol,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final wide = constraints.maxWidth > constraints.maxHeight;
+        child: LayoutBuilder(
+          builder: (context, screen) {
+            // Hueco libre a cada lado del bloque centrado de tarjetas.
+            final sideSpace =
+                (screen.maxWidth - _contentMaxWidth) / 2 - _pagePadding;
+            // Si hay sitio, la mascota va en la esquina de la ventana, grande.
+            final roomy = sideSpace >= 120;
+            final cornerSize = (sideSpace - 8).clamp(120.0, 240.0);
 
-                    final cards = [
-                      _OptionCard(
-                        icon: Icons.keyboard,
-                        label: 'Con mi usuario',
-                        background: _petrol,
-                        border: _petrolDark,
-                        foreground: Colors.white,
-                        iconCircle: Colors.white.withAlpha(45),
-                        onTap: () => context.go('/login/username'),
-                      ),
-                      _OptionCard(
-                        icon: Icons.image,
-                        label: 'Con pictogramas',
-                        background: _yellow,
-                        border: _yellowBorder,
-                        foreground: _onYellow,
-                        iconCircle: _yellowStrong,
-                        onTap: () => context.go('/login/pictograms'),
-                      ),
-                    ];
-
-                    // Pantalla ancha: una al lado de otra. Alta: una encima
-                    // de otra. En ambos casos se reparten el espacio, sin scroll.
-                    return Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 800),
-                        child: wide
-                            ? Row(
-                          children: [
-                            Expanded(child: cards[0]),
-                            const SizedBox(width: 24),
-                            Expanded(child: cards[1]),
-                          ],
-                        )
-                            : Column(
-                          children: [
-                            Expanded(child: cards[0]),
-                            const SizedBox(height: 24),
-                            Expanded(child: cards[1]),
-                          ],
+            return Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(_pagePadding),
+                  child: Column(
+                    children: [
+                      // Pantalla estrecha: la mascota ocupa su propia fila.
+                      if (!roomy) ...[
+                        const Align(
+                          alignment: Alignment.centerRight,
+                          child: Mascot(size: 110),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          '¡Hola! ¿Quién eres?',
+                          style: text.displaySmall?.copyWith(
+                            color: _petrol,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
                       ),
-                    );
-                  },
+                      const SizedBox(height: 24),
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final wide =
+                                constraints.maxWidth > constraints.maxHeight;
+
+                            final cards = [
+                              _OptionCard(
+                                icon: Icons.keyboard,
+                                label: 'Con mi usuario',
+                                background: _petrol,
+                                border: _petrolDark,
+                                foreground: Colors.white,
+                                iconCircle: Colors.white.withAlpha(45),
+                                onTap: () => context.go('/login/username'),
+                              ),
+                              _OptionCard(
+                                icon: Icons.image,
+                                label: 'Con pictogramas',
+                                background: _yellow,
+                                border: _yellowBorder,
+                                foreground: _onYellow,
+                                iconCircle: _yellowStrong,
+                                onTap: () => context.go('/login/pictograms'),
+                              ),
+                            ];
+
+                            // Pantalla ancha: una al lado de otra. Alta: una
+                            // encima de otra. En ambos casos se reparten el
+                            // espacio, sin scroll.
+                            return Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: _contentMaxWidth,
+                                ),
+                                child: wide
+                                    ? Row(
+                                  children: [
+                                    Expanded(child: cards[0]),
+                                    const SizedBox(width: 24),
+                                    Expanded(child: cards[1]),
+                                  ],
+                                )
+                                    : Column(
+                                  children: [
+                                    Expanded(child: cards[0]),
+                                    const SizedBox(height: 24),
+                                    Expanded(child: cards[1]),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+
+                // Mascota grande en la esquina superior derecha de la ventana.
+                if (roomy)
+                  Positioned(
+                    top: 8,
+                    right: 16,
+                    child: Mascot(size: cornerSize),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );

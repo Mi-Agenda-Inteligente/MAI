@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
+import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import 'activity_form_screen.dart';
 
@@ -24,6 +25,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
   // Cuántas actividades próximas se enseñan (como máximo, 2).
   static const _shown = 2;
+
+  // Ancho máximo del contenido centrado (para calcular el hueco de la esquina).
+  static const _contentMaxWidth = 720.0;
 
   // Próximas actividades del alumno, ordenadas por inicio.
   List<Activity> _upcoming = [];
@@ -142,43 +146,77 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
     return Scaffold(
       body: SafeArea(
-        // Menú de alumno: centrado y SIN scroll. Título arriba, botones
-        // abajo y las actividades ocupan el espacio que queda en medio.
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(32, 16, 32, 32),
-              child: Column(
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Estas son tus próximas actividades:',
-                      style: text.headlineMedium,
-                      textAlign: TextAlign.center,
+        child: LayoutBuilder(
+          builder: (context, screen) {
+            // Hueco libre a cada lado del contenido centrado.
+            final sideSpace = (screen.maxWidth - _contentMaxWidth) / 2;
+            // Si hay sitio, la mascota va en la esquina de la ventana.
+            final roomy = sideSpace >= 120;
+            final cornerSize = (sideSpace - 8).clamp(120.0, 180.0).toDouble();
+
+            return Stack(
+              children: [
+                // Menú de alumno: centrado y SIN scroll. Título arriba,
+                // botones abajo y las actividades ocupan el espacio que queda
+                // en medio.
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints:
+                    const BoxConstraints(maxWidth: _contentMaxWidth),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(32, 16, 32, 32),
+                      child: Column(
+                        children: [
+                          // Pantalla estrecha: la mascota ocupa su fila.
+                          if (!roomy) ...[
+                            const Align(
+                              alignment: Alignment.centerRight,
+                              child: Mascot(size: 120),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Estas son tus próximas actividades:',
+                              style: text.headlineMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          // Globo FIJO: siempre está, haya o no actividades, y
+                          // ocupa todo el hueco entre el título y los botones.
+                          // Dentro va lo que toque: ruedecita, error, aviso de
+                          // vacío o las próximas actividades. Si no caben,
+                          // FittedBox las reduce lo justo en vez de hacer
+                          // scroll.
+                          Expanded(child: _buildBubble()),
+                          // Añadir actividad solo se ofrece a los alumnos
+                          // "Capaces".
+                          if (session.isCapable) ...[
+                            const SizedBox(height: 24),
+                            _buildAddButton(
+                              showText: session.showText,
+                              showPictos: session.showPictograms,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  // Globo FIJO: siempre está, haya o no actividades, y ocupa
-                  // todo el hueco entre el título y los botones. Dentro va lo
-                  // que toque: ruedecita, error, aviso de vacío o las
-                  // próximas actividades. Si no caben, FittedBox las reduce
-                  // lo justo en vez de hacer scroll.
-                  Expanded(child: _buildBubble()),
-                  // Añadir actividad solo se ofrece a los alumnos "Capaces".
-                  if (session.isCapable) ...[
-                    const SizedBox(height: 24),
-                    _buildAddButton(
-                      showText: session.showText,
-                      showPictos: session.showPictograms,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+                ),
+
+                // Mascota en la esquina superior derecha de la ventana.
+                if (roomy)
+                  Positioned(
+                    top: 8,
+                    right: 16,
+                    child: Mascot(size: cornerSize),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );

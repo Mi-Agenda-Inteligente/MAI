@@ -9,6 +9,7 @@ import '../state/session.dart';
 import '../widgets/back_button.dart';
 import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/discard_activity_dialogs.dart';
+import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import 'activity_form_screen.dart';
 
@@ -63,6 +64,9 @@ const _slotsPerDay = 48;
 
 // Alto mínimo de una franja. Con él se decide cuántas caben en pantalla.
 const _minSlotHeight = 100.0;
+
+// Ancho máximo del contenido centrado (para calcular el hueco de la esquina).
+const _contentMaxWidth = 720.0;
 
 // Parte de una actividad que cae dentro del día que se está viendo. Una
 // actividad de varios días tiene un trozo en cada uno.
@@ -520,44 +524,79 @@ class _AgendaScreenState extends State<AgendaScreen>
         )
             : null,
         body: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                child: Column(
-                  children: [
-                    if (_tutorView) ...[
-                      _buildTutorModeSwitch(),
-                      const SizedBox(height: 12),
-                    ],
-                    _buildHeader(showText: showText, showPictos: showPictos),
-                    const SizedBox(height: 8),
-                    _buildArrow(
-                      up: true,
-                      enabled: _firstSlot > 0,
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: _buildGrid(
-                        showText: showText,
-                        showPictos: showPictos,
+          child: LayoutBuilder(
+            builder: (context, screen) {
+              // Hueco libre a cada lado del contenido centrado.
+              final sideSpace = (screen.maxWidth - _contentMaxWidth) / 2;
+              final showMascot = !_tutorView;
+              // Si hay sitio, la mascota va en la esquina de la ventana.
+              final roomy = showMascot && sideSpace >= 100;
+              final cornerSize = (sideSpace - 8).clamp(100.0, 140.0).toDouble();
+
+              return Stack(
+                children: [
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints:
+                      const BoxConstraints(maxWidth: _contentMaxWidth),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                        child: Column(
+                          children: [
+                            // Pantalla estrecha: la mascota ocupa su fila.
+                            if (showMascot && !roomy) ...[
+                              const Align(
+                                alignment: Alignment.centerRight,
+                                child: Mascot(size: 72),
+                              ),
+                              const SizedBox(height: 4),
+                            ],
+                            if (_tutorView) ...[
+                              _buildTutorModeSwitch(),
+                              const SizedBox(height: 12),
+                            ],
+                            _buildHeader(
+                              showText: showText,
+                              showPictos: showPictos,
+                            ),
+                            const SizedBox(height: 8),
+                            _buildArrow(
+                              up: true,
+                              enabled: _firstSlot > 0,
+                            ),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: _buildGrid(
+                                showText: showText,
+                                showPictos: showPictos,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            _buildArrow(
+                              up: false,
+                              enabled: _firstSlot + _visible < _slotsPerDay,
+                            ),
+                            if (buttons.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              ...buttons,
+                            ],
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    _buildArrow(
-                      up: false,
-                      enabled: _firstSlot + _visible < _slotsPerDay,
+                  ),
+
+                  // Mascota en la esquina superior derecha de la ventana.
+                  if (roomy)
+                    Positioned(
+                      top: 8,
+                      right: 16,
+                      child: Mascot(size: cornerSize),
                     ),
-                    if (buttons.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      ...buttons,
-                    ],
-                  ],
-                ),
-              ),
-            ),
+                ],
+              );
+            },
           ),
         ),
       ),
