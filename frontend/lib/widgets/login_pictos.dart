@@ -272,8 +272,8 @@ final List<LoginCategory> loginCategories = [
     _p('Lluvia'),
     _p('Nieve'),
     _p('Viento'),
-    _p('Arcoíris'),
-    _p('Tormenta'),
+    _p('Lago'),
+    _p('Campo'),
     _p('Árbol'),
     _p('Flor', id: 7104),
     _p('Hoja'),
@@ -384,7 +384,7 @@ final List<LoginCategory> loginCategories = [
     _p('Niña'),
     _p('Bebé'),
     _p('Mamá'),
-    _p('Papá'),
+    _p('Papá', search: 'padre'),
     _p('Abuelo'),
     _p('Abuela'),
     _p('Hermano'),
@@ -741,6 +741,15 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     return widget.value.isEmpty || widget.value.first == index;
   }
 
+  // Cambia de sección (desde las pestañas o las flechas) y lee su nombre.
+  void _goToCategory(int category) {
+    PictoSpeech.speak(loginCategories[category].name);
+    setState(() {
+      _category = category;
+      _offset = 0;
+    });
+  }
+
   void _add(int index) {
     final picto = loginPictos[index];
     PictoSpeech.speak(picto.label);
@@ -892,12 +901,8 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
           iconSize: _compact ? 24 : 32,
           padding: EdgeInsets.zero,
           constraints: BoxConstraints(minWidth: side, minHeight: side),
-          onPressed: (_canNavigate && valid)
-              ? () => setState(() {
-            _category = target;
-            _offset = 0;
-          })
-              : null,
+          onPressed:
+          (_canNavigate && valid) ? () => _goToCategory(target) : null,
           icon: Icon(next ? Icons.arrow_forward : Icons.arrow_back),
         ),
       ),
@@ -1109,12 +1114,7 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
       child: Material(
         color: selected ? scheme.primaryContainer : Colors.transparent,
         child: InkWell(
-          onTap: _canNavigate
-              ? () => setState(() {
-            _category = c;
-            _offset = 0;
-          })
-              : null,
+          onTap: _canNavigate ? () => _goToCategory(c) : null,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             // Subrayado grueso bajo la categoría elegida.
