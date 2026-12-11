@@ -46,6 +46,7 @@ pub struct ActivityCompletionRequest {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct ActivityResponse {
     pub id: i64,
+    pub tipo: Option<String>,
     #[serde(with = "iso8601_local")]
     #[schema(value_type = String, example = "2026-11-03T10:00:00")]
     pub fecha_inicio: PlainDateTime,

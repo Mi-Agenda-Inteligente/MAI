@@ -106,3 +106,51 @@ async fn admin_activity_routes_check_permissions_and_validate_the_type() {
         StatusCode::UNPROCESSABLE_ENTITY
     );
 }
+
+#[tokio::test]
+async fn activity_type_is_returned_by_student_and_class_activity_routes() {
+    let (app, pool) = app_with_pool().await;
+    let student = student_token(&app).await;
+
+    let result = sqlx::query(
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion)
+         VALUES ('personal', '2026-11-03T10:00:00', '2026-11-03T11:00:00', 'Con tipo')",
+    )
+    .execute(&pool)
+    .await
+    .expect("activity should be inserted");
+    let id = result.last_insert_rowid();
+    sqlx::query("INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa) VALUES (?, ?, FALSE)")
+        .bind("student-user")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .expect("student activity link should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Actividad (idClase, idActividad) VALUES (?, ?)")
+        .bind(1)
+        .bind(id)
+        .execute(&pool)
+        .await
+        .expect("class activity link should be inserted");
+
+    for uri in ["/alum/student-user/act", "/class/1/act"] {
+        let response = send(&app, "GET", uri, Some(&student), None).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let activities: serde_json::Value =
+            serde_json::from_str(&common::response_text(response).await).unwrap();
+        assert_eq!(activities.as_array().unwrap().len(), 1);
+        assert_eq!(activities[0]["id"], id);
+        assert_eq!(activities[0]["tipo"], "personal");
+    }
+
+    for uri in [
+        format!("/alum/student-user/act/{id}"),
+        format!("/class/1/act/{id}"),
+    ] {
+        let response = send(&app, "GET", &uri, Some(&student), None).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let activity: serde_json::Value =
+            serde_json::from_str(&common::response_text(response).await).unwrap();
+        assert_eq!(activity["tipo"], "personal");
+    }
+}

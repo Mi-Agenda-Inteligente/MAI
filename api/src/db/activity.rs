@@ -30,7 +30,7 @@ pub async fn list(
     fecha_fin: Option<PlainDateTime>,
 ) -> Result<Vec<ActivityResponse>, ActivityDbError> {
     let mut query = QueryBuilder::<Sqlite>::new(
-        "SELECT a.idActividad, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
          WHERE ca.idAlum = ",
@@ -47,14 +47,15 @@ pub async fn list(
     query.push(" ORDER BY a.FechaInicio, a.idActividad");
 
     let rows = query
-        .build_query_as::<(i64, String, String, Option<String>, bool)>()
+        .build_query_as::<(i64, Option<String>, String, String, Option<String>, bool)>()
         .fetch_all(pool)
         .await?;
     let mut actividades = Vec::with_capacity(rows.len());
-    for (id, fecha_inicio, fecha_fin, descripcion, completa) in rows {
+    for (id, tipo, fecha_inicio, fecha_fin, descripcion, completa) in rows {
         let pictogramas = obtener_pictogramas(pool, id).await?;
         actividades.push(ActivityResponse {
             id,
+            tipo,
             fecha_inicio: parse_datetime(&fecha_inicio)?,
             fecha_fin: parse_datetime(&fecha_fin)?,
             descripcion,
@@ -72,7 +73,7 @@ pub async fn list_for_class(
     fecha_fin: Option<PlainDateTime>,
 ) -> Result<Vec<ActivityResponse>, ActivityDbError> {
     let mut query = QueryBuilder::<Sqlite>::new(
-        "SELECT a.idActividad, a.FechaInicio, a.FechaFin, a.Descripcion
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion
          FROM Actividad a
          JOIN Clase_Tiene_Actividad cta ON cta.idActividad = a.idActividad
          WHERE cta.idClase = ",
@@ -89,14 +90,15 @@ pub async fn list_for_class(
     query.push(" ORDER BY a.FechaInicio, a.idActividad");
 
     let rows = query
-        .build_query_as::<(i64, String, String, Option<String>)>()
+        .build_query_as::<(i64, Option<String>, String, String, Option<String>)>()
         .fetch_all(pool)
         .await?;
     let mut actividades = Vec::with_capacity(rows.len());
-    for (id, fecha_inicio, fecha_fin, descripcion) in rows {
+    for (id, tipo, fecha_inicio, fecha_fin, descripcion) in rows {
         let pictogramas = obtener_pictogramas(pool, id).await?;
         actividades.push(ActivityResponse {
             id,
+            tipo,
             fecha_inicio: parse_datetime(&fecha_inicio)?,
             fecha_fin: parse_datetime(&fecha_fin)?,
             descripcion,
@@ -155,6 +157,7 @@ pub async fn create(
     transaction.commit().await?;
     Ok(ActivityResponse {
         id,
+        tipo: None,
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
@@ -208,6 +211,7 @@ pub async fn create_for_class(
     transaction.commit().await?;
     Ok(ActivityResponse {
         id,
+        tipo: None,
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
@@ -221,8 +225,8 @@ pub async fn get(
     student_id: &str,
     activity_id: i64,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    let row = sqlx::query_as::<_, (i64, String, String, Option<String>, bool)>(
-        "SELECT a.idActividad, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
+    let row = sqlx::query_as::<_, (i64, Option<String>, String, String, Option<String>, bool)>(
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
          WHERE ca.idAlum = ? AND a.idActividad = ?",
@@ -233,11 +237,12 @@ pub async fn get(
     .await?
     .ok_or(ActivityDbError::ActivityNotFound)?;
 
-    let (id, fecha_inicio, fecha_fin, descripcion, completa) = row;
+    let (id, tipo, fecha_inicio, fecha_fin, descripcion, completa) = row;
     let pictogramas = obtener_pictogramas(pool, id).await?;
 
     Ok(ActivityResponse {
         id,
+        tipo,
         fecha_inicio: parse_datetime(&fecha_inicio)?,
         fecha_fin: parse_datetime(&fecha_fin)?,
         descripcion,
@@ -251,8 +256,8 @@ pub async fn get_for_class(
     class_id: i64,
     activity_id: i64,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    let row = sqlx::query_as::<_, (i64, String, String, Option<String>)>(
-        "SELECT a.idActividad, a.FechaInicio, a.FechaFin, a.Descripcion
+    let row = sqlx::query_as::<_, (i64, Option<String>, String, String, Option<String>)>(
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion
          FROM Actividad a
          JOIN Clase_Tiene_Actividad cta ON cta.idActividad = a.idActividad
          WHERE cta.idClase = ? AND a.idActividad = ?",
@@ -263,11 +268,12 @@ pub async fn get_for_class(
     .await?
     .ok_or(ActivityDbError::ActivityNotFound)?;
 
-    let (id, fecha_inicio, fecha_fin, descripcion) = row;
+    let (id, tipo, fecha_inicio, fecha_fin, descripcion) = row;
     let pictogramas = obtener_pictogramas(pool, id).await?;
 
     Ok(ActivityResponse {
         id,
+        tipo,
         fecha_inicio: parse_datetime(&fecha_inicio)?,
         fecha_fin: parse_datetime(&fecha_fin)?,
         descripcion,
@@ -315,6 +321,7 @@ pub async fn update(
 
     Ok(ActivityResponse {
         id: activity_id,
+        tipo: current.tipo,
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
@@ -329,7 +336,7 @@ pub async fn update_for_class(
     activity_id: i64,
     activity: &ActivityRequest,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    get_for_class(pool, class_id, activity_id).await?;
+    let current = get_for_class(pool, class_id, activity_id).await?;
     sqlx::query(
         "UPDATE Actividad
          SET FechaInicio = ?, FechaFin = ?, Descripcion = ?
@@ -362,6 +369,7 @@ pub async fn update_for_class(
 
     Ok(ActivityResponse {
         id: activity_id,
+        tipo: current.tipo,
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
