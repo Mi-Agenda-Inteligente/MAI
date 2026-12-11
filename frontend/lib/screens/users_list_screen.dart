@@ -183,6 +183,11 @@ class _UsersListScreenState extends State<UsersListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Usuarios'),
+        // Color fijo, siempre visible y más claro que el que salía al scrollear.
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+        // Que no cambie de color al hacer scroll.
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         actions: [
           TextButton.icon(
             onPressed: _openClasses,
