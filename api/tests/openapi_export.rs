@@ -112,19 +112,11 @@ fn openapi_document_is_serializable_and_contains_routes() {
         "#/components/schemas/ActivityRequest"
     );
     for (path, method, summary) in [
-        ("/activity-types", "get", "Listar tipos de actividad"),
-        ("/activity-types", "post", "Crear tipo de actividad"),
-        ("/activity-types/{id}", "get", "Consultar tipo de actividad"),
-        (
-            "/activity-types/{id}",
-            "post",
-            "Actualizar tipo de actividad",
-        ),
-        (
-            "/activity-types/{id}",
-            "delete",
-            "Eliminar tipo de actividad",
-        ),
+        ("/act/types", "get", "Listar tipos de actividad"),
+        ("/act/types", "post", "Crear tipo de actividad"),
+        ("/act/types/{id}", "get", "Consultar tipo de actividad"),
+        ("/act/types/{id}", "post", "Actualizar tipo de actividad"),
+        ("/act/types/{id}", "delete", "Eliminar tipo de actividad"),
     ] {
         let operation = &json["paths"][path][method];
         assert!(
@@ -134,13 +126,13 @@ fn openapi_document_is_serializable_and_contains_routes() {
         assert_eq!(operation["summary"], summary);
     }
     assert_eq!(
-        json["paths"]["/activity-types"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+        json["paths"]["/act/types"]["post"]["requestBody"]["content"]["application/json"]["schema"]
             ["$ref"],
         "#/components/schemas/ActivityTypeRequest"
     );
     assert_eq!(
-        json["paths"]["/activity-types"]["get"]["responses"]["200"]["content"]["application/json"]
-            ["schema"]["items"]["$ref"],
+        json["paths"]["/act/types"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+            ["items"]["$ref"],
         "#/components/schemas/ActivityTypeResponse"
     );
     assert_eq!(

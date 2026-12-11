@@ -12,7 +12,7 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
     let created = send(
         &app,
         "POST",
-        "/activity-types",
+        "/act/types",
         Some(&admin),
         Some(r#"{"id":"excursion"}"#),
     )
@@ -22,7 +22,7 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
         serde_json::from_str(&common::response_text(created).await).unwrap();
     assert_eq!(created["id"], "excursion");
 
-    let list = send(&app, "GET", "/activity-types", Some(&admin), None).await;
+    let list = send(&app, "GET", "/act/types", Some(&admin), None).await;
     assert_eq!(list.status(), StatusCode::OK);
     let list: serde_json::Value = serde_json::from_str(&common::response_text(list).await).unwrap();
     assert!(
@@ -32,7 +32,7 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
             .any(|activity_type| activity_type["id"] == "excursion")
     );
 
-    let detail = send(&app, "GET", "/activity-types/excursion", Some(&admin), None).await;
+    let detail = send(&app, "GET", "/act/types/excursion", Some(&admin), None).await;
     assert_eq!(detail.status(), StatusCode::OK);
     let detail: serde_json::Value =
         serde_json::from_str(&common::response_text(detail).await).unwrap();
@@ -42,7 +42,7 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
         send(
             &app,
             "POST",
-            "/activity-types/excursion",
+            "/act/types/excursion",
             Some(&admin),
             Some(r#"{"id":"salida"}"#)
         )
@@ -51,7 +51,7 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        send(&app, "GET", "/activity-types/excursion", Some(&admin), None)
+        send(&app, "GET", "/act/types/excursion", Some(&admin), None)
             .await
             .status(),
         StatusCode::NOT_FOUND
@@ -61,7 +61,7 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
         send(
             &app,
             "POST",
-            "/activity-types/salida",
+            "/act/types/salida",
             Some(&admin),
             Some(r#"{"id":"visita-guiada"}"#)
         )
@@ -70,15 +70,9 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        send(
-            &app,
-            "GET",
-            "/activity-types/visita-guiada",
-            Some(&admin),
-            None
-        )
-        .await
-        .status(),
+        send(&app, "GET", "/act/types/visita-guiada", Some(&admin), None)
+            .await
+            .status(),
         StatusCode::OK
     );
 
@@ -86,7 +80,7 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
         send(
             &app,
             "DELETE",
-            "/activity-types/visita-guiada",
+            "/act/types/visita-guiada",
             Some(&admin),
             None
         )
@@ -95,15 +89,9 @@ async fn admin_can_create_list_get_update_and_delete_activity_types() {
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        send(
-            &app,
-            "GET",
-            "/activity-types/visita-guiada",
-            Some(&admin),
-            None
-        )
-        .await
-        .status(),
+        send(&app, "GET", "/act/types/visita-guiada", Some(&admin), None)
+            .await
+            .status(),
         StatusCode::NOT_FOUND
     );
 }
@@ -115,13 +103,11 @@ async fn activity_type_requests_validate_ids_and_permissions() {
     let student = student_token(&app).await;
 
     assert_eq!(
-        send(&app, "GET", "/activity-types", None, None)
-            .await
-            .status(),
+        send(&app, "GET", "/act/types", None, None).await.status(),
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
-        send(&app, "GET", "/activity-types", Some(&student), None)
+        send(&app, "GET", "/act/types", Some(&student), None)
             .await
             .status(),
         StatusCode::FORBIDDEN
@@ -130,7 +116,7 @@ async fn activity_type_requests_validate_ids_and_permissions() {
         send(
             &app,
             "POST",
-            "/activity-types",
+            "/act/types",
             Some(&student),
             Some(r#"{"id":"otro"}"#)
         )
@@ -143,7 +129,7 @@ async fn activity_type_requests_validate_ids_and_permissions() {
         send(
             &app,
             "POST",
-            "/activity-types",
+            "/act/types",
             Some(&admin),
             Some(r#"{"id":"  "}"#)
         )
@@ -155,7 +141,7 @@ async fn activity_type_requests_validate_ids_and_permissions() {
         send(
             &app,
             "POST",
-            "/activity-types",
+            "/act/types",
             Some(&admin),
             Some(r#"{"id":"personal"}"#)
         )
@@ -167,7 +153,7 @@ async fn activity_type_requests_validate_ids_and_permissions() {
         send(
             &app,
             "POST",
-            "/activity-types/missing",
+            "/act/types/missing",
             Some(&admin),
             Some(r#"{"id":"otro"}"#)
         )
@@ -179,7 +165,7 @@ async fn activity_type_requests_validate_ids_and_permissions() {
         send(
             &app,
             "POST",
-            "/activity-types/personal",
+            "/act/types/personal",
             Some(&admin),
             Some(r#"{"id":"comedor"}"#)
         )
@@ -188,15 +174,9 @@ async fn activity_type_requests_validate_ids_and_permissions() {
         StatusCode::CONFLICT
     );
     assert_eq!(
-        send(
-            &app,
-            "DELETE",
-            "/activity-types/missing",
-            Some(&admin),
-            None
-        )
-        .await
-        .status(),
+        send(&app, "DELETE", "/act/types/missing", Some(&admin), None)
+            .await
+            .status(),
         StatusCode::NOT_FOUND
     );
 }
@@ -214,22 +194,16 @@ async fn activity_types_in_use_cannot_be_deleted_and_are_updated_on_rename() {
     .expect("activity should be inserted");
 
     assert_eq!(
-        send(
-            &app,
-            "DELETE",
-            "/activity-types/personal",
-            Some(&admin),
-            None
-        )
-        .await
-        .status(),
+        send(&app, "DELETE", "/act/types/personal", Some(&admin), None)
+            .await
+            .status(),
         StatusCode::CONFLICT
     );
     assert_eq!(
         send(
             &app,
             "POST",
-            "/activity-types/personal",
+            "/act/types/personal",
             Some(&admin),
             Some(r#"{"id":"personalizado"}"#)
         )

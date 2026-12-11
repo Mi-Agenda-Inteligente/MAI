@@ -36,7 +36,7 @@ fn map_db_error(error: repository::ActivityTypeDbError) -> StatusCode {
 
 #[utoipa::path(
     get,
-    path = "/activity-types",
+    path = "/act/types",
     summary = "Listar tipos de actividad",
     description = "Devuelve todos los tipos de actividad ordenados por identificador. Solo los administradores pueden consultarlos.",
     responses(
@@ -68,7 +68,7 @@ pub async fn list_activity_types(
 
 #[utoipa::path(
     post,
-    path = "/activity-types",
+    path = "/act/types",
     summary = "Crear tipo de actividad",
     description = "Crea un tipo de actividad con el identificador indicado. Solo los administradores pueden crear tipos; el identificador debe ser no vacío y único.",
     request_body = ActivityTypeRequest,
@@ -109,7 +109,7 @@ pub async fn create_activity_type(
 
 #[utoipa::path(
     get,
-    path = "/activity-types/{id}",
+    path = "/act/types/{id}",
     summary = "Consultar tipo de actividad",
     description = "Devuelve un tipo de actividad por su identificador. Solo los administradores pueden consultarlo.",
     params(("id" = String, Path, description = "Identificador del tipo de actividad")),
@@ -143,7 +143,7 @@ pub async fn get_activity_type(
 
 #[utoipa::path(
     post,
-    path = "/activity-types/{id}",
+    path = "/act/types/{id}",
     summary = "Actualizar tipo de actividad",
     description = "Cambia el identificador de un tipo de actividad. Solo los administradores pueden hacerlo; el identificador nuevo debe ser no vacío y único. Las actividades que usaban el tipo anterior pasan a usar el nuevo.",
     params(("id" = String, Path, description = "Identificador actual del tipo de actividad")),
@@ -194,7 +194,7 @@ async fn update_activity_type_for_admin(
 
 #[utoipa::path(
     delete,
-    path = "/activity-types/{id}",
+    path = "/act/types/{id}",
     summary = "Eliminar tipo de actividad",
     description = "Elimina un tipo de actividad que no esté siendo usado por ninguna actividad. Solo los administradores pueden hacerlo.",
     params(("id" = String, Path, description = "Identificador del tipo de actividad")),

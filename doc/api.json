@@ -6,7 +6,7 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/activity-types": {
+    "/act/types": {
       "get": {
         "tags": [
           "activity-types"
@@ -89,7 +89,7 @@
         ]
       }
     },
-    "/activity-types/{id}": {
+    "/act/types/{id}": {
       "get": {
         "tags": [
           "activity-types"
