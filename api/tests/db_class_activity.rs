@@ -21,6 +21,7 @@ async fn add_class(pool: &sqlx::SqlitePool, id: i64, nombre: &str) {
 
 fn activity(fecha_inicio: PlainDateTime, descripcion: Option<&str>) -> ActivityRequest {
     ActivityRequest {
+        tipo: None,
         fecha_inicio,
         fecha_fin: fecha_inicio + Duration::hours(1),
         descripcion: descripcion.map(str::to_owned),
@@ -42,6 +43,7 @@ async fn class_activity_crud_is_associated_with_the_class() {
     .await
     .expect("class activity should be created");
     assert!(!created.completa);
+    assert_eq!(created.tipo.as_deref(), Some("personal"));
 
     let links: Vec<(i64, i64)> =
         sqlx::query_as("SELECT idClase, idActividad FROM Clase_Tiene_Actividad")

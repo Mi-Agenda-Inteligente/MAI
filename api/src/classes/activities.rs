@@ -61,6 +61,9 @@ pub async fn list_class_activities(
 ///
 /// Crea una actividad y la asocia a la clase indicada. Solo puede hacerlo un
 /// profesor que pertenece a la clase o un administrador.
+///
+/// Solo los administradores pueden elegir el tipo de actividad. Las
+/// actividades creadas por profesores son siempre de tipo `personal`.
 #[utoipa::path(
     post,
     path = "/class/{id}/act",
@@ -84,6 +87,9 @@ pub async fn create_class_activity(
 ) -> Result<(StatusCode, Json<ActivityResponse>), StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_class_access(&state, &actor.id, class_id, Access::Manage).await?;
+    let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
+    let mut request = request;
+    request.tipo = resolve_create_type(request.tipo, is_admin)?;
     let created = activity::create_for_class(&state.pool, class_id, &request)
         .await
         .map_err(map_activity_error)?;
@@ -128,6 +134,9 @@ pub async fn get_class_activity(
 ///
 /// Actualiza los datos de una actividad asociada a la clase. Solo puede
 /// modificarla un profesor de la clase o un administrador.
+///
+/// Solo los administradores pueden cambiar el tipo de actividad; el resto de
+/// usuarios mantiene el tipo que ya tuviera la actividad.
 #[utoipa::path(
     post,
     path = "/class/{id}/act/{idAct}",
@@ -197,6 +206,9 @@ async fn update_class_activity_impl(
 ) -> Result<Json<ActivityResponse>, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_class_access(&state, &actor.id, class_id, Access::Manage).await?;
+    let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
+    let mut request = request;
+    request.tipo = resolve_update_type(request.tipo, is_admin)?;
     Ok(Json(
         activity::update_for_class(&state.pool, class_id, activity_id, &request)
             .await
@@ -257,6 +269,40 @@ async fn has_role(state: &AppState, user_id: &str, role: UserRole) -> Result<boo
 
 fn map_class_error(_error: class_repository::ClassDbError) -> StatusCode {
     StatusCode::INTERNAL_SERVER_ERROR
+}
+
+fn resolve_create_type(tipo: Option<String>, is_admin: bool) -> Result<Option<String>, StatusCode> {
+    if !is_admin {
+        return Ok(Some("personal".to_owned()));
+    }
+    match tipo {
+        Some(tipo) => {
+            let tipo = tipo.trim();
+            if tipo.is_empty() {
+                Err(StatusCode::BAD_REQUEST)
+            } else {
+                Ok(Some(tipo.to_owned()))
+            }
+        }
+        None => Ok(Some("personal".to_owned())),
+    }
+}
+
+fn resolve_update_type(tipo: Option<String>, is_admin: bool) -> Result<Option<String>, StatusCode> {
+    if !is_admin {
+        return Ok(None);
+    }
+    match tipo {
+        Some(tipo) => {
+            let tipo = tipo.trim();
+            if tipo.is_empty() {
+                Err(StatusCode::BAD_REQUEST)
+            } else {
+                Ok(Some(tipo.to_owned()))
+            }
+        }
+        None => Ok(None),
+    }
 }
 
 fn map_activity_error(error: ActivityDbError) -> StatusCode {

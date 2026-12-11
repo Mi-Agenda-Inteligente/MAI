@@ -8,6 +8,11 @@ time::serde::format_description!(
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ActivityRequest {
+    /// Tipo de actividad. Solo los administradores pueden elegirlo; para el
+    /// resto de usuarios las actividades nuevas son siempre de tipo
+    /// `personal`.
+    #[serde(default)]
+    pub tipo: Option<String>,
     #[serde(with = "iso8601_local")]
     #[schema(value_type = String, example = "2026-11-03T10:00:00")]
     pub fecha_inicio: PlainDateTime,

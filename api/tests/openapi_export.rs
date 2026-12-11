@@ -111,6 +111,7 @@ fn openapi_document_is_serializable_and_contains_routes() {
             ["$ref"],
         "#/components/schemas/ActivityRequest"
     );
+    assert!(json["components"]["schemas"]["ActivityRequest"]["properties"]["tipo"].is_object());
     assert!(json["components"]["schemas"]["ActivityResponse"]["properties"]["tipo"].is_object());
     for (path, method, summary) in [
         ("/act", "get", "Listado de actividades"),

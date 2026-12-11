@@ -10,6 +10,7 @@ const UPDATED_ACTIVITY: &str = r#"{"fecha_inicio":"2026-11-04T12:00:00","fecha_f
 
 struct Fixture {
     app: Router,
+    pool: SqlitePool,
     admin: String,
     teacher: String,
     student: String,
@@ -56,6 +57,7 @@ async fn fixture() -> Fixture {
 
     Fixture {
         app,
+        pool,
         admin,
         teacher,
         student,
@@ -674,4 +676,97 @@ async fn delete_class_activity_returns_not_found_for_activity_of_another_class()
         .status(),
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn only_admins_can_choose_class_activity_type() {
+    let fixture = fixture().await;
+
+    let created = send(
+        &fixture.app,
+        "POST",
+        "/class/1/act",
+        Some(&fixture.teacher),
+        Some(
+            r#"{"tipo":"comedor","fecha_inicio":"2026-11-10T10:00:00","fecha_fin":"2026-11-10T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created: serde_json::Value = serde_json::from_str(&response_text(created).await).unwrap();
+    let teacher_activity_id = created["id"].as_i64().unwrap();
+    assert_eq!(created["tipo"], "personal");
+
+    let updated = send(
+        &fixture.app,
+        "POST",
+        &format!("/class/1/act/{teacher_activity_id}"),
+        Some(&fixture.teacher),
+        Some(
+            r#"{"tipo":"visita","fecha_inicio":"2026-11-11T10:00:00","fecha_fin":"2026-11-11T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(updated.status(), StatusCode::OK);
+    let updated: serde_json::Value = serde_json::from_str(&response_text(updated).await).unwrap();
+    assert_eq!(updated["tipo"], "personal");
+
+    let created = send(
+        &fixture.app,
+        "POST",
+        "/class/1/act",
+        Some(&fixture.admin),
+        Some(
+            r#"{"tipo":"comedor","fecha_inicio":"2026-11-12T10:00:00","fecha_fin":"2026-11-12T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created: serde_json::Value = serde_json::from_str(&response_text(created).await).unwrap();
+    assert_eq!(created["tipo"], "comedor");
+
+    let invalid = send(
+        &fixture.app,
+        "POST",
+        "/class/1/act",
+        Some(&fixture.admin),
+        Some(
+            r#"{"tipo":"missing","fecha_inicio":"2026-11-12T10:00:00","fecha_fin":"2026-11-12T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(invalid.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let blank = send(
+        &fixture.app,
+        "POST",
+        "/class/1/act",
+        Some(&fixture.admin),
+        Some(
+            r#"{"tipo":"  ","fecha_inicio":"2026-11-12T10:00:00","fecha_fin":"2026-11-12T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(blank.status(), StatusCode::BAD_REQUEST);
+
+    let updated = send(
+        &fixture.app,
+        "POST",
+        &format!("/class/1/act/{teacher_activity_id}"),
+        Some(&fixture.admin),
+        Some(
+            r#"{"tipo":"visita","fecha_inicio":"2026-11-13T10:00:00","fecha_fin":"2026-11-13T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(updated.status(), StatusCode::OK);
+    let updated: serde_json::Value = serde_json::from_str(&response_text(updated).await).unwrap();
+    assert_eq!(updated["tipo"], "visita");
+
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT idTipo FROM Actividad WHERE idActividad = ?")
+            .bind(teacher_activity_id)
+            .fetch_one(&fixture.pool)
+            .await
+            .expect("activity type should be queryable");
+    assert_eq!(stored.as_deref(), Some("visita"));
 }

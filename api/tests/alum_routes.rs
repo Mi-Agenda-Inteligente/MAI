@@ -724,3 +724,105 @@ async fn activities_can_be_filtered_by_optional_inclusive_date_range() {
         StatusCode::BAD_REQUEST
     );
 }
+
+#[tokio::test]
+async fn only_admins_can_choose_type_when_assigning_activities_to_students() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+    let student = student_token(&app).await;
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"activity-teacher","password":"secret","role":"Profesor"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let teacher = login_token(&app, "activity-teacher", "secret").await;
+    let users = send(
+        &app,
+        "GET",
+        "/users?username=activity-teacher",
+        Some(&admin),
+        None,
+    )
+    .await;
+    let users: serde_json::Value = serde_json::from_str(&response_text(users).await).unwrap();
+    let teacher_id = users[0]["id"].as_str().unwrap();
+
+    for tutor_id in [teacher_id, "admin-user"] {
+        assert_eq!(
+            send(
+                &app,
+                "POST",
+                "/alum",
+                Some(&admin),
+                Some(&format!(
+                    r#"{{"student_id":"student-user","tutor_id":"{tutor_id}"}}"#
+                ))
+            )
+            .await
+            .status(),
+            StatusCode::NO_CONTENT
+        );
+    }
+
+    let created = send(
+        &app,
+        "POST",
+        "/alum/student-user/act",
+        Some(&teacher),
+        Some(
+            r#"{"tipo":"comedor","fecha_inicio":"2026-11-20T10:00:00","fecha_fin":"2026-11-20T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created: serde_json::Value = serde_json::from_str(&response_text(created).await).unwrap();
+    assert_eq!(created["tipo"], "personal");
+
+    let created = send(
+        &app,
+        "POST",
+        "/alum/student-user/act",
+        Some(&admin),
+        Some(
+            r#"{"tipo":"comedor","fecha_inicio":"2026-11-21T10:00:00","fecha_fin":"2026-11-21T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created: serde_json::Value = serde_json::from_str(&response_text(created).await).unwrap();
+    assert_eq!(created["tipo"], "comedor");
+
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users/student-user",
+            Some(&admin),
+            Some(r#"{"opciones_accesibilidad":{"independencia":true}}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let created = send(
+        &app,
+        "POST",
+        "/alum/student-user/act",
+        Some(&student),
+        Some(
+            r#"{"tipo":"comedor","fecha_inicio":"2026-11-22T10:00:00","fecha_fin":"2026-11-22T11:00:00"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created: serde_json::Value = serde_json::from_str(&response_text(created).await).unwrap();
+    assert_eq!(created["tipo"], "personal");
+}

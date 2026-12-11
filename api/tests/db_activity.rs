@@ -24,6 +24,7 @@ async fn add_student(pool: &sqlx::SqlitePool, id: &str) {
 
 fn activity(fecha_inicio: PlainDateTime, descripcion: Option<&str>) -> ActivityRequest {
     ActivityRequest {
+        tipo: None,
         fecha_inicio,
         fecha_fin: fecha_inicio + Duration::hours(1),
         descripcion: descripcion.map(str::to_owned),
@@ -357,5 +358,64 @@ async fn activity_repository_propagates_schema_errors() {
     assert!(matches!(
         delete(&pool, "student", 1).await,
         Err(ActivityDbError::Database(_))
+    ));
+}
+
+#[tokio::test]
+async fn activities_default_to_personal_and_can_change_type() {
+    let pool = database().await;
+    add_student(&pool, "student").await;
+
+    let created = create(
+        &pool,
+        "student",
+        &activity(datetime!(2026-11-01 10:00), None),
+    )
+    .await
+    .expect("activity should be created");
+    assert_eq!(created.tipo.as_deref(), Some("personal"));
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT idTipo FROM Actividad WHERE idActividad = ?")
+            .bind(created.id)
+            .fetch_one(&pool)
+            .await
+            .expect("activity type should be queryable");
+    assert_eq!(stored.as_deref(), Some("personal"));
+
+    let mut typed_request = activity(datetime!(2026-11-02 10:00), None);
+    typed_request.tipo = Some("comedor".to_owned());
+    let typed = create(&pool, "student", &typed_request)
+        .await
+        .expect("typed activity should be created");
+    assert_eq!(typed.tipo.as_deref(), Some("comedor"));
+
+    let mut update_request = activity(datetime!(2026-11-03 10:00), None);
+    update_request.tipo = Some("visita".to_owned());
+    let updated = update(&pool, "student", typed.id, &update_request)
+        .await
+        .expect("activity type should be updated");
+    assert_eq!(updated.tipo.as_deref(), Some("visita"));
+
+    let kept = update(
+        &pool,
+        "student",
+        typed.id,
+        &activity(datetime!(2026-11-04 10:00), None),
+    )
+    .await
+    .expect("activity should be updated without changing its type");
+    assert_eq!(kept.tipo.as_deref(), Some("visita"));
+}
+
+#[tokio::test]
+async fn activities_reject_unknown_activity_types() {
+    let pool = database().await;
+    add_student(&pool, "student").await;
+    let mut request = activity(datetime!(2026-11-01 10:00), None);
+    request.tipo = Some("missing".to_owned());
+
+    assert!(matches!(
+        create(&pool, "student", &request).await,
+        Err(ActivityDbError::ActivityTypeNotFound)
     ));
 }

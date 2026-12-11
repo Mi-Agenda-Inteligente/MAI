@@ -124,10 +124,14 @@ pub async fn create(
         return Err(ActivityDbError::StudentNotFound);
     }
 
+    let tipo = activity.tipo.as_deref().unwrap_or("personal");
+    ensure_activity_type_exists(&mut *transaction, tipo).await?;
+
     let result = sqlx::query(
-        "INSERT INTO Actividad (FechaInicio, FechaFin, Descripcion)
-         VALUES (?, ?, ?)",
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion)
+         VALUES (?, ?, ?, ?)",
     )
+    .bind(tipo)
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
@@ -157,7 +161,7 @@ pub async fn create(
     transaction.commit().await?;
     Ok(ActivityResponse {
         id,
-        tipo: None,
+        tipo: Some(tipo.to_owned()),
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
@@ -181,10 +185,14 @@ pub async fn create_for_class(
         return Err(ActivityDbError::ClassNotFound);
     }
 
+    let tipo = activity.tipo.as_deref().unwrap_or("personal");
+    ensure_activity_type_exists(&mut *transaction, tipo).await?;
+
     let result = sqlx::query(
-        "INSERT INTO Actividad (FechaInicio, FechaFin, Descripcion)
-         VALUES (?, ?, ?)",
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion)
+         VALUES (?, ?, ?, ?)",
     )
+    .bind(tipo)
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
@@ -211,7 +219,7 @@ pub async fn create_for_class(
     transaction.commit().await?;
     Ok(ActivityResponse {
         id,
-        tipo: None,
+        tipo: Some(tipo.to_owned()),
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
@@ -289,11 +297,15 @@ pub async fn update(
     activity: &ActivityRequest,
 ) -> Result<ActivityResponse, ActivityDbError> {
     let current = get(pool, student_id, activity_id).await?;
+    if let Some(tipo) = activity.tipo.as_deref() {
+        ensure_activity_type_exists(pool, tipo).await?;
+    }
     sqlx::query(
         "UPDATE Actividad
-         SET FechaInicio = ?, FechaFin = ?, Descripcion = ?
+         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?
          WHERE idActividad = ?",
     )
+    .bind(activity.tipo.as_deref())
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
@@ -321,7 +333,7 @@ pub async fn update(
 
     Ok(ActivityResponse {
         id: activity_id,
-        tipo: current.tipo,
+        tipo: activity.tipo.clone().or(current.tipo),
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
@@ -337,11 +349,15 @@ pub async fn update_for_class(
     activity: &ActivityRequest,
 ) -> Result<ActivityResponse, ActivityDbError> {
     let current = get_for_class(pool, class_id, activity_id).await?;
+    if let Some(tipo) = activity.tipo.as_deref() {
+        ensure_activity_type_exists(pool, tipo).await?;
+    }
     sqlx::query(
         "UPDATE Actividad
-         SET FechaInicio = ?, FechaFin = ?, Descripcion = ?
+         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?
          WHERE idActividad = ?",
     )
+    .bind(activity.tipo.as_deref())
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
@@ -369,7 +385,7 @@ pub async fn update_for_class(
 
     Ok(ActivityResponse {
         id: activity_id,
-        tipo: current.tipo,
+        tipo: activity.tipo.clone().or(current.tipo),
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
@@ -480,6 +496,22 @@ pub async fn create_unassigned(
         descripcion: activity.descripcion.clone(),
         pictogramas: activity.pictogramas.clone(),
     })
+}
+
+async fn ensure_activity_type_exists(
+    executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
+    id: &str,
+) -> Result<(), ActivityDbError> {
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Tipo_Actividad WHERE idTipo = ?)")
+            .bind(id)
+            .fetch_one(executor)
+            .await?;
+    if exists {
+        Ok(())
+    } else {
+        Err(ActivityDbError::ActivityTypeNotFound)
+    }
 }
 
 fn parse_datetime(value: &str) -> Result<PlainDateTime, ActivityDbError> {

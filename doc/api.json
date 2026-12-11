@@ -460,7 +460,7 @@
           "alum"
         ],
         "summary": "Creación de actividades de un alumno",
-        "description": "Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear\nactividades para sus alumnos tutorizados. El propio alumno solo puede\ncrearlas si tiene activada la opción de independencia.\n\nLa actividad se crea sin completar.",
+        "description": "Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear\nactividades para sus alumnos tutorizados. El propio alumno solo puede\ncrearlas si tiene activada la opción de independencia.\n\nSolo los administradores pueden elegir el tipo de actividad. Las\nactividades creadas por tutores o alumnos son siempre de tipo `personal`.\n\nLa actividad se crea sin completar.",
         "operationId": "create_activity",
         "parameters": [
           {
@@ -558,7 +558,7 @@
           "alum"
         ],
         "summary": "Actualización de una actividad de un alumno",
-        "description": "Actualiza los datos de una actividad del alumno indicado. Solo puede\nmodificarla el propio alumno o uno de sus tutores.\n\nEl estado de compleción solo se cambia con la ruta de compleción.",
+        "description": "Actualiza los datos de una actividad del alumno indicado. Solo puede\nmodificarla el propio alumno o uno de sus tutores.\n\nSolo los administradores pueden cambiar el tipo de actividad; el resto de\nusuarios mantiene el tipo que ya tuviera la actividad.\n\nEl estado de compleción solo se cambia con la ruta de compleción.",
         "operationId": "update_activity",
         "parameters": [
           {
@@ -1197,7 +1197,7 @@
           "class"
         ],
         "summary": "Asignación de una actividad a una clase",
-        "description": "Crea una actividad y la asocia a la clase indicada. Solo puede hacerlo un\nprofesor que pertenece a la clase o un administrador.",
+        "description": "Crea una actividad y la asocia a la clase indicada. Solo puede hacerlo un\nprofesor que pertenece a la clase o un administrador.\n\nSolo los administradores pueden elegir el tipo de actividad. Las\nactividades creadas por profesores son siempre de tipo `personal`.",
         "operationId": "create_class_activity",
         "parameters": [
           {
@@ -1298,7 +1298,7 @@
           "class"
         ],
         "summary": "Actualización de una actividad de una clase",
-        "description": "Actualiza los datos de una actividad asociada a la clase. Solo puede\nmodificarla un profesor de la clase o un administrador.",
+        "description": "Actualiza los datos de una actividad asociada a la clase. Solo puede\nmodificarla un profesor de la clase o un administrador.\n\nSolo los administradores pueden cambiar el tipo de actividad; el resto de\nusuarios mantiene el tipo que ya tuviera la actividad.",
         "operationId": "update_class_activity",
         "parameters": [
           {
@@ -2248,6 +2248,13 @@
               "format": "int32",
               "minimum": 0
             }
+          },
+          "tipo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tipo de actividad. Solo los administradores pueden elegirlo; para el\nresto de usuarios las actividades nuevas son siempre de tipo\n`personal`."
           }
         }
       },

@@ -6,9 +6,10 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     AppState,
     alum::access::{ensure_can_access_student, map_alum_error},
-    auth::backend::Backend,
+    auth::{UserRole, backend::Backend},
     db::activity::{self, ActivityDbError},
     db::alum,
+    db::auth as auth_repository,
 };
 
 use super::dto::{ActivityCompletionRequest, ActivityDateQuery, ActivityRequest, ActivityResponse};
@@ -57,6 +58,9 @@ pub async fn get_activities(
 /// actividades para sus alumnos tutorizados. El propio alumno solo puede
 /// crearlas si tiene activada la opción de independencia.
 ///
+/// Solo los administradores pueden elegir el tipo de actividad. Las
+/// actividades creadas por tutores o alumnos son siempre de tipo `personal`.
+///
 /// La actividad se crea sin completar.
 #[utoipa::path(
     post,
@@ -88,6 +92,11 @@ pub async fn create_activity(
             return Err(StatusCode::FORBIDDEN);
         }
     }
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut request = request;
+    request.tipo = resolve_create_type(request.tipo, is_admin)?;
     let created = activity::create(&state.pool, &id, &request)
         .await
         .map_err(map_activity_error)?;
@@ -133,6 +142,9 @@ pub async fn get_activity(
 /// Actualiza los datos de una actividad del alumno indicado. Solo puede
 /// modificarla el propio alumno o uno de sus tutores.
 ///
+/// Solo los administradores pueden cambiar el tipo de actividad; el resto de
+/// usuarios mantiene el tipo que ya tuviera la actividad.
+///
 /// El estado de compleción solo se cambia con la ruta de compleción.
 #[utoipa::path(
     post,
@@ -167,6 +179,11 @@ pub async fn update_activity(
             return Err(StatusCode::FORBIDDEN);
         }
     }
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, UserRole::Admin)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut request = request;
+    request.tipo = resolve_update_type(request.tipo, is_admin)?;
     Ok(Json(
         activity::update(&state.pool, &id, id_act, &request)
             .await
@@ -251,6 +268,40 @@ pub async fn delete_activity(
         .await
         .map_err(map_activity_error)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+fn resolve_create_type(tipo: Option<String>, is_admin: bool) -> Result<Option<String>, StatusCode> {
+    if !is_admin {
+        return Ok(Some("personal".to_owned()));
+    }
+    match tipo {
+        Some(tipo) => {
+            let tipo = tipo.trim();
+            if tipo.is_empty() {
+                Err(StatusCode::BAD_REQUEST)
+            } else {
+                Ok(Some(tipo.to_owned()))
+            }
+        }
+        None => Ok(Some("personal".to_owned())),
+    }
+}
+
+fn resolve_update_type(tipo: Option<String>, is_admin: bool) -> Result<Option<String>, StatusCode> {
+    if !is_admin {
+        return Ok(None);
+    }
+    match tipo {
+        Some(tipo) => {
+            let tipo = tipo.trim();
+            if tipo.is_empty() {
+                Err(StatusCode::BAD_REQUEST)
+            } else {
+                Ok(Some(tipo.to_owned()))
+            }
+        }
+        None => Ok(None),
+    }
 }
 
 fn map_activity_error(error: ActivityDbError) -> StatusCode {
