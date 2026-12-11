@@ -49,8 +49,6 @@ class AccessibilityArgs {
 //  - al pasar un usuario a Alumno desde la edición (al final se guardan el
 //    cambio de rol y las opciones).
 // Todas las opciones son obligatorias: ninguna puede quedar en "Vacío".
-// Además, "Alumno con pictogramas" y "Alumno con texto" no pueden estar
-// ambos en "No": al menos uno debe estar activado.
 // "Siguiente" abre la pantalla de personalización (paso 3). Con "Atrás" se
 // vuelve a la pantalla anterior sin perder lo que se había escrito. Si al
 // final se guarda, se cierra devolviendo `true`.
@@ -70,8 +68,6 @@ class _StudentAccessibilityScreenState
 
   final _formKey = GlobalKey<FormState>();
 
-  String? _modalityError;
-
   // Valor elegido de cada opción, por su clave. Empiezan en "Vacío", salvo
   // que quien abre la pantalla pase valores iniciales (al editar un alumno
   // que ya tiene opciones guardadas).
@@ -85,24 +81,12 @@ class _StudentAccessibilityScreenState
 
   // region Navegación
 
-  // Valida que no quede ninguna opción en "Vacío", que al menos una de las
-  // opciones de texto/pictogramas esté en "Sí", y abre la pantalla de
+  // Valida que no quede ninguna opción en "Vacío" y abre la pantalla de
   // personalización. Allí es donde se confirma: se ejecuta lo que pidió quien
   // abrió esta pantalla, con las opciones de las dos pantallas juntas.
   Future<void> _next() async {
     final formValid = _formKey.currentState?.validate() ?? false;
-
-    final pictosNo = _values['alumno_pictogramas'] == AccessibilityValue.no;
-    final textNo = _values['alumno_texto'] == AccessibilityValue.no;
-    final modalityError = (pictosNo && textNo)
-        ? 'Debe estar activado al menos "Alumno con pictogramas" o "Alumno con texto".'
-        : null;
-
-    if (modalityError != _modalityError) {
-      setState(() => _modalityError = modalityError);
-    }
-
-    if (!formValid || modalityError != null) return;
+    if (!formValid) return;
 
     // La ruta de personalización cuelga de la de esta pantalla (en cualquiera
     // de sus tres sitios de entrada), así que se construye a partir de ella.
@@ -160,19 +144,6 @@ class _StudentAccessibilityScreenState
                     for (final option in accessibilityOptions)
                       _buildOption(option),
 
-                    if (_modalityError != null) ...[
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          _modalityError!,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
                     const SizedBox(height: 8),
                     _buildButtons(),
                   ],
@@ -221,17 +192,11 @@ class _StudentAccessibilityScreenState
                 ],
                 onChanged: (v) {
                   if (v == null) return;
-                  setState(() {
-                    _values[option.key] = v;
-                    if (option.key == 'alumno_pictogramas' ||
-                        option.key == 'alumno_texto') {
-                      _modalityError = null;
-                    }
-                  });
+                  setState(() => _values[option.key] = v);
                 },
                 // "Vacío" no vale para continuar.
                 validator: (v) => (v == null || v == AccessibilityValue.empty)
-                    ? 'Elige ${option.kind.yesLabel} o${option.kind.noLabel}.'
+                    ? 'Elige ${option.kind.yesLabel} o ${option.kind.noLabel}.'
                     : null,
               ),
             ),

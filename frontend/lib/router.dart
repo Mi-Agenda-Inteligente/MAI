@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'screens/activities_screen.dart';
@@ -14,13 +15,14 @@ import 'screens/student_personalization_screen.dart';
 import 'screens/student_tutors_screen.dart';
 import 'screens/teacher_class_screen.dart';
 import 'screens/tutor_home_screen.dart';
+import 'screens/ui_pictos_preview_screen.dart';
 import 'screens/user_edit_screen.dart';
 import 'screens/user_form_screen.dart';
 import 'screens/users_list_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'state/session.dart';
-import 'widgets/student_shell.dart';
 import 'utils/class_utils.dart';
+import 'widgets/student_shell.dart';
 
 // region Rutas públicas
 
@@ -178,6 +180,19 @@ GoRouter buildRouter(Session session) {
           ),
         ],
       ),
+
+      // endregion
+
+      // region Revisión de pictogramas (solo en desarrollo)
+
+      // Enseña cada pictograma de la interfaz con su palabra de búsqueda y su
+      // id de ARASAAC, para elegir cuáles se entienden y fijarlos en
+      // widgets/ui_pictos.dart. Solo existe al ejecutar en modo debug.
+      if (kDebugMode)
+        GoRoute(
+          path: '/pictos',
+          builder: (_, _) => const UiPictosPreviewScreen(),
+        ),
 
       // endregion
 

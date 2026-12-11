@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../state/session.dart';
+import 'task_pictos.dart';
+import 'ui_pictos.dart';
 
 // Botón de "Volver" para la esquina superior izquierda del AppBar. Es grande,
 // de un rojo pastel y se pone rojo chillón al pasar el ratón por encima, al
 // pulsarlo o al llegar a él con el teclado.
 // Por defecto lleva la flecha y el texto "Volver" (pensado para los alumnos).
+// Si el alumno tiene pictogramas activados, junto a la flecha sale el
+// pictograma de "volver" (ver ui_pictos.dart).
 // Con `showLabel: false` queda solo la flecha, más minimalista (pensado para
 // los tutores); en ese caso hay que reservar `iconOnlyWidth` en el AppBar.
 class AppBackButton extends StatelessWidget {
   // Ancho que debe reservar el AppBar para el botón con texto (leadingWidth).
-  static const double width = 184;
+  static const double width = 232;
 
   // Ancho que debe reservar el AppBar para el botón de solo icono
   // (`showLabel: false`).
@@ -29,6 +35,7 @@ class AppBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final showPictos = context.watch<Session>().showPictograms;
 
     // Rojo pastel (reposo) y rojo chillón (hover / pulsado / foco).
     const pastelRed = Color(0xFFFFCDD2);
@@ -94,10 +101,21 @@ class AppBackButton extends StatelessWidget {
       child: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
-        child: TextButton.icon(
+        child: TextButton(
           onPressed: onPressed,
-          icon: const Icon(Icons.arrow_back_rounded, size: 36),
-          label: const Text('Volver'),
+          // Flecha, pictograma (si los tiene activados) y texto.
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.arrow_back_rounded, size: 36),
+              if (showPictos) ...[
+                const SizedBox(width: 8),
+                const TaskPictoImage(UiPictos.back, size: 36),
+              ],
+              const SizedBox(width: 8),
+              const Text('Volver'),
+            ],
+          ),
           style: style.copyWith(
             padding: const WidgetStatePropertyAll(
               EdgeInsets.symmetric(horizontal: 20),

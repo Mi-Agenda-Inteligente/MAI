@@ -6,6 +6,7 @@ import '../models/activity.dart';
 import '../state/session.dart';
 import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
+import '../widgets/ui_pictos.dart';
 import 'activity_form_screen.dart';
 
 // Pantalla de inicio del alumno: lo primero que ve al entrar en la app.
@@ -178,10 +179,14 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                           ],
                           Semantics(
                             header: true,
-                            child: Text(
-                              'Estas son tus próximas actividades:',
+                            child: PictoLabel(
+                              picto: UiPictos.activity,
+                              text: 'Estas son tus próximas actividades:',
                               style: text.headlineMedium,
                               textAlign: TextAlign.center,
+                              pictoSize: 56,
+                              direction: Axis.vertical,
+                              gap: 8,
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -196,10 +201,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                           // "Capaces".
                           if (session.isCapable) ...[
                             const SizedBox(height: 24),
-                            _buildAddButton(
-                              showText: session.showText,
-                              showPictos: session.showPictograms,
-                            ),
+                            _buildAddButton(),
                           ],
                         ],
                       ),
@@ -266,8 +268,15 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       ];
     }
 
+    // Con pictogramas activados, los avisos llevan un dibujo encima.
+    final showPictos = context.read<Session>().showPictograms;
+
     if (_error != null) {
       return [
+        if (showPictos) ...[
+          const Center(child: TaskPictoImage(UiPictos.problem, size: 72)),
+          const SizedBox(height: 12),
+        ],
         Semantics(
           liveRegion: true,
           child: Text(
@@ -280,7 +289,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         Center(
           child: FilledButton(
             onPressed: _load,
-            child: const Text('Reintentar'),
+            child: const PictoLabel(
+              picto: UiPictos.retry,
+              text: 'Reintentar',
+            ),
           ),
         ),
       ];
@@ -288,6 +300,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
     if (_upcoming.isEmpty) {
       return [
+        if (showPictos) ...[
+          const Center(child: TaskPictoImage(UiPictos.nothing, size: 72)),
+          const SizedBox(height: 12),
+        ],
         Text(
           'No tienes actividades próximas.',
           style: theme.textTheme.titleLarge,
@@ -308,28 +324,19 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     ];
   }
 
-  // Botón grande con pictograma de ARASAAC y/o texto.
-  Widget _buildAddButton({
-    required bool showText,
-    required bool showPictos,
-  }) {
+  // Botón grande con pictograma de ARASAAC y/o texto (según el alumno).
+  Widget _buildAddButton() {
     return FilledButton(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(64),
         textStyle: Theme.of(context).textTheme.titleLarge,
       ),
       onPressed: _createTask,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (showPictos)
-            const TaskPictoImage(
-              TaskPicto('Añadir', search: 'añadir'),
-              size: 36,
-            ),
-          if (showPictos && showText) const SizedBox(width: 12),
-          if (showText || !showPictos) const Text('Añadir actividad'),
-        ],
+      child: const PictoLabel(
+        picto: UiPictos.add,
+        text: 'Añadir actividad',
+        pictoSize: 36,
+        gap: 12,
       ),
     );
   }
@@ -385,10 +392,7 @@ class _UpcomingItem extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (showPictos)
-                    const TaskPictoImage(
-                      TaskPicto('Hora', search: 'reloj'),
-                      size: 28,
-                    ),
+                    const TaskPictoImage(UiPictos.clock, size: 28),
                   if (showPictos && showText) const SizedBox(width: 8),
                   if (showText || !showPictos)
                     Text(
@@ -435,10 +439,7 @@ class _UpcomingItem extends StatelessWidget {
                       ),
                     )
                   else if (needsDefaultPicto)
-                    const TaskPictoImage(
-                      TaskPicto('Actividad', search: 'tarea'),
-                      size: 72,
-                    ),
+                    const TaskPictoImage(UiPictos.activity, size: 72),
 
                   if ((hasPicto || needsDefaultPicto) && hasText)
                     const SizedBox(width: 16),
