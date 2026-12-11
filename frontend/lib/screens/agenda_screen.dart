@@ -542,6 +542,9 @@ class _AgendaScreenState extends State<AgendaScreen>
   // borrado. OJO: la API solo deja borrar al alumno si tiene la
   // independencia en "Capaz"; si no, avisará del motivo.
   Future<void> _discard(Activity activity) async {
+    // Seguridad extra: solo el profesor puede eliminar tareas de clase.
+    if (activity.isClassTask && !_tutorView) return;
+
     final ok = await askStudentToDiscard(context);
     if (!ok || !mounted) return;
 
@@ -550,7 +553,11 @@ class _AgendaScreenState extends State<AgendaScreen>
     final session = context.read<Session>();
 
     try {
-      await session.api.deleteActivity(studentId, activity.id);
+      if (activity.isClassTask) {
+        await session.api.deleteClassActivity(activity.classId!, activity.id);
+      } else {
+        await session.api.deleteActivity(studentId, activity.id);
+      }
       if (!mounted) return;
       setState(() => _activities.removeWhere((a) => a.id == activity.id));
 
@@ -576,7 +583,9 @@ class _AgendaScreenState extends State<AgendaScreen>
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      'Actividad eliminada',
+                      activity.isClassTask
+                          ? 'Tarea de clase eliminada'
+                          : 'Actividad eliminada',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: Colors.black,
                         fontWeight: FontWeight.w700,
@@ -1018,7 +1027,7 @@ class _AgendaScreenState extends State<AgendaScreen>
                     onEdit: seg.activity.isClassTask
                         ? null
                         : () => _editActivity(seg.activity),
-                    onDiscard: seg.activity.isClassTask
+                    onDiscard: (seg.activity.isClassTask && !_tutorView)
                         ? null
                         : () => _discard(seg.activity),
                   ),

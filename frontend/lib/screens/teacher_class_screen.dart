@@ -122,6 +122,68 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
     if (saved == true && mounted) _load();
   }
 
+  Future<void> _deleteClassActivity(Activity activity) async {
+    final classId = widget.schoolClass.id;
+    if (classId == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar tarea de clase'),
+        content: Text(
+          '¿Seguro que quieres eliminar "${activity.displayTitle}"? '
+              'Desaparecerá de la agenda de todos los alumnos de $_className.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final session = context.read<Session>();
+    try {
+      await session.api.deleteClassActivity(classId, activity.id);
+      if (!mounted) return;
+      setState(() => _activities.removeWhere((a) => a.id == activity.id));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Tarea de clase eliminada.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.isUnauthorized) {
+        session.logout();
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: Theme.of(context).colorScheme.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -231,9 +293,31 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
           )
         else
           for (final activity in _activities) ...[
-            ActivityCard(
-              activity: activity,
-              onEdit: () => _editClassActivity(activity),
+            Stack(
+              children: [
+                ActivityCard(
+                  activity: activity,
+                  onEdit: () => _editClassActivity(activity),
+                ),
+                Positioned(
+                  top: 96,
+                  right: 28,
+                  child: IconButton.filled(
+                    tooltip: 'Eliminar "${activity.displayTitle}"',
+                    iconSize: 28,
+                    constraints: const BoxConstraints(
+                      minWidth: 56,
+                      minHeight: 56,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError,
+                    ),
+                    onPressed: () => _deleteClassActivity(activity),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
           ],
