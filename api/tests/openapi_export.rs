@@ -111,6 +111,38 @@ fn openapi_document_is_serializable_and_contains_routes() {
             ["$ref"],
         "#/components/schemas/ActivityRequest"
     );
+    for (path, method, summary) in [
+        ("/activity-types", "get", "Listar tipos de actividad"),
+        ("/activity-types", "post", "Crear tipo de actividad"),
+        ("/activity-types/{id}", "get", "Consultar tipo de actividad"),
+        (
+            "/activity-types/{id}",
+            "post",
+            "Actualizar tipo de actividad",
+        ),
+        (
+            "/activity-types/{id}",
+            "delete",
+            "Eliminar tipo de actividad",
+        ),
+    ] {
+        let operation = &json["paths"][path][method];
+        assert!(
+            operation.is_object(),
+            "{method} {path} should be documented"
+        );
+        assert_eq!(operation["summary"], summary);
+    }
+    assert_eq!(
+        json["paths"]["/activity-types"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+            ["$ref"],
+        "#/components/schemas/ActivityTypeRequest"
+    );
+    assert_eq!(
+        json["paths"]["/activity-types"]["get"]["responses"]["200"]["content"]["application/json"]
+            ["schema"]["items"]["$ref"],
+        "#/components/schemas/ActivityTypeResponse"
+    );
     assert_eq!(
         json["paths"]["/users/{id}"]["delete"]["operationId"],
         "delete_user"

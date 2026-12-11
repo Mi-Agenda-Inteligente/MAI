@@ -6,6 +6,231 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/activity-types": {
+      "get": {
+        "tags": [
+          "activity-types"
+        ],
+        "summary": "Listar tipos de actividad",
+        "description": "Devuelve todos los tipos de actividad ordenados por identificador. Solo los administradores pueden consultarlos.",
+        "operationId": "list_activity_types",
+        "responses": {
+          "200": {
+            "description": "Listado de tipos de actividad",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityTypeResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "activity-types"
+        ],
+        "summary": "Crear tipo de actividad",
+        "description": "Crea un tipo de actividad con el identificador indicado. Solo los administradores pueden crear tipos; el identificador debe ser no vacío y único.",
+        "operationId": "create_activity_type",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityTypeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Tipo de actividad creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityTypeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El identificador está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "409": {
+            "description": "Ya existe un tipo de actividad con ese identificador"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/activity-types/{id}": {
+      "get": {
+        "tags": [
+          "activity-types"
+        ],
+        "summary": "Consultar tipo de actividad",
+        "description": "Devuelve un tipo de actividad por su identificador. Solo los administradores pueden consultarlo.",
+        "operationId": "get_activity_type",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del tipo de actividad",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tipo de actividad consultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityTypeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe un tipo de actividad con ese identificador"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "activity-types"
+        ],
+        "summary": "Actualizar tipo de actividad",
+        "description": "Cambia el identificador de un tipo de actividad. Solo los administradores pueden hacerlo; el identificador nuevo debe ser no vacío y único. Las actividades que usaban el tipo anterior pasan a usar el nuevo.",
+        "operationId": "update_activity_type",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador actual del tipo de actividad",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityTypeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Tipo de actividad actualizado"
+          },
+          "400": {
+            "description": "El identificador está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe un tipo de actividad con ese identificador"
+          },
+          "409": {
+            "description": "Ya existe un tipo de actividad con el identificador nuevo"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "activity-types"
+        ],
+        "summary": "Eliminar tipo de actividad",
+        "description": "Elimina un tipo de actividad que no esté siendo usado por ninguna actividad. Solo los administradores pueden hacerlo.",
+        "operationId": "delete_activity_type",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del tipo de actividad",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Tipo de actividad eliminado"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "404": {
+            "description": "No existe un tipo de actividad con ese identificador"
+          },
+          "409": {
+            "description": "El tipo de actividad está siendo usado por alguna actividad"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/alum": {
       "get": {
         "tags": [
@@ -1972,6 +2197,32 @@
               "format": "int32",
               "minimum": 0
             }
+          }
+        }
+      },
+      "ActivityTypeRequest": {
+        "type": "object",
+        "description": "Tipo de actividad que se quiere crear o actualizar.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador textual del tipo de actividad."
+          }
+        }
+      },
+      "ActivityTypeResponse": {
+        "type": "object",
+        "description": "Tipo de actividad almacenado en la base de datos.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador textual del tipo de actividad."
           }
         }
       },
