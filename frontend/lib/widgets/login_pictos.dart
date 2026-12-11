@@ -12,8 +12,8 @@ import '../utils/picto_tts.dart';
 //  - la creación de cuentas del profesor (crea la cuenta con él).
 // Si cambia la lista, la longitud o el separador, solo hay que tocar aquí.
 //
-// Hay 298 pictogramas repartidos en 11 categorías (2 páginas de 15
-// en el teclado). Cada alumno tiene UNO,
+// Hay 298 pictogramas repartidos en 11 categorías (las páginas de cada una
+// dependen del tamaño de la pantalla). Cada alumno tiene UNO,
 // que le sirve de usuario y de contraseña. Su "texto" (el que se manda a la
 // API) sale de la etiqueta sin tildes y en minúsculas ("Pingüino" ->
 // "pinguino"). OJO: ese texto ES el usuario de la cuenta, así que si se
@@ -23,6 +23,9 @@ import '../utils/picto_tts.dart';
 // escritos a mano: se buscan en la API por palabra y se guardan en memoria
 // (ver ArasaacIds). Si alguna palabra sale con un dibujo que no te gusta,
 // fija su ID a mano: _p('Rosa', id: 1234).
+//
+// Los pictos de las categorías (la fila de arriba del teclado) NO se piden a
+// la API: están descargados en assets/pictos/ para que salgan al momento.
 
 // region Configuración
 
@@ -57,13 +60,16 @@ class LoginPicto {
       'https://api.arasaac.org/v1/pictograms/$id?download=false';
 }
 
-// Una categoría de pictogramas: su nombre, su icono y sus pictogramas.
+// Una categoría de pictogramas: su nombre, su picto y sus pictogramas.
 class LoginCategory {
   final String name;
+  // Icono de reserva, por si no hay imagen o no carga.
   final IconData icon;
+  // Nombre del archivo dentro de assets/pictos/.
+  final String? image;
   final List<LoginPicto> pictos;
 
-  const LoginCategory(this.name, this.icon, this.pictos);
+  const LoginCategory(this.name, this.icon, this.pictos, {this.image});
 }
 
 // Quita tildes y espacios: "Pingüino" -> "pinguino", "Oso" -> "oso".
@@ -84,7 +90,7 @@ LoginPicto _p(String label, {int? id, String? search}) =>
 // Las categorías, en el orden en que salen en pantalla.
 // No puede haber dos pictogramas con la misma etiqueta (repetirían usuario).
 final List<LoginCategory> loginCategories = [
-  LoginCategory('Animales', Icons.pets, [
+  LoginCategory('Animales', Icons.pets, image: 'huella.png', [
     _p('Perro'),
     _p('Gato', id: 7114),
     _p('Conejo'),
@@ -113,7 +119,7 @@ final List<LoginCategory> loginCategories = [
     _p('Cebra'),
     _p('Loro'),
   ]),
-  LoginCategory('Comida', Icons.restaurant, [
+  LoginCategory('Comida', Icons.restaurant, image: 'cubiertos.png', [
     _p('Manzana'),
     _p('Plátano'),
     _p('Naranja'),
@@ -142,7 +148,7 @@ final List<LoginCategory> loginCategories = [
     _p('Pasta'),
     _p('Arroz'),
   ]),
-  LoginCategory('Juegos', Icons.toys, [
+  LoginCategory('Juegos', Icons.toys, image: 'parchis.png', [
     _p('Pelota', id: 3241),
     _p('Muñeca'),
     _p('Peluche'),
@@ -200,7 +206,7 @@ final List<LoginCategory> loginCategories = [
     _p('Grúa'),
     _p('Excavadora'),
   ]),
-  LoginCategory('Casa', Icons.home, [
+  LoginCategory('Casa', Icons.home, image: 'casa.png', [
     _p('Casa', id: 6964),
     _p('Puerta'),
     _p('Ventana'),
@@ -229,7 +235,7 @@ final List<LoginCategory> loginCategories = [
     _p('Plato'),
     _p('Vaso'),
   ]),
-  LoginCategory('Ropa', Icons.checkroom, [
+  LoginCategory('Ropa', Icons.checkroom, image: 'percha.png', [
     _p('Camiseta'),
     _p('Pantalón'),
     _p('Falda'),
@@ -258,7 +264,7 @@ final List<LoginCategory> loginCategories = [
     _p('Toalla'),
     _p('Peine'),
   ]),
-  LoginCategory('Naturaleza', Icons.park, [
+  LoginCategory('Naturaleza', Icons.park, image: 'pino.png', [
     _p('Sol', id: 7252),
     _p('Luna', id: 2933),
     _p('Estrella', id: 2752),
@@ -287,7 +293,7 @@ final List<LoginCategory> loginCategories = [
     _p('Seta'),
     _p('Palmera'),
   ]),
-  LoginCategory('Colores', Icons.palette, [
+  LoginCategory('Colores', Icons.palette, image: 'paleta.png', [
     _p('Rojo'),
     _p('Azul'),
     _p('Amarillo'),
@@ -314,7 +320,8 @@ final List<LoginCategory> loginCategories = [
     _p('Nueve'),
     _p('Diez'),
   ]),
-  LoginCategory('Cuerpo', Icons.emoji_emotions, [
+  LoginCategory(
+      'Cuerpo', Icons.emoji_emotions, image: 'persona_medio_cuerpo.png', [
     _p('Feliz'),
     _p('Triste'),
     _p('Enfadado'),
@@ -343,7 +350,7 @@ final List<LoginCategory> loginCategories = [
     _p('Rodilla'),
     _p('Pie'),
   ]),
-  LoginCategory('Acciones', Icons.directions_run, [
+  LoginCategory('Acciones', Icons.directions_run, image: 'correr.png', [
     _p('Comer'),
     _p('Beber'),
     _p('Dormir'),
@@ -372,7 +379,7 @@ final List<LoginCategory> loginCategories = [
     _p('Cerrar'),
     _p('Subir'),
   ]),
-  LoginCategory('Gente', Icons.school, [
+  LoginCategory('Gente', Icons.school, image: 'adultos.png', [
     _p('Niño'),
     _p('Niña'),
     _p('Bebé'),
@@ -619,12 +626,22 @@ final _grayscale = ColorFilter.matrix(<double>[
   0, 0, 0, 1, 0, //
 ]);
 
-// El teclado enseña los pictogramas de 5 en 5 (5 columnas) y en 3 filas:
-// 15 por página. Cada categoría tiene 2 páginas, y se cambia de página con
-// las flechas de los lados. Así NO hay scroll.
-const _columns = 5;
-const _rows = 3;
-const _perPage = _columns * _rows;
+// El teclado enseña como mucho 5 columnas y 3 filas. Si no caben, se quitan
+// columnas o filas y salen más páginas. Así NUNCA hay scroll.
+const _maxColumns = 5;
+const _minColumns = 2;
+const _maxRows = 3;
+
+// Tamaños mínimos. Antes de bajar de aquí, se pasa a otra página.
+const _minCellWidth = 72.0;
+const _minCellHeight = 84.0;
+const _minPictoSize = 36.0;
+const _minTabWidth = 64.0;
+
+// Por debajo de este ancho se usa el diseño de móvil, y por debajo de esta
+// altura se compacta la parte de arriba (móvil en horizontal).
+const _compactWidth = 600.0;
+const _shortHeight = 500.0;
 
 // Casilla con lo elegido, borrar y, debajo, el teclado: una fila de
 // categorías arriba (dentro del mismo marco) y los pictogramas de la
@@ -675,9 +692,17 @@ class PictoSequencePicker extends StatefulWidget {
 }
 
 class _PictoSequencePickerState extends State<PictoSequencePicker> {
-  // Categoría y página que se están viendo.
+  // Categoría que se está viendo y posición (dentro de ella) del primer
+  // pictograma en pantalla. No se guarda el número de página porque cambia
+  // al girar el móvil o redimensionar la ventana.
   late int _category;
-  int _page = 0;
+  int _offset = 0;
+
+  // Se recalculan en cada build según el tamaño disponible.
+  bool _compact = false;
+  bool _short = false;
+
+  double get _tabsHeight => _short ? 64 : 80;
 
   @override
   void initState() {
@@ -687,23 +712,21 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
         widget.onlyIndex ?? (widget.value.isNotEmpty ? widget.value.first : null);
     if (first != null) {
       _category = loginCategoryOf(first);
-      _page = (first - loginCategoryStarts[_category]) ~/ _perPage;
+      _offset = first - loginCategoryStarts[_category];
     } else {
       _category = 0;
     }
   }
 
-  // Categoría y página que se enseñan: las del pictograma obligatorio, si lo hay.
+  // Categoría y posición que se enseñan: las del pictograma obligatorio, si
+  // lo hay.
   int get _shownCategory => widget.onlyIndex != null
       ? loginCategoryOf(widget.onlyIndex!)
       : _category;
 
-  int get _shownPage => widget.onlyIndex != null
-      ? (widget.onlyIndex! - loginCategoryStarts[_shownCategory]) ~/ _perPage
-      : _page;
-
-  int _pageCount(int category) =>
-      (loginCategories[category].pictos.length + _perPage - 1) ~/ _perPage;
+  int get _shownOffset => widget.onlyIndex != null
+      ? widget.onlyIndex! - loginCategoryStarts[_shownCategory]
+      : _offset;
 
   // ¿Se puede cambiar de categoría o de página?
   bool get _canNavigate => widget.enabled && widget.onlyIndex == null;
@@ -739,6 +762,8 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
       builder: (context, constraints) {
         // ¿Nos dan una altura limitada? Entonces el teclado la ocupa entera.
         final bounded = constraints.hasBoundedHeight;
+        _compact = constraints.maxWidth < _compactWidth;
+        _short = bounded && constraints.maxHeight < _shortHeight;
         final keyboard = _buildKeyboard(context, bounded);
 
         return Column(
@@ -747,7 +772,7 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
           centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           children: [
             _buildTopRow(context),
-            const SizedBox(height: 16),
+            SizedBox(height: _short ? 8 : 16),
             if (bounded) Expanded(child: keyboard) else keyboard,
           ],
         );
@@ -784,7 +809,10 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
         IconButton.filledTonal(
           tooltip: 'Borrar el pictograma',
           iconSize: 32,
-          constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+          constraints: BoxConstraints(
+            minWidth: _short ? 56 : 64,
+            minHeight: _short ? 56 : 64,
+          ),
           onPressed: widget.enabled ? _removeLast : null,
           icon: const Icon(Icons.backspace),
         ),
@@ -793,23 +821,25 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
   }
 
   // El teclado: un solo marco con las categorías arriba y los pictogramas
-  // debajo.
+  // debajo. En pantallas anchas las flechas de categoría van fuera del marco;
+  // en móvil van dentro de la fila de categorías, para no quitar ancho.
   Widget _buildKeyboard(BuildContext context, bool bounded) {
     final scheme = Theme.of(context).colorScheme;
     final category = _shownCategory;
-    final page = _shownPage;
-    final pages = _pageCount(category);
 
-    // Pictogramas de esta página (posiciones en `loginPictos`).
-    final categoryStart = loginCategoryStarts[category];
-    final categoryEnd = categoryStart + loginCategories[category].pictos.length;
-    final first = categoryStart + page * _perPage;
-    final pageEnd = first + _perPage;
-    final end = pageEnd < categoryEnd ? pageEnd : categoryEnd;
+    Widget tabs = _buildTabs(context, category);
+    if (_compact) {
+      tabs = Row(
+        children: [
+          _buildCategoryArrow(next: false, category: category),
+          Expanded(child: tabs),
+          _buildCategoryArrow(next: true, category: category),
+        ],
+      );
+    }
 
-    final grid = Padding(
-      padding: const EdgeInsets.all(12),
-      child: _buildGrid(context, first, end, bounded),
+    final body = LayoutBuilder(
+      builder: (context, box) => _buildBody(context, box, category, bounded),
     );
 
     final frame = Container(
@@ -823,20 +853,15 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
       child: Column(
         mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          // Fila de categorías, dentro del propio teclado.
-          _buildTabs(context, category),
+          tabs,
           Container(height: 2, color: scheme.outline),
-          // Flechas a los lados y la cuadrícula en medio.
-          if (bounded)
-            Expanded(child: _buildBody(context, grid, page, pages))
-          else
-            _buildBody(context, grid, page, pages),
+          if (bounded) Expanded(child: body) else body,
         ],
       ),
     );
 
-    // Flechas para pasar de categoría, fuera del marco y a la altura de la
-    // fila de categorías.
+    if (_compact) return frame;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -855,20 +880,22 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
   Widget _buildCategoryArrow({required bool next, required int category}) {
     final target = next ? category + 1 : category - 1;
     final valid = target >= 0 && target < loginCategories.length;
+    final side = _compact ? 44.0 : 56.0;
 
     return SizedBox(
-      width: 56,
+      width: side,
       // Misma altura que la fila de categorías, para quedar a su altura.
-      height: 80,
+      height: _tabsHeight,
       child: Center(
         child: IconButton.filledTonal(
           tooltip: next ? 'Categoría siguiente' : 'Categoría anterior',
-          iconSize: 32,
-          constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
+          iconSize: _compact ? 24 : 32,
+          padding: EdgeInsets.zero,
+          constraints: BoxConstraints(minWidth: side, minHeight: side),
           onPressed: (_canNavigate && valid)
               ? () => setState(() {
             _category = target;
-            _page = 0;
+            _offset = 0;
           })
               : null,
           icon: Icon(next ? Icons.arrow_forward : Icons.arrow_back),
@@ -877,64 +904,138 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     );
   }
 
-  // Flecha de página anterior, cuadrícula y flecha de página siguiente.
-  Widget _buildBody(BuildContext context, Widget grid, int page, int pages) {
+  // Calcula cuántos pictogramas caben y monta la cuadrícula con sus flechas
+  // de página: a los lados en pantallas anchas y debajo en móvil.
+  Widget _buildBody(
+      BuildContext context,
+      BoxConstraints box,
+      int category,
+      bool bounded,
+      ) {
+    final gap = _compact ? 8.0 : 12.0;
+    const sideWidth = 64.0 + 8.0;
+    const barHeight = 56.0;
+
+    // Hueco que queda para la cuadrícula.
+    final width = box.maxWidth - gap * 2 - (_compact ? 0 : sideWidth * 2);
+    final height = box.maxHeight - gap * 2 - (_compact ? barHeight : 0);
+
+    final columns = ((width + gap) / (_minCellWidth + gap))
+        .floor()
+        .clamp(_minColumns, _maxColumns);
+    final rows = bounded
+        ? ((height + gap) / (_minCellHeight + gap)).floor().clamp(1, _maxRows)
+        : _maxRows;
+
+    final perPage = columns * rows;
+    final total = loginCategories[category].pictos.length;
+    final pages = (total + perPage - 1) ~/ perPage;
+    final page = _shownOffset ~/ perPage;
+
+    // Pictogramas de esta página (posiciones en `loginPictos`).
+    final categoryStart = loginCategoryStarts[category];
+    final first = categoryStart + page * perPage;
+    final end = (first + perPage).clamp(first, categoryStart + total);
+
+    final grid = Padding(
+      padding: EdgeInsets.all(gap),
+      child: _buildGrid(context, first, end, columns, rows, gap, bounded),
+    );
+
+    Widget arrow(bool next) => _buildPageButton(
+      next: next,
+      page: page,
+      pages: pages,
+      perPage: perPage,
+    );
+    final counter = Text(
+      '${page + 1}/$pages',
+      style: Theme.of(context).textTheme.labelLarge,
+    );
+
+    if (_compact) {
+      return Column(
+        mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          if (bounded) Expanded(child: grid) else grid,
+          SizedBox(
+            height: barHeight,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                arrow(false),
+                const SizedBox(width: 24),
+                counter,
+                const SizedBox(width: 24),
+                arrow(true),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    Widget side(bool next) => SizedBox(
+      width: 64,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [arrow(next), const SizedBox(height: 4), counter],
+      ),
+    );
+
     return Row(
       children: [
         const SizedBox(width: 8),
-        _buildPageButton(context, next: false, page: page, pages: pages),
+        side(false),
         Expanded(child: grid),
-        _buildPageButton(context, next: true, page: page, pages: pages),
+        side(true),
         const SizedBox(width: 8),
       ],
     );
   }
 
-  // Botón para pasar de página, con "1/2" debajo.
-  Widget _buildPageButton(
-      BuildContext context, {
-        required bool next,
-        required int page,
-        required int pages,
-      }) {
+  // Botón para pasar de página.
+  Widget _buildPageButton({
+    required bool next,
+    required int page,
+    required int pages,
+    required int perPage,
+  }) {
     final target = next ? page + 1 : page - 1;
     final valid = target >= 0 && target < pages;
 
-    return SizedBox(
-      width: 64,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton.filledTonal(
-            tooltip: next ? 'Más pictogramas' : 'Pictogramas anteriores',
-            iconSize: 36,
-            constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
-            onPressed: (_canNavigate && valid)
-                ? () => setState(() => _page = target)
-                : null,
-            icon: Icon(next ? Icons.chevron_right : Icons.chevron_left),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${page + 1}/$pages',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-        ],
+    return IconButton.filledTonal(
+      tooltip: next ? 'Más pictogramas' : 'Pictogramas anteriores',
+      iconSize: _compact ? 28 : 36,
+      constraints: BoxConstraints(
+        minWidth: _compact ? 48 : 56,
+        minHeight: _compact ? 48 : 56,
       ),
+      onPressed: (_canNavigate && valid)
+          ? () => setState(() => _offset = target * perPage)
+          : null,
+      icon: Icon(next ? Icons.chevron_right : Icons.chevron_left),
     );
   }
 
-  // Cuadrícula de 5 columnas x 3 filas. Si la última página tiene menos de
-  // 15, los huecos que sobran se quedan vacíos para que nada se mueva.
-  Widget _buildGrid(BuildContext context, int first, int end, bool bounded) {
+  // Cuadrícula de `columns` x `rowCount`. Si la última página no está llena,
+  // los huecos que sobran se quedan vacíos para que nada se mueva.
+  Widget _buildGrid(
+      BuildContext context,
+      int first,
+      int end,
+      int columns,
+      int rowCount,
+      double gap,
+      bool bounded,
+      ) {
     final scheme = Theme.of(context).colorScheme;
-    const gap = 12.0;
     final rows = <Widget>[];
 
-    for (var r = 0; r < _rows; r++) {
+    for (var r = 0; r < rowCount; r++) {
       final cells = <Widget>[];
-      for (var c = 0; c < _columns; c++) {
-        final i = first + r * _columns + c;
+      for (var c = 0; c < columns; c++) {
+        final i = first + r * columns + c;
         cells.add(
           Expanded(
             child: i < end
@@ -942,18 +1043,18 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
                 : const SizedBox.shrink(),
           ),
         );
-        if (c < _columns - 1) cells.add(const SizedBox(width: gap));
+        if (c < columns - 1) cells.add(SizedBox(width: gap));
       }
 
       final row = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: cells,
       );
-      // Con altura limitada, las 3 filas se reparten el hueco; si no, 100 px.
+      // Con altura limitada, las filas se reparten el hueco; si no, 100 px.
       rows.add(
         bounded ? Expanded(child: row) : SizedBox(height: 100, child: row),
       );
-      if (r < _rows - 1) rows.add(const SizedBox(height: gap));
+      if (r < rowCount - 1) rows.add(SizedBox(height: gap));
     }
 
     return Column(
@@ -962,21 +1063,33 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     );
   }
 
-  // Fila de categorías: una al lado de otra, separadas por una línea. La
-  // elegida va marcada con fondo de color y un subrayado grueso.
+  // Fila de categorías. Si no caben todas, se enseñan por grupos: las flechas
+  // de categoría van pasando de un grupo al siguiente, sin scroll.
   Widget _buildTabs(BuildContext context, int shown) {
     final scheme = Theme.of(context).colorScheme;
 
     return SizedBox(
-      height: 80,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var c = 0; c < loginCategories.length; c++) ...[
-            if (c > 0) Container(width: 1, color: scheme.outlineVariant),
-            Expanded(child: _buildTab(context, c, selected: c == shown)),
-          ],
-        ],
+      height: _tabsHeight,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final total = loginCategories.length;
+          final visible =
+          (box.maxWidth / _minTabWidth).floor().clamp(1, total);
+          // El último grupo se rellena con las anteriores para no dejar huecos.
+          final start =
+          (shown ~/ visible * visible).clamp(0, total - visible);
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var c = start; c < start + visible; c++) ...[
+                if (c > start)
+                  Container(width: 1, color: scheme.outlineVariant),
+                Expanded(child: _buildTab(context, c, selected: c == shown)),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -986,6 +1099,7 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     final scheme = theme.colorScheme;
     final category = loginCategories[c];
     final color = selected ? scheme.primary : scheme.onSurface;
+    final iconSize = _short ? 30.0 : 40.0;
 
     final tab = Semantics(
       button: true,
@@ -998,7 +1112,7 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
           onTap: _canNavigate
               ? () => setState(() {
             _category = c;
-            _page = 0;
+            _offset = 0;
           })
               : null,
           child: Container(
@@ -1015,8 +1129,19 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(category.icon, size: 30, color: color),
-                const SizedBox(height: 4),
+                // Picto descargado; si no hay o falla, el icono.
+                if (category.image == null)
+                  Icon(category.icon, size: iconSize, color: color)
+                else
+                  Image.asset(
+                    'assets/pictos/${category.image}',
+                    width: iconSize,
+                    height: iconSize,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) =>
+                        Icon(category.icon, size: iconSize, color: color),
+                  ),
+                const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -1051,8 +1176,8 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
           : 'Pictograma ${i + 1}: ${picto.label}',
       excludeSemantics: true,
       child: Container(
-        width: 80,
-        height: 80,
+        width: _short ? 56 : 80,
+        height: _short ? 56 : 80,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: scheme.primaryContainer.withAlpha(140),
@@ -1107,24 +1232,32 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
               final byHeight = box.maxHeight * 0.52;
               final byWidth = box.maxWidth * 0.7;
               final imageSize =
-              (byHeight < byWidth ? byHeight : byWidth).clamp(24.0, 80.0);
+              (byHeight < byWidth ? byHeight : byWidth)
+                  .clamp(_minPictoSize, 80.0);
 
+              // Si aun así no cabe (letra muy grande), se encoge todo.
               return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    LoginPictoImage(picto, size: imageSize.toDouble()),
-                    const SizedBox(height: 4),
-                    // Las palabras largas ("Helicóptero") se encogen en vez
-                    // de desbordar la casilla.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(picto.label, style: textStyle),
-                      ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(
+                    width: box.maxWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        LoginPictoImage(picto, size: imageSize.toDouble()),
+                        const SizedBox(height: 4),
+                        // Las palabras largas ("Helicóptero") se encogen en
+                        // vez de desbordar la casilla.
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(picto.label, style: textStyle),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               );
             },
