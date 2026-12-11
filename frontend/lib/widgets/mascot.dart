@@ -38,6 +38,7 @@ class Mascot extends StatefulWidget {
   static const animations = [
     'assets/images/boing-transparent.webp',
     greeting,
+    'assets/images/parpadeo-transparent.webp',
   ];
 
   @override
