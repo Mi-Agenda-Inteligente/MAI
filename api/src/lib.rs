@@ -6,6 +6,7 @@
 //! El servidor se inicia con el binario del crate. Para construir la
 //! aplicación en pruebas o integraciones se puede usar [`build_app`].
 
+pub mod activities;
 pub mod activity_types;
 pub mod alum;
 pub mod auth;
@@ -90,6 +91,7 @@ fn api_router() -> OpenApiRouter<AppState> {
     OpenApiRouter::<AppState>::new()
         .merge(auth::router())
         .merge(alum::handlers::router())
+        .merge(activities::router())
         .merge(activity_types::router())
         .merge(classes::router())
         .merge(users::handlers::router())

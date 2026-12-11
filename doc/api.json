@@ -6,6 +6,98 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/act": {
+      "get": {
+        "tags": [
+          "act"
+        ],
+        "summary": "Listado de actividades",
+        "description": "Devuelve todas las actividades, estén o no asignadas a alumnos o clases.\nSolo los administradores pueden consultarlas y se pueden filtrar por tipo.",
+        "operationId": "list_admin_activities",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "Solo se devuelven actividades del tipo indicado.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminActivityResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "act"
+        ],
+        "summary": "Creación de una actividad sin asignar",
+        "description": "Crea una actividad con el tipo indicado sin asociarla a ningún alumno ni a\nninguna clase. Solo los administradores pueden hacerlo.",
+        "operationId": "create_admin_activity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminActivityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El tipo de actividad está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador"
+          },
+          "422": {
+            "description": "El tipo de actividad no existe"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/act/types": {
       "get": {
         "tags": [
@@ -2223,6 +2315,86 @@
           "id": {
             "type": "string",
             "description": "Identificador textual del tipo de actividad."
+          }
+        }
+      },
+      "AdminActivityRequest": {
+        "type": "object",
+        "description": "Actividad que un administrador quiere crear sin asignarla a nadie.",
+        "required": [
+          "tipo",
+          "fecha_inicio",
+          "fecha_fin"
+        ],
+        "properties": {
+          "descripcion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha_fin": {
+            "type": "string",
+            "example": "2026-11-03T11:00:00"
+          },
+          "fecha_inicio": {
+            "type": "string",
+            "example": "2026-11-03T10:00:00"
+          },
+          "pictogramas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          "tipo": {
+            "type": "string",
+            "description": "Identificador del tipo de actividad."
+          }
+        }
+      },
+      "AdminActivityResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "fecha_inicio",
+          "fecha_fin",
+          "pictogramas"
+        ],
+        "properties": {
+          "descripcion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha_fin": {
+            "type": "string",
+            "example": "2026-11-03T11:00:00"
+          },
+          "fecha_inicio": {
+            "type": "string",
+            "example": "2026-11-03T10:00:00"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pictogramas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          "tipo": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

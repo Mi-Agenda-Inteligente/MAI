@@ -2,7 +2,10 @@ use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use thiserror::Error;
 use time::PlainDateTime;
 
-use crate::alum::activities::{ActivityRequest, ActivityResponse, date_time};
+use crate::{
+    activities::{AdminActivityRequest, AdminActivityResponse},
+    alum::activities::{ActivityRequest, ActivityResponse, date_time},
+};
 
 #[derive(Debug, Error)]
 pub enum ActivityDbError {
@@ -16,6 +19,8 @@ pub enum ActivityDbError {
     ClassNotFound,
     #[error("actividad no encontrada")]
     ActivityNotFound,
+    #[error("tipo de actividad no encontrado")]
+    ActivityTypeNotFound,
 }
 
 pub async fn list(
@@ -385,6 +390,87 @@ pub async fn set_completion(
     Ok(ActivityResponse {
         completa,
         ..current
+    })
+}
+
+pub async fn list_all(
+    pool: &SqlitePool,
+    activity_type: Option<&str>,
+) -> Result<Vec<AdminActivityResponse>, ActivityDbError> {
+    let mut query = QueryBuilder::<Sqlite>::new(
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion
+         FROM Actividad a",
+    );
+    if let Some(activity_type) = activity_type {
+        query.push(" WHERE a.idTipo = ");
+        query.push_bind(activity_type);
+    }
+    query.push(" ORDER BY a.FechaInicio, a.idActividad");
+
+    let rows = query
+        .build_query_as::<(i64, Option<String>, String, String, Option<String>)>()
+        .fetch_all(pool)
+        .await?;
+    let mut activities = Vec::with_capacity(rows.len());
+    for (id, tipo, fecha_inicio, fecha_fin, descripcion) in rows {
+        let pictogramas = obtener_pictogramas(pool, id).await?;
+        activities.push(AdminActivityResponse {
+            id,
+            tipo,
+            fecha_inicio: parse_datetime(&fecha_inicio)?,
+            fecha_fin: parse_datetime(&fecha_fin)?,
+            descripcion,
+            pictogramas,
+        });
+    }
+    Ok(activities)
+}
+
+pub async fn create_unassigned(
+    pool: &SqlitePool,
+    activity: &AdminActivityRequest,
+) -> Result<AdminActivityResponse, ActivityDbError> {
+    let mut transaction = pool.begin().await?;
+    let type_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Tipo_Actividad WHERE idTipo = ?)")
+            .bind(&activity.tipo)
+            .fetch_one(&mut *transaction)
+            .await?;
+    if !type_exists {
+        return Err(ActivityDbError::ActivityTypeNotFound);
+    }
+
+    let result = sqlx::query(
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion)
+         VALUES (?, ?, ?, ?)",
+    )
+    .bind(&activity.tipo)
+    .bind(date_time::to_iso(activity.fecha_inicio))
+    .bind(date_time::to_iso(activity.fecha_fin))
+    .bind(&activity.descripcion)
+    .execute(&mut *transaction)
+    .await?;
+    let id = result.last_insert_rowid();
+
+    for (orden, id_pict) in activity.pictogramas.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
+        )
+        .bind(*id_pict)
+        .bind(id)
+        .bind(orden as i64)
+        .execute(&mut *transaction)
+        .await?;
+    }
+
+    transaction.commit().await?;
+    Ok(AdminActivityResponse {
+        id,
+        tipo: Some(activity.tipo.clone()),
+        fecha_inicio: activity.fecha_inicio,
+        fecha_fin: activity.fecha_fin,
+        descripcion: activity.descripcion.clone(),
+        pictogramas: activity.pictogramas.clone(),
     })
 }
 
