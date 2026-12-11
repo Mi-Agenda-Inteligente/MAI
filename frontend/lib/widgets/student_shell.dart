@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../state/session.dart';
+import '../widgets/task_pictos.dart';
+import '../widgets/ui_pictos.dart';
 
 // Marco de las pantallas del alumno: una barra superior con "Salir", la
 // pantalla de cada pestaña (`child`) y, debajo, una barra fija con los
@@ -10,6 +12,8 @@ import '../state/session.dart';
 //  - Hoy (/agenda): el día de hoy por franjas.
 //  - Semana (/week): un día cada vez, de lunes a domingo.
 //  - Completadas (/activities/completed): tareas ya hechas.
+// Si el alumno tiene pictogramas activados, cada apartado lleva su pictograma
+// (ver widgets/ui_pictos.dart) en lugar del icono, siempre con el texto debajo.
 // Lo monta el router (ShellRoute). Cada pestaña es una ruta, así que al
 // cambiar de pestaña la pantalla se vuelve a crear y recarga sus datos.
 // Pantallas como el formulario de actividades se abren por encima de la
@@ -29,40 +33,46 @@ class StudentShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
     final showHome = session.reminders;
+    final pictos = session.showPictograms;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+
+    // Icono de una pestaña: su pictograma si el alumno los tiene activados y,
+    // si no, el icono de siempre.
+    Widget icon(TaskPicto picto, IconData fallback) =>
+        pictos ? TaskPictoImage(picto, size: 36) : Icon(fallback);
 
     final items = <({String route, NavigationDestination destination})>[
       if (showHome)
         (
         route: '/home',
-        destination: const NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
+        destination: NavigationDestination(
+          icon: icon(UiPictos.home, Icons.home_outlined),
+          selectedIcon: icon(UiPictos.home, Icons.home),
           label: 'Inicio',
         ),
         ),
       (
       route: '/agenda',
-      destination: const NavigationDestination(
-        icon: Icon(Icons.today_outlined),
-        selectedIcon: Icon(Icons.today),
+      destination: NavigationDestination(
+        icon: icon(UiPictos.today, Icons.today_outlined),
+        selectedIcon: icon(UiPictos.today, Icons.today),
         label: 'Hoy',
       ),
       ),
       (
       route: '/week',
-      destination: const NavigationDestination(
-        icon: Icon(Icons.calendar_view_week_outlined),
-        selectedIcon: Icon(Icons.calendar_view_week),
+      destination: NavigationDestination(
+        icon: icon(UiPictos.week, Icons.calendar_view_week_outlined),
+        selectedIcon: icon(UiPictos.week, Icons.calendar_view_week),
         label: 'Semana',
       ),
       ),
       (
       route: '/activities/completed',
-      destination: const NavigationDestination(
-        icon: Icon(Icons.check_circle_outline),
-        selectedIcon: Icon(Icons.check_circle),
+      destination: NavigationDestination(
+        icon: icon(UiPictos.completed, Icons.check_circle_outline),
+        selectedIcon: icon(UiPictos.completed, Icons.check_circle),
         label: 'Completadas',
       ),
       ),
@@ -77,7 +87,11 @@ class StudentShell extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: context.read<Session>().logout,
-            child: const Text('Salir'),
+            child: const PictoLabel(
+              picto: UiPictos.exit,
+              text: 'Salir',
+              pictoSize: 32,
+            ),
           ),
         ],
       ),

@@ -94,17 +94,10 @@ class Session extends ChangeNotifier {
           parsedAccessibility['independencia'] == AccessibilityValue.yes;
 
       if (_user?.role == UserRole.student) {
-        final wantPictos =
+        final hasPictos =
             parsedAccessibility['alumno_pictogramas'] != AccessibilityValue.no;
-        final wantText =
-            parsedAccessibility['alumno_texto'] != AccessibilityValue.no;
-        if (!wantPictos && !wantText) {
-          _showPictograms = true;
-          _showText = true;
-        } else {
-          _showPictograms = wantPictos;
-          _showText = wantText;
-        }
+        _showPictograms = hasPictos;
+        _showText = true;
       } else {
         _showPictograms = true;
         _showText = true;
