@@ -60,6 +60,7 @@ flutter:
   assets:
     - assets/images/boing-transparent.webp
     - assets/images/saludo_bajos_estimulos-transparent.webp
+    - assets/images/parpadeo-transparent.webp
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
