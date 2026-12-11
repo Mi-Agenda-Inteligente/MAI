@@ -261,6 +261,7 @@ fn map_class_error(_error: class_repository::ClassDbError) -> StatusCode {
 
 fn map_activity_error(error: ActivityDbError) -> StatusCode {
     match error {
+        ActivityDbError::ActivityTypeNotFound => StatusCode::UNPROCESSABLE_ENTITY,
         ActivityDbError::StudentNotFound
         | ActivityDbError::ClassNotFound
         | ActivityDbError::ActivityNotFound => StatusCode::NOT_FOUND,

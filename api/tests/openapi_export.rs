@@ -111,6 +111,27 @@ fn openapi_document_is_serializable_and_contains_routes() {
             ["$ref"],
         "#/components/schemas/ActivityRequest"
     );
+    assert!(json["components"]["schemas"]["ActivityResponse"]["properties"]["tipo"].is_object());
+    for (path, method, summary) in [
+        ("/act", "get", "Listado de actividades"),
+        ("/act", "post", "Creación de una actividad sin asignar"),
+    ] {
+        let operation = &json["paths"][path][method];
+        assert!(
+            operation.is_object(),
+            "{method} {path} should be documented"
+        );
+        assert_eq!(operation["summary"], summary);
+    }
+    assert_eq!(
+        json["paths"]["/act"]["post"]["requestBody"]["content"]["application/json"]["schema"]["$ref"],
+        "#/components/schemas/AdminActivityRequest"
+    );
+    assert_eq!(
+        json["paths"]["/act"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]["items"]
+            ["$ref"],
+        "#/components/schemas/AdminActivityResponse"
+    );
     for (path, method, summary) in [
         ("/act/types", "get", "Listar tipos de actividad"),
         ("/act/types", "post", "Crear tipo de actividad"),
