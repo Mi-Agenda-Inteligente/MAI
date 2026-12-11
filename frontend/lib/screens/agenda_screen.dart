@@ -138,41 +138,92 @@ class _AgendaScreenState extends State<AgendaScreen>
 
       // 2. Tareas de las clases a las que pertenece el alumno.
       try {
-        final allClasses = await api.getClasses();
-        for (final c in allClasses) {
-          final classId = (c['id'] as num?)?.toInt();
-          if (classId == null) continue;
+        final classIds = <int>{};
 
-          var belongs = false;
-          final rawStudents = c['alumnos'] ?? c['students'];
-          if (rawStudents is List) {
-            belongs = rawStudents.any((s) {
-              if (s is Map) {
-                return (s['id'] ?? s['id_alumno'])?.toString() == id;
-              }
-              return s.toString() == id;
-            });
-          }
+        if (!_tutorView) {
+          // GET /users/{id} devuelve `classes`: lista de NOMBRES de sus clases.
+          final userData = await api.getUser(id);
+          final rawClasses = userData['classes'] ?? userData['clases'];
+          final classNames = rawClasses is List
+              ? rawClasses.map((e) => e.toString().trim()).toSet()
+              : <String>{};
 
-          if (!belongs) {
+          if (classNames.isNotEmpty) {
             try {
-              final students = await api.getClassStudents(classId);
-              belongs = students.any((s) {
+              // Cruzamos los nombres con GET /class -> [{ id, nombre }].
+              final allClasses = await api.getClasses();
+              for (final c in allClasses) {
+                final cid = (c['id'] as num?)?.toInt();
+                final cname = c['nombre']?.toString().trim();
+                if (cid != null && cname != null && classNames.contains(cname)) {
+                  classIds.add(cid);
+                }
+              }
+            } on ApiException catch (e) {
+              // Si GET /class da 403 al alumno, buscamos los IDs de clase
+              // probando GET /class/{cid}/act (que devuelve 200 solo en sus clases
+              // y 403/404 en el resto).
+              if (e.statusCode == 403) {
+                for (var cid = 1; cid <= 30 && classIds.length < classNames.length; cid++) {
+                  try {
+                    final rawClassActs = await api.getClassActivities(cid);
+                    classIds.add(cid);
+                    for (final item in rawClassActs) {
+                      final act = Activity.fromJson(item as Map<String, dynamic>)
+                          .copyWith(classId: cid);
+                      byId.putIfAbsent(act.id, () => act);
+                    }
+                  } catch (_) {
+                    // Clase inexistente o sin permiso: seguimos probando.
+                  }
+                }
+                // Ya hemos cargado las actividades en el bucle anterior.
+                classIds.clear();
+              }
+            }
+          }
+        } else {
+          // Vista de profesor: buscamos en qué clases está matriculado el alumno.
+          final allClasses = await api.getClasses();
+          for (final c in allClasses) {
+            final classId = (c['id'] as num?)?.toInt();
+            if (classId == null) continue;
+
+            var belongs = false;
+            final rawStudents = c['alumnos'] ?? c['students'];
+            if (rawStudents is List) {
+              belongs = rawStudents.any((s) {
                 if (s is Map) {
                   return (s['id'] ?? s['id_alumno'])?.toString() == id;
                 }
                 return s.toString() == id;
               });
-            } catch (_) {}
-          }
-
-          if (belongs) {
-            final rawClassActs = await api.getClassActivities(classId);
-            for (final item in rawClassActs) {
-              final act = Activity.fromJson(item as Map<String, dynamic>)
-                  .copyWith(classId: classId);
-              byId.putIfAbsent(act.id, () => act);
             }
+
+            if (!belongs) {
+              try {
+                final students = await api.getClassStudents(classId);
+                belongs = students.any((s) {
+                  if (s is Map) {
+                    return (s['id'] ?? s['id_alumno'])?.toString() == id;
+                  }
+                  return s.toString() == id;
+                });
+              } catch (_) {}
+            }
+
+            if (belongs) classIds.add(classId);
+          }
+        }
+
+        // Pedimos GET /class/{id}/act para cada clase del alumno y las marcamos
+        // con classId para que muestren la etiqueta verde "Tarea de clase".
+        for (final classId in classIds) {
+          final rawClassActs = await api.getClassActivities(classId);
+          for (final item in rawClassActs) {
+            final act = Activity.fromJson(item as Map<String, dynamic>)
+                .copyWith(classId: classId);
+            byId.putIfAbsent(act.id, () => act);
           }
         }
       } catch (e) {
@@ -1053,21 +1104,38 @@ class _ActivityBlock extends StatelessWidget {
                               if (isClassTask)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
+                                    horizontal: 12,
+                                    vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
                                     color: completedGreen,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    'Tarea de clase',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: text.labelMedium?.copyWith(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
                                       color: Colors.black,
-                                      fontWeight: FontWeight.w700,
+                                      width: 2,
                                     ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.groups_rounded,
+                                        color: Colors.black,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          'Tarea de clase',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: text.titleSmall?.copyWith(
+                                            color: Colors.black,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                             ],
