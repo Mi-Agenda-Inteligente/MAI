@@ -7,7 +7,6 @@
 //! aplicación en pruebas o integraciones se puede usar [`build_app`].
 
 pub mod activities;
-pub mod activity_types;
 pub mod alum;
 pub mod auth;
 pub mod classes;
@@ -92,7 +91,6 @@ fn api_router() -> OpenApiRouter<AppState> {
         .merge(auth::router())
         .merge(alum::handlers::router())
         .merge(activities::router())
-        .merge(activity_types::router())
         .merge(classes::router())
         .merge(users::handlers::router())
 }
