@@ -9,7 +9,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     AppState,
     auth::{UserRole, backend::Backend},
-    db::{activity_types as repository, auth as auth_repository},
+    db::{activity::types as repository, auth as auth_repository},
 };
 
 use super::dto::{ActivityTypeRequest, ActivityTypeResponse};

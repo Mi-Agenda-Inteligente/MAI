@@ -1,6 +1,6 @@
 mod common;
 
-use api::db::activity_types::{
+use api::db::activity::types::{
     ActivityTypeDbError, create_activity_type, delete_activity_type, get_activity_type,
     list_activity_types, rename_activity_type,
 };

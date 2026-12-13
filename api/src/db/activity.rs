@@ -7,6 +7,8 @@ use crate::{
     alum::activities::{ActivityRequest, ActivityResponse, date_time},
 };
 
+pub mod types;
+
 #[derive(Debug, Error)]
 pub enum ActivityDbError {
     #[error("error de base de datos")]
