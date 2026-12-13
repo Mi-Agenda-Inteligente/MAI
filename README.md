@@ -3,7 +3,7 @@ Proyecto de prácticas de DGP y MDA
 
 ## Documentación de la API
 
-**La documentación de la api se puede encontrar aquí (el enlace cambiará cada vez que cambie la api):** https://registry.scalar.com/share/apis/s5XxSIeTr2q3lO47wn9Gg
+**La documentación de la api se puede encontrar aquí (el enlace cambiará cada vez que cambie la api):** https://registry.scalar.com/share/apis/TxnOa85ni27kyZcA87nFD
 
 Para iniciar la API, ejecuta desde la raíz del proyecto:
 

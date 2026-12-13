@@ -157,6 +157,34 @@ fn openapi_document_is_serializable_and_contains_routes() {
             ["items"]["$ref"],
         "#/components/schemas/ActivityTypeResponse"
     );
+    for (path, method, summary) in [
+        ("/act/menu/types", "get", "Listar tipos de menú"),
+        ("/act/menu/types", "post", "Crear tipo de menú"),
+        ("/act/menu/types/{id}", "post", "Actualizar tipo de menú"),
+        ("/act/menu/types/{id}", "delete", "Eliminar tipo de menú"),
+    ] {
+        let operation = &json["paths"][path][method];
+        assert!(
+            operation.is_object(),
+            "{method} {path} should be documented"
+        );
+        assert_eq!(operation["summary"], summary);
+    }
+    assert_eq!(
+        json["paths"]["/act/menu/types"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+            ["$ref"],
+        "#/components/schemas/MenuTypeRequest"
+    );
+    assert_eq!(
+        json["paths"]["/act/menu/types"]["get"]["responses"]["200"]["content"]["application/json"]
+            ["schema"]["items"]["$ref"],
+        "#/components/schemas/MenuTypeResponse"
+    );
+    assert!(json["paths"]["/act/menu/types"]["get"]["security"].is_null());
+    assert_eq!(
+        json["paths"]["/act/menu/types"]["post"]["security"][0]["bearerAuth"],
+        serde_json::json!([])
+    );
     assert_eq!(
         json["paths"]["/users/{id}"]["delete"]["operationId"],
         "delete_user"
