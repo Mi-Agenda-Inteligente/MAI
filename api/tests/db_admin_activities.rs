@@ -13,6 +13,7 @@ fn activity(tipo: &str, fecha_inicio: PlainDateTime) -> AdminActivityRequest {
         fecha_inicio,
         fecha_fin: fecha_inicio + Duration::hours(1),
         descripcion: Some(format!("Actividad {tipo}")),
+        planb_id: None,
         pictogramas: vec![1, 3],
     }
 }

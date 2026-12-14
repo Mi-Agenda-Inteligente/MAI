@@ -28,6 +28,7 @@ fn activity(fecha_inicio: PlainDateTime, descripcion: Option<&str>) -> ActivityR
         fecha_inicio,
         fecha_fin: fecha_inicio + Duration::hours(1),
         descripcion: descripcion.map(str::to_owned),
+        planb_id: None,
         pictogramas: vec![],
     }
 }
@@ -417,5 +418,57 @@ async fn activities_reject_unknown_activity_types() {
     assert!(matches!(
         create(&pool, "student", &request).await,
         Err(ActivityDbError::ActivityTypeNotFound)
+    ));
+}
+
+#[tokio::test]
+async fn activity_plan_b_is_optional_and_can_be_cleared() {
+    let pool = database().await;
+    add_student(&pool, "student").await;
+    let plan_id: i64 = sqlx::query_scalar(
+        "INSERT INTO PlanB (descripcion, Nombre)
+         VALUES ('Plan de respaldo', 'Plan')
+         RETURNING idPlan",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("plan should be inserted");
+
+    let mut request = activity(datetime!(2026-11-01 10:00), None);
+    request.planb_id = Some(plan_id);
+    let created = create(&pool, "student", &request)
+        .await
+        .expect("activity with a plan should be created");
+    assert_eq!(created.planb_id, Some(plan_id));
+    assert_eq!(
+        get(&pool, "student", created.id)
+            .await
+            .expect("activity should be queryable")
+            .planb_id,
+        Some(plan_id)
+    );
+    assert_eq!(
+        list(&pool, "student", None, None)
+            .await
+            .expect("activity list should succeed")[0]
+            .planb_id,
+        Some(plan_id)
+    );
+
+    let cleared = update(
+        &pool,
+        "student",
+        created.id,
+        &activity(datetime!(2026-11-02 10:00), None),
+    )
+    .await
+    .expect("activity should be updated without a plan");
+    assert_eq!(cleared.planb_id, None);
+
+    let mut invalid = activity(datetime!(2026-11-03 10:00), None);
+    invalid.planb_id = Some(999);
+    assert!(matches!(
+        create(&pool, "student", &invalid).await,
+        Err(ActivityDbError::PlanBNotFound)
     ));
 }

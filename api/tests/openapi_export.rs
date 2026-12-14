@@ -113,6 +113,38 @@ fn openapi_document_is_serializable_and_contains_routes() {
     );
     assert!(json["components"]["schemas"]["ActivityRequest"]["properties"]["tipo"].is_object());
     assert!(json["components"]["schemas"]["ActivityResponse"]["properties"]["tipo"].is_object());
+    assert!(json["components"]["schemas"]["ActivityRequest"]["properties"]["planb_id"].is_object());
+    assert!(
+        json["components"]["schemas"]["ActivityResponse"]["properties"]["planb_id"].is_object()
+    );
+    for (path, method, summary) in [
+        (
+            "/act/planb",
+            "get",
+            "Listado de planes B del tutor autenticado",
+        ),
+        ("/act/planb", "post", "Creación de un plan B"),
+        ("/act/planb/{id}", "get", "Detalle de un plan B"),
+        ("/act/planb/{id}", "post", "Actualización de un plan B"),
+        ("/act/planb/{id}", "delete", "Eliminación de un plan B"),
+    ] {
+        let operation = &json["paths"][path][method];
+        assert!(
+            operation.is_object(),
+            "{method} {path} should be documented"
+        );
+        assert_eq!(operation["summary"], summary);
+    }
+    assert_eq!(
+        json["paths"]["/act/planb"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+            ["$ref"],
+        "#/components/schemas/PlanBRequest"
+    );
+    assert_eq!(
+        json["paths"]["/act/planb"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+            ["items"]["$ref"],
+        "#/components/schemas/PlanBResponse"
+    );
     for (path, method, summary) in [
         ("/act", "get", "Listado de actividades"),
         ("/act", "post", "Creación de una actividad sin asignar"),

@@ -25,6 +25,7 @@ fn activity(fecha_inicio: PlainDateTime, descripcion: Option<&str>) -> ActivityR
         fecha_inicio,
         fecha_fin: fecha_inicio + Duration::hours(1),
         descripcion: descripcion.map(str::to_owned),
+        planb_id: None,
         pictogramas: vec![],
     }
 }

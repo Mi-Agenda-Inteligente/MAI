@@ -21,6 +21,7 @@ pub mod alum;
 pub mod auth;
 pub mod classes;
 pub mod menu;
+pub mod planb;
 pub mod users;
 
 /// Usuarios de ejemplo que se crean al arrancar si no existen.

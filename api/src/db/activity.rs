@@ -23,6 +23,8 @@ pub enum ActivityDbError {
     ActivityNotFound,
     #[error("tipo de actividad no encontrado")]
     ActivityTypeNotFound,
+    #[error("plan B no encontrado")]
+    PlanBNotFound,
 }
 
 pub async fn list(
@@ -32,7 +34,7 @@ pub async fn list(
     fecha_fin: Option<PlainDateTime>,
 ) -> Result<Vec<ActivityResponse>, ActivityDbError> {
     let mut query = QueryBuilder::<Sqlite>::new(
-        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, a.idPlan, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
          WHERE ca.idAlum = ",
@@ -49,11 +51,19 @@ pub async fn list(
     query.push(" ORDER BY a.FechaInicio, a.idActividad");
 
     let rows = query
-        .build_query_as::<(i64, Option<String>, String, String, Option<String>, bool)>()
+        .build_query_as::<(
+            i64,
+            Option<String>,
+            String,
+            String,
+            Option<String>,
+            Option<i64>,
+            bool,
+        )>()
         .fetch_all(pool)
         .await?;
     let mut actividades = Vec::with_capacity(rows.len());
-    for (id, tipo, fecha_inicio, fecha_fin, descripcion, completa) in rows {
+    for (id, tipo, fecha_inicio, fecha_fin, descripcion, planb_id, completa) in rows {
         let pictogramas = obtener_pictogramas(pool, id).await?;
         actividades.push(ActivityResponse {
             id,
@@ -61,6 +71,7 @@ pub async fn list(
             fecha_inicio: parse_datetime(&fecha_inicio)?,
             fecha_fin: parse_datetime(&fecha_fin)?,
             descripcion,
+            planb_id,
             completa,
             pictogramas,
         });
@@ -75,7 +86,7 @@ pub async fn list_for_class(
     fecha_fin: Option<PlainDateTime>,
 ) -> Result<Vec<ActivityResponse>, ActivityDbError> {
     let mut query = QueryBuilder::<Sqlite>::new(
-        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, a.idPlan
          FROM Actividad a
          JOIN Clase_Tiene_Actividad cta ON cta.idActividad = a.idActividad
          WHERE cta.idClase = ",
@@ -92,11 +103,18 @@ pub async fn list_for_class(
     query.push(" ORDER BY a.FechaInicio, a.idActividad");
 
     let rows = query
-        .build_query_as::<(i64, Option<String>, String, String, Option<String>)>()
+        .build_query_as::<(
+            i64,
+            Option<String>,
+            String,
+            String,
+            Option<String>,
+            Option<i64>,
+        )>()
         .fetch_all(pool)
         .await?;
     let mut actividades = Vec::with_capacity(rows.len());
-    for (id, tipo, fecha_inicio, fecha_fin, descripcion) in rows {
+    for (id, tipo, fecha_inicio, fecha_fin, descripcion, planb_id) in rows {
         let pictogramas = obtener_pictogramas(pool, id).await?;
         actividades.push(ActivityResponse {
             id,
@@ -104,6 +122,7 @@ pub async fn list_for_class(
             fecha_inicio: parse_datetime(&fecha_inicio)?,
             fecha_fin: parse_datetime(&fecha_fin)?,
             descripcion,
+            planb_id,
             completa: false,
             pictogramas,
         });
@@ -128,15 +147,19 @@ pub async fn create(
 
     let tipo = activity.tipo.as_deref().unwrap_or("personal");
     ensure_activity_type_exists(&mut *transaction, tipo).await?;
+    if let Some(planb_id) = activity.planb_id {
+        ensure_plan_b_exists(&mut *transaction, planb_id).await?;
+    }
 
     let result = sqlx::query(
-        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion)
-         VALUES (?, ?, ?, ?)",
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
+         VALUES (?, ?, ?, ?, ?)",
     )
     .bind(tipo)
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
+    .bind(activity.planb_id)
     .execute(&mut *transaction)
     .await?;
     let id = result.last_insert_rowid();
@@ -167,6 +190,7 @@ pub async fn create(
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
+        planb_id: activity.planb_id,
         completa: false,
         pictogramas: activity.pictogramas.clone(),
     })
@@ -189,15 +213,19 @@ pub async fn create_for_class(
 
     let tipo = activity.tipo.as_deref().unwrap_or("personal");
     ensure_activity_type_exists(&mut *transaction, tipo).await?;
+    if let Some(planb_id) = activity.planb_id {
+        ensure_plan_b_exists(&mut *transaction, planb_id).await?;
+    }
 
     let result = sqlx::query(
-        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion)
-         VALUES (?, ?, ?, ?)",
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
+         VALUES (?, ?, ?, ?, ?)",
     )
     .bind(tipo)
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
+    .bind(activity.planb_id)
     .execute(&mut *transaction)
     .await?;
     let id = result.last_insert_rowid();
@@ -225,6 +253,7 @@ pub async fn create_for_class(
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
+        planb_id: activity.planb_id,
         completa: false,
         pictogramas: activity.pictogramas.clone(),
     })
@@ -235,8 +264,19 @@ pub async fn get(
     student_id: &str,
     activity_id: i64,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    let row = sqlx::query_as::<_, (i64, Option<String>, String, String, Option<String>, bool)>(
-        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, ca.completa
+    let row = sqlx::query_as::<
+        _,
+        (
+            i64,
+            Option<String>,
+            String,
+            String,
+            Option<String>,
+            Option<i64>,
+            bool,
+        ),
+    >(
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, a.idPlan, ca.completa
          FROM Actividad a
          JOIN Alumno_Completa_Actividad ca ON ca.idActividad = a.idActividad
          WHERE ca.idAlum = ? AND a.idActividad = ?",
@@ -247,7 +287,7 @@ pub async fn get(
     .await?
     .ok_or(ActivityDbError::ActivityNotFound)?;
 
-    let (id, tipo, fecha_inicio, fecha_fin, descripcion, completa) = row;
+    let (id, tipo, fecha_inicio, fecha_fin, descripcion, planb_id, completa) = row;
     let pictogramas = obtener_pictogramas(pool, id).await?;
 
     Ok(ActivityResponse {
@@ -256,6 +296,7 @@ pub async fn get(
         fecha_inicio: parse_datetime(&fecha_inicio)?,
         fecha_fin: parse_datetime(&fecha_fin)?,
         descripcion,
+        planb_id,
         completa,
         pictogramas,
     })
@@ -266,8 +307,18 @@ pub async fn get_for_class(
     class_id: i64,
     activity_id: i64,
 ) -> Result<ActivityResponse, ActivityDbError> {
-    let row = sqlx::query_as::<_, (i64, Option<String>, String, String, Option<String>)>(
-        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion
+    let row = sqlx::query_as::<
+        _,
+        (
+            i64,
+            Option<String>,
+            String,
+            String,
+            Option<String>,
+            Option<i64>,
+        ),
+    >(
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, a.idPlan
          FROM Actividad a
          JOIN Clase_Tiene_Actividad cta ON cta.idActividad = a.idActividad
          WHERE cta.idClase = ? AND a.idActividad = ?",
@@ -278,7 +329,7 @@ pub async fn get_for_class(
     .await?
     .ok_or(ActivityDbError::ActivityNotFound)?;
 
-    let (id, tipo, fecha_inicio, fecha_fin, descripcion) = row;
+    let (id, tipo, fecha_inicio, fecha_fin, descripcion, planb_id) = row;
     let pictogramas = obtener_pictogramas(pool, id).await?;
 
     Ok(ActivityResponse {
@@ -287,6 +338,7 @@ pub async fn get_for_class(
         fecha_inicio: parse_datetime(&fecha_inicio)?,
         fecha_fin: parse_datetime(&fecha_fin)?,
         descripcion,
+        planb_id,
         completa: false,
         pictogramas,
     })
@@ -302,15 +354,19 @@ pub async fn update(
     if let Some(tipo) = activity.tipo.as_deref() {
         ensure_activity_type_exists(pool, tipo).await?;
     }
+    if let Some(planb_id) = activity.planb_id {
+        ensure_plan_b_exists(pool, planb_id).await?;
+    }
     sqlx::query(
         "UPDATE Actividad
-         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?
+         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?, idPlan = ?
          WHERE idActividad = ?",
     )
     .bind(activity.tipo.as_deref())
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
+    .bind(activity.planb_id)
     .bind(activity_id)
     .execute(pool)
     .await?;
@@ -339,6 +395,7 @@ pub async fn update(
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
+        planb_id: activity.planb_id,
         completa: current.completa,
         pictogramas,
     })
@@ -354,15 +411,19 @@ pub async fn update_for_class(
     if let Some(tipo) = activity.tipo.as_deref() {
         ensure_activity_type_exists(pool, tipo).await?;
     }
+    if let Some(planb_id) = activity.planb_id {
+        ensure_plan_b_exists(pool, planb_id).await?;
+    }
     sqlx::query(
         "UPDATE Actividad
-         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?
+         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?, idPlan = ?
          WHERE idActividad = ?",
     )
     .bind(activity.tipo.as_deref())
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
+    .bind(activity.planb_id)
     .bind(activity_id)
     .execute(pool)
     .await?;
@@ -391,6 +452,7 @@ pub async fn update_for_class(
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
+        planb_id: activity.planb_id,
         completa: false,
         pictogramas,
     })
@@ -424,7 +486,7 @@ pub async fn list_all(
     activity_type: Option<&str>,
 ) -> Result<Vec<AdminActivityResponse>, ActivityDbError> {
     let mut query = QueryBuilder::<Sqlite>::new(
-        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion
+        "SELECT a.idActividad, a.idTipo, a.FechaInicio, a.FechaFin, a.Descripcion, a.idPlan
          FROM Actividad a",
     );
     if let Some(activity_type) = activity_type {
@@ -434,11 +496,18 @@ pub async fn list_all(
     query.push(" ORDER BY a.FechaInicio, a.idActividad");
 
     let rows = query
-        .build_query_as::<(i64, Option<String>, String, String, Option<String>)>()
+        .build_query_as::<(
+            i64,
+            Option<String>,
+            String,
+            String,
+            Option<String>,
+            Option<i64>,
+        )>()
         .fetch_all(pool)
         .await?;
     let mut activities = Vec::with_capacity(rows.len());
-    for (id, tipo, fecha_inicio, fecha_fin, descripcion) in rows {
+    for (id, tipo, fecha_inicio, fecha_fin, descripcion, planb_id) in rows {
         let pictogramas = obtener_pictogramas(pool, id).await?;
         activities.push(AdminActivityResponse {
             id,
@@ -446,6 +515,7 @@ pub async fn list_all(
             fecha_inicio: parse_datetime(&fecha_inicio)?,
             fecha_fin: parse_datetime(&fecha_fin)?,
             descripcion,
+            planb_id,
             pictogramas,
         });
     }
@@ -465,15 +535,19 @@ pub async fn create_unassigned(
     if !type_exists {
         return Err(ActivityDbError::ActivityTypeNotFound);
     }
+    if let Some(planb_id) = activity.planb_id {
+        ensure_plan_b_exists(&mut *transaction, planb_id).await?;
+    }
 
     let result = sqlx::query(
-        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion)
-         VALUES (?, ?, ?, ?)",
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
+         VALUES (?, ?, ?, ?, ?)",
     )
     .bind(&activity.tipo)
     .bind(date_time::to_iso(activity.fecha_inicio))
     .bind(date_time::to_iso(activity.fecha_fin))
     .bind(&activity.descripcion)
+    .bind(activity.planb_id)
     .execute(&mut *transaction)
     .await?;
     let id = result.last_insert_rowid();
@@ -496,6 +570,7 @@ pub async fn create_unassigned(
         fecha_inicio: activity.fecha_inicio,
         fecha_fin: activity.fecha_fin,
         descripcion: activity.descripcion.clone(),
+        planb_id: activity.planb_id,
         pictogramas: activity.pictogramas.clone(),
     })
 }
@@ -513,6 +588,21 @@ async fn ensure_activity_type_exists(
         Ok(())
     } else {
         Err(ActivityDbError::ActivityTypeNotFound)
+    }
+}
+
+async fn ensure_plan_b_exists(
+    executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
+    id: i64,
+) -> Result<(), ActivityDbError> {
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM PlanB WHERE idPlan = ?)")
+        .bind(id)
+        .fetch_one(executor)
+        .await?;
+    if exists {
+        Ok(())
+    } else {
+        Err(ActivityDbError::PlanBNotFound)
     }
 }
 

@@ -307,7 +307,9 @@ fn resolve_update_type(tipo: Option<String>, is_admin: bool) -> Result<Option<St
 
 fn map_activity_error(error: ActivityDbError) -> StatusCode {
     match error {
-        ActivityDbError::ActivityTypeNotFound => StatusCode::UNPROCESSABLE_ENTITY,
+        ActivityDbError::ActivityTypeNotFound | ActivityDbError::PlanBNotFound => {
+            StatusCode::UNPROCESSABLE_ENTITY
+        }
         ActivityDbError::StudentNotFound
         | ActivityDbError::ClassNotFound
         | ActivityDbError::ActivityNotFound => StatusCode::NOT_FOUND,

@@ -18,6 +18,9 @@ pub struct AdminActivityRequest {
     #[schema(value_type = String, example = "2026-11-03T11:00:00")]
     pub fecha_fin: PlainDateTime,
     pub descripcion: Option<String>,
+    /// Plan B opcional asociado a la actividad.
+    #[serde(default)]
+    pub planb_id: Option<i64>,
     #[serde(default)]
     pub pictogramas: Vec<u32>,
 }
@@ -33,6 +36,8 @@ pub struct AdminActivityResponse {
     #[schema(value_type = String, example = "2026-11-03T11:00:00")]
     pub fecha_fin: PlainDateTime,
     pub descripcion: Option<String>,
+    /// Plan B asociado a la actividad, si tiene uno.
+    pub planb_id: Option<i64>,
     pub pictogramas: Vec<u32>,
 }
 
