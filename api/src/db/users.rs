@@ -55,6 +55,17 @@ pub enum DeleteUserError {
     Database(#[from] sqlx::Error),
 }
 
+/// Datos necesarios para crear un usuario con todas sus opciones.
+pub struct NewUserWithOptions<'a> {
+    pub username: &'a str,
+    pub password_hash: &'a str,
+    pub encrypted_photo: Option<Vec<u8>>,
+    pub role: UserRole,
+    pub tutor_id: Option<&'a str>,
+    pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
+}
+
 pub async fn create_user(
     pool: &SqlitePool,
     username: &str,
@@ -66,27 +77,32 @@ pub async fn create_user(
 ) -> std::result::Result<(), AdminDbError> {
     create_user_with_options(
         pool,
-        username,
-        password_hash,
-        encrypted_photo,
-        role,
-        tutor_id,
-        opciones_accesibilidad,
-        None,
+        NewUserWithOptions {
+            username,
+            password_hash,
+            encrypted_photo,
+            role,
+            tutor_id,
+            opciones_accesibilidad,
+            opciones_personalizacion: None,
+        },
     )
     .await
 }
 
 pub async fn create_user_with_options(
     pool: &SqlitePool,
-    username: &str,
-    password_hash: &str,
-    encrypted_photo: Option<Vec<u8>>,
-    role: UserRole,
-    tutor_id: Option<&str>,
-    opciones_accesibilidad: Option<OpcionesAccesibilidad>,
-    opciones_personalizacion: Option<OpcionesPersonalizacion>,
+    user: NewUserWithOptions<'_>,
 ) -> std::result::Result<(), AdminDbError> {
+    let NewUserWithOptions {
+        username,
+        password_hash,
+        encrypted_photo,
+        role,
+        tutor_id,
+        opciones_accesibilidad,
+        opciones_personalizacion,
+    } = user;
     let user_id = Uuid::new_v4().to_string();
     let mut transaction = pool.begin().await?;
     sqlx::query("INSERT INTO Usuario (uuid, foto, Usuario, Contrasena) VALUES (?, ?, ?, ?)")

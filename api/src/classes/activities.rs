@@ -10,12 +10,12 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     AppState,
-    alum::activities::{ActivityDateQuery, ActivityRequest, ActivityResponse},
-    auth::{UserRole, backend::Backend},
-    db::{
-        activity::{self, ActivityDbError},
-        auth as auth_repository, classes as class_repository,
+    alum::activities::{
+        ActivityDateQuery, ActivityRequest, ActivityResponse,
+        support::{map_activity_error, resolve_create_type, resolve_update_type},
     },
+    auth::{UserRole, access::has_role, backend::Backend},
+    db::{activity, classes as class_repository},
 };
 
 /// Listado de actividades de una clase
@@ -161,7 +161,16 @@ pub async fn update_class_activity(
     Path((class_id, activity_id)): Path<(i64, i64)>,
     Json(request): Json<ActivityRequest>,
 ) -> Result<Json<ActivityResponse>, StatusCode> {
-    update_class_activity_impl(state, auth_session, class_id, activity_id, request).await
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    ensure_class_access(&state, &actor.id, class_id, Access::Manage).await?;
+    let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
+    let mut request = request;
+    request.tipo = resolve_update_type(request.tipo, is_admin)?;
+    Ok(Json(
+        activity::update_for_class(&state.pool, class_id, activity_id, &request)
+            .await
+            .map_err(map_activity_error)?,
+    ))
 }
 
 /// Eliminación de una actividad de una clase
@@ -195,25 +204,6 @@ pub async fn delete_class_activity(
         .await
         .map_err(map_activity_error)?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-async fn update_class_activity_impl(
-    state: AppState,
-    auth_session: AuthSession<Backend>,
-    class_id: i64,
-    activity_id: i64,
-    request: ActivityRequest,
-) -> Result<Json<ActivityResponse>, StatusCode> {
-    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_class_access(&state, &actor.id, class_id, Access::Manage).await?;
-    let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
-    let mut request = request;
-    request.tipo = resolve_update_type(request.tipo, is_admin)?;
-    Ok(Json(
-        activity::update_for_class(&state.pool, class_id, activity_id, &request)
-            .await
-            .map_err(map_activity_error)?,
-    ))
 }
 
 #[derive(Clone, Copy)]
@@ -261,62 +251,8 @@ async fn ensure_class_access(
     Err(StatusCode::FORBIDDEN)
 }
 
-async fn has_role(state: &AppState, user_id: &str, role: UserRole) -> Result<bool, StatusCode> {
-    auth_repository::has_role(&state.pool, user_id, role)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
-}
-
 fn map_class_error(_error: class_repository::ClassDbError) -> StatusCode {
     StatusCode::INTERNAL_SERVER_ERROR
-}
-
-fn resolve_create_type(tipo: Option<String>, is_admin: bool) -> Result<Option<String>, StatusCode> {
-    if !is_admin {
-        return Ok(Some("personal".to_owned()));
-    }
-    match tipo {
-        Some(tipo) => {
-            let tipo = tipo.trim();
-            if tipo.is_empty() {
-                Err(StatusCode::BAD_REQUEST)
-            } else {
-                Ok(Some(tipo.to_owned()))
-            }
-        }
-        None => Ok(Some("personal".to_owned())),
-    }
-}
-
-fn resolve_update_type(tipo: Option<String>, is_admin: bool) -> Result<Option<String>, StatusCode> {
-    if !is_admin {
-        return Ok(None);
-    }
-    match tipo {
-        Some(tipo) => {
-            let tipo = tipo.trim();
-            if tipo.is_empty() {
-                Err(StatusCode::BAD_REQUEST)
-            } else {
-                Ok(Some(tipo.to_owned()))
-            }
-        }
-        None => Ok(None),
-    }
-}
-
-fn map_activity_error(error: ActivityDbError) -> StatusCode {
-    match error {
-        ActivityDbError::ActivityTypeNotFound | ActivityDbError::PlanBNotFound => {
-            StatusCode::UNPROCESSABLE_ENTITY
-        }
-        ActivityDbError::StudentNotFound
-        | ActivityDbError::ClassNotFound
-        | ActivityDbError::ActivityNotFound => StatusCode::NOT_FOUND,
-        ActivityDbError::Database(_) | ActivityDbError::InvalidDateTime(_) => {
-            StatusCode::INTERNAL_SERVER_ERROR
-        }
-    }
 }
 
 pub fn router() -> OpenApiRouter<AppState> {

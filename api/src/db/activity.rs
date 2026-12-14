@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use thiserror::Error;
 use time::PlainDateTime;
@@ -62,9 +64,11 @@ pub async fn list(
         )>()
         .fetch_all(pool)
         .await?;
+    let ids = rows.iter().map(|row| row.0).collect::<Vec<_>>();
+    let mut pictogramas = pictogramas_por_actividad(pool, &ids).await?;
+
     let mut actividades = Vec::with_capacity(rows.len());
     for (id, tipo, fecha_inicio, fecha_fin, descripcion, planb_id, completa) in rows {
-        let pictogramas = obtener_pictogramas(pool, id).await?;
         actividades.push(ActivityResponse {
             id,
             tipo,
@@ -73,7 +77,7 @@ pub async fn list(
             descripcion,
             planb_id,
             completa,
-            pictogramas,
+            pictogramas: pictogramas.remove(&id).unwrap_or_default(),
         });
     }
     Ok(actividades)
@@ -113,9 +117,11 @@ pub async fn list_for_class(
         )>()
         .fetch_all(pool)
         .await?;
+    let ids = rows.iter().map(|row| row.0).collect::<Vec<_>>();
+    let mut pictogramas = pictogramas_por_actividad(pool, &ids).await?;
+
     let mut actividades = Vec::with_capacity(rows.len());
     for (id, tipo, fecha_inicio, fecha_fin, descripcion, planb_id) in rows {
-        let pictogramas = obtener_pictogramas(pool, id).await?;
         actividades.push(ActivityResponse {
             id,
             tipo,
@@ -124,7 +130,7 @@ pub async fn list_for_class(
             descripcion,
             planb_id,
             completa: false,
-            pictogramas,
+            pictogramas: pictogramas.remove(&id).unwrap_or_default(),
         });
     }
     Ok(actividades)
@@ -151,18 +157,15 @@ pub async fn create(
         ensure_plan_b_exists(&mut *transaction, planb_id).await?;
     }
 
-    let result = sqlx::query(
-        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
-         VALUES (?, ?, ?, ?, ?)",
+    let id = insert_activity(
+        &mut transaction,
+        tipo,
+        activity.fecha_inicio,
+        activity.fecha_fin,
+        activity.descripcion.as_deref(),
+        activity.planb_id,
     )
-    .bind(tipo)
-    .bind(date_time::to_iso(activity.fecha_inicio))
-    .bind(date_time::to_iso(activity.fecha_fin))
-    .bind(&activity.descripcion)
-    .bind(activity.planb_id)
-    .execute(&mut *transaction)
     .await?;
-    let id = result.last_insert_rowid();
     sqlx::query(
         "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
          VALUES (?, ?, FALSE)",
@@ -171,19 +174,9 @@ pub async fn create(
     .bind(id)
     .execute(&mut *transaction)
     .await?;
-
-    for (orden, id_pict) in activity.pictogramas.iter().enumerate() {
-        sqlx::query(
-            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
-        )
-        .bind(*id_pict)
-        .bind(id)
-        .bind(orden as i64)
-        .execute(&mut *transaction)
-        .await?;
-    }
-
+    insertar_pictogramas(&mut transaction, id, &activity.pictogramas).await?;
     transaction.commit().await?;
+
     Ok(ActivityResponse {
         id,
         tipo: Some(tipo.to_owned()),
@@ -217,36 +210,23 @@ pub async fn create_for_class(
         ensure_plan_b_exists(&mut *transaction, planb_id).await?;
     }
 
-    let result = sqlx::query(
-        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
-         VALUES (?, ?, ?, ?, ?)",
+    let id = insert_activity(
+        &mut transaction,
+        tipo,
+        activity.fecha_inicio,
+        activity.fecha_fin,
+        activity.descripcion.as_deref(),
+        activity.planb_id,
     )
-    .bind(tipo)
-    .bind(date_time::to_iso(activity.fecha_inicio))
-    .bind(date_time::to_iso(activity.fecha_fin))
-    .bind(&activity.descripcion)
-    .bind(activity.planb_id)
-    .execute(&mut *transaction)
     .await?;
-    let id = result.last_insert_rowid();
     sqlx::query("INSERT INTO Clase_Tiene_Actividad (idClase, idActividad) VALUES (?, ?)")
         .bind(class_id)
         .bind(id)
         .execute(&mut *transaction)
         .await?;
-
-    for (orden, id_pict) in activity.pictogramas.iter().enumerate() {
-        sqlx::query(
-            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
-        )
-        .bind(*id_pict)
-        .bind(id)
-        .bind(orden as i64)
-        .execute(&mut *transaction)
-        .await?;
-    }
-
+    insertar_pictogramas(&mut transaction, id, &activity.pictogramas).await?;
     transaction.commit().await?;
+
     Ok(ActivityResponse {
         id,
         tipo: Some(tipo.to_owned()),
@@ -351,43 +331,17 @@ pub async fn update(
     activity: &ActivityRequest,
 ) -> Result<ActivityResponse, ActivityDbError> {
     let current = get(pool, student_id, activity_id).await?;
+
+    let mut transaction = pool.begin().await?;
     if let Some(tipo) = activity.tipo.as_deref() {
-        ensure_activity_type_exists(pool, tipo).await?;
+        ensure_activity_type_exists(&mut *transaction, tipo).await?;
     }
     if let Some(planb_id) = activity.planb_id {
-        ensure_plan_b_exists(pool, planb_id).await?;
+        ensure_plan_b_exists(&mut *transaction, planb_id).await?;
     }
-    sqlx::query(
-        "UPDATE Actividad
-         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?, idPlan = ?
-         WHERE idActividad = ?",
-    )
-    .bind(activity.tipo.as_deref())
-    .bind(date_time::to_iso(activity.fecha_inicio))
-    .bind(date_time::to_iso(activity.fecha_fin))
-    .bind(&activity.descripcion)
-    .bind(activity.planb_id)
-    .bind(activity_id)
-    .execute(pool)
-    .await?;
-
-    sqlx::query("DELETE FROM Actividad_Tiene_Picto WHERE idActividad = ?")
-        .bind(activity_id)
-        .execute(pool)
-        .await?;
-
-    for (orden, id_pict) in activity.pictogramas.iter().enumerate() {
-        sqlx::query(
-            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
-        )
-        .bind(*id_pict)
-        .bind(activity_id)
-        .bind(orden as i64)
-        .execute(pool)
-        .await?;
-    }
-
-    let pictogramas = obtener_pictogramas(pool, activity_id).await?;
+    update_activity(&mut transaction, activity_id, activity).await?;
+    replace_pictogramas(&mut transaction, activity_id, &activity.pictogramas).await?;
+    transaction.commit().await?;
 
     Ok(ActivityResponse {
         id: activity_id,
@@ -397,7 +351,7 @@ pub async fn update(
         descripcion: activity.descripcion.clone(),
         planb_id: activity.planb_id,
         completa: current.completa,
-        pictogramas,
+        pictogramas: activity.pictogramas.clone(),
     })
 }
 
@@ -408,43 +362,17 @@ pub async fn update_for_class(
     activity: &ActivityRequest,
 ) -> Result<ActivityResponse, ActivityDbError> {
     let current = get_for_class(pool, class_id, activity_id).await?;
+
+    let mut transaction = pool.begin().await?;
     if let Some(tipo) = activity.tipo.as_deref() {
-        ensure_activity_type_exists(pool, tipo).await?;
+        ensure_activity_type_exists(&mut *transaction, tipo).await?;
     }
     if let Some(planb_id) = activity.planb_id {
-        ensure_plan_b_exists(pool, planb_id).await?;
+        ensure_plan_b_exists(&mut *transaction, planb_id).await?;
     }
-    sqlx::query(
-        "UPDATE Actividad
-         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?, idPlan = ?
-         WHERE idActividad = ?",
-    )
-    .bind(activity.tipo.as_deref())
-    .bind(date_time::to_iso(activity.fecha_inicio))
-    .bind(date_time::to_iso(activity.fecha_fin))
-    .bind(&activity.descripcion)
-    .bind(activity.planb_id)
-    .bind(activity_id)
-    .execute(pool)
-    .await?;
-
-    sqlx::query("DELETE FROM Actividad_Tiene_Picto WHERE idActividad = ?")
-        .bind(activity_id)
-        .execute(pool)
-        .await?;
-
-    for (orden, id_pict) in activity.pictogramas.iter().enumerate() {
-        sqlx::query(
-            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
-        )
-        .bind(*id_pict)
-        .bind(activity_id)
-        .bind(orden as i64)
-        .execute(pool)
-        .await?;
-    }
-
-    let pictogramas = obtener_pictogramas(pool, activity_id).await?;
+    update_activity(&mut transaction, activity_id, activity).await?;
+    replace_pictogramas(&mut transaction, activity_id, &activity.pictogramas).await?;
+    transaction.commit().await?;
 
     Ok(ActivityResponse {
         id: activity_id,
@@ -454,7 +382,7 @@ pub async fn update_for_class(
         descripcion: activity.descripcion.clone(),
         planb_id: activity.planb_id,
         completa: false,
-        pictogramas,
+        pictogramas: activity.pictogramas.clone(),
     })
 }
 
@@ -506,9 +434,11 @@ pub async fn list_all(
         )>()
         .fetch_all(pool)
         .await?;
+    let ids = rows.iter().map(|row| row.0).collect::<Vec<_>>();
+    let mut pictogramas = pictogramas_por_actividad(pool, &ids).await?;
+
     let mut activities = Vec::with_capacity(rows.len());
     for (id, tipo, fecha_inicio, fecha_fin, descripcion, planb_id) in rows {
-        let pictogramas = obtener_pictogramas(pool, id).await?;
         activities.push(AdminActivityResponse {
             id,
             tipo,
@@ -516,7 +446,7 @@ pub async fn list_all(
             fecha_fin: parse_datetime(&fecha_fin)?,
             descripcion,
             planb_id,
-            pictogramas,
+            pictogramas: pictogramas.remove(&id).unwrap_or_default(),
         });
     }
     Ok(activities)
@@ -539,31 +469,18 @@ pub async fn create_unassigned(
         ensure_plan_b_exists(&mut *transaction, planb_id).await?;
     }
 
-    let result = sqlx::query(
-        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
-         VALUES (?, ?, ?, ?, ?)",
+    let id = insert_activity(
+        &mut transaction,
+        &activity.tipo,
+        activity.fecha_inicio,
+        activity.fecha_fin,
+        activity.descripcion.as_deref(),
+        activity.planb_id,
     )
-    .bind(&activity.tipo)
-    .bind(date_time::to_iso(activity.fecha_inicio))
-    .bind(date_time::to_iso(activity.fecha_fin))
-    .bind(&activity.descripcion)
-    .bind(activity.planb_id)
-    .execute(&mut *transaction)
     .await?;
-    let id = result.last_insert_rowid();
-
-    for (orden, id_pict) in activity.pictogramas.iter().enumerate() {
-        sqlx::query(
-            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
-        )
-        .bind(*id_pict)
-        .bind(id)
-        .bind(orden as i64)
-        .execute(&mut *transaction)
-        .await?;
-    }
-
+    insertar_pictogramas(&mut transaction, id, &activity.pictogramas).await?;
     transaction.commit().await?;
+
     Ok(AdminActivityResponse {
         id,
         tipo: Some(activity.tipo.clone()),
@@ -610,6 +527,79 @@ fn parse_datetime(value: &str) -> Result<PlainDateTime, ActivityDbError> {
     date_time::from_iso(value).map_err(ActivityDbError::from)
 }
 
+async fn insert_activity(
+    transaction: &mut sqlx::Transaction<'_, Sqlite>,
+    tipo: &str,
+    fecha_inicio: PlainDateTime,
+    fecha_fin: PlainDateTime,
+    descripcion: Option<&str>,
+    planb_id: Option<i64>,
+) -> Result<i64, ActivityDbError> {
+    let result = sqlx::query(
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(tipo)
+    .bind(date_time::to_iso(fecha_inicio))
+    .bind(date_time::to_iso(fecha_fin))
+    .bind(descripcion)
+    .bind(planb_id)
+    .execute(&mut **transaction)
+    .await?;
+    Ok(result.last_insert_rowid())
+}
+
+async fn update_activity(
+    transaction: &mut sqlx::Transaction<'_, Sqlite>,
+    activity_id: i64,
+    activity: &ActivityRequest,
+) -> Result<(), ActivityDbError> {
+    sqlx::query(
+        "UPDATE Actividad
+         SET idTipo = COALESCE(?, idTipo), FechaInicio = ?, FechaFin = ?, Descripcion = ?, idPlan = ?
+         WHERE idActividad = ?",
+    )
+    .bind(activity.tipo.as_deref())
+    .bind(date_time::to_iso(activity.fecha_inicio))
+    .bind(date_time::to_iso(activity.fecha_fin))
+    .bind(&activity.descripcion)
+    .bind(activity.planb_id)
+    .bind(activity_id)
+    .execute(&mut **transaction)
+    .await?;
+    Ok(())
+}
+
+async fn replace_pictogramas(
+    transaction: &mut sqlx::Transaction<'_, Sqlite>,
+    activity_id: i64,
+    pictogramas: &[u32],
+) -> Result<(), ActivityDbError> {
+    sqlx::query("DELETE FROM Actividad_Tiene_Picto WHERE idActividad = ?")
+        .bind(activity_id)
+        .execute(&mut **transaction)
+        .await?;
+    insertar_pictogramas(transaction, activity_id, pictogramas).await
+}
+
+async fn insertar_pictogramas(
+    transaction: &mut sqlx::Transaction<'_, Sqlite>,
+    activity_id: i64,
+    pictogramas: &[u32],
+) -> Result<(), ActivityDbError> {
+    for (orden, id_pict) in pictogramas.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (?, ?, ?)",
+        )
+        .bind(*id_pict)
+        .bind(activity_id)
+        .bind(orden as i64)
+        .execute(&mut **transaction)
+        .await?;
+    }
+    Ok(())
+}
+
 async fn obtener_pictogramas(
     pool: &SqlitePool,
     id_actividad: i64,
@@ -622,6 +612,34 @@ async fn obtener_pictogramas(
     .await?;
 
     Ok(pictogramas.into_iter().map(|p| p as u32).collect())
+}
+
+async fn pictogramas_por_actividad(
+    pool: &SqlitePool,
+    ids: &[i64],
+) -> Result<HashMap<i64, Vec<u32>>, ActivityDbError> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    let mut query = QueryBuilder::<Sqlite>::new(
+        "SELECT idActividad, idPict FROM Actividad_Tiene_Picto WHERE idActividad IN (",
+    );
+    let mut separated = query.separated(", ");
+    for id in ids {
+        separated.push_bind(id);
+    }
+    separated.push_unseparated(") ORDER BY idActividad, Orden");
+
+    let rows = query.build_query_as::<(i64, i64)>().fetch_all(pool).await?;
+    let mut pictogramas: HashMap<i64, Vec<u32>> = HashMap::new();
+    for (activity_id, pict) in rows {
+        pictogramas
+            .entry(activity_id)
+            .or_default()
+            .push(pict as u32);
+    }
+    Ok(pictogramas)
 }
 
 pub async fn delete(
@@ -651,7 +669,7 @@ pub async fn delete(
         .execute(&mut *transaction)
         .await?;
 
-    let has_other_students: bool = sqlx::query_scalar(
+    let has_student_links: bool = sqlx::query_scalar(
         "SELECT EXISTS(
             SELECT 1
             FROM Alumno_Completa_Actividad
@@ -661,15 +679,10 @@ pub async fn delete(
     .bind(activity_id)
     .fetch_one(&mut *transaction)
     .await?;
-    if !has_other_students {
-        sqlx::query("DELETE FROM Actividad_Tiene_Picto WHERE idActividad = ?")
-            .bind(activity_id)
-            .execute(&mut *transaction)
-            .await?;
-        sqlx::query("DELETE FROM Actividad WHERE idActividad = ?")
-            .bind(activity_id)
-            .execute(&mut *transaction)
-            .await?;
+    // Al borrar la actividad, las asignaciones a clases y los pictogramas se
+    // eliminan en cascada.
+    if !has_student_links {
+        delete_activity_row(&mut transaction, activity_id).await?;
     }
 
     transaction.commit().await?;
@@ -703,7 +716,7 @@ pub async fn delete_for_class(
         .execute(&mut *transaction)
         .await?;
 
-    let has_other_class_links: bool = sqlx::query_scalar(
+    let has_class_links: bool = sqlx::query_scalar(
         "SELECT EXISTS(
             SELECT 1
             FROM Clase_Tiene_Actividad
@@ -723,17 +736,23 @@ pub async fn delete_for_class(
     .bind(activity_id)
     .fetch_one(&mut *transaction)
     .await?;
-    if !has_other_class_links && !has_student_links {
-        sqlx::query("DELETE FROM Actividad_Tiene_Picto WHERE idActividad = ?")
-            .bind(activity_id)
-            .execute(&mut *transaction)
-            .await?;
-        sqlx::query("DELETE FROM Actividad WHERE idActividad = ?")
-            .bind(activity_id)
-            .execute(&mut *transaction)
-            .await?;
+    if !has_class_links && !has_student_links {
+        delete_activity_row(&mut transaction, activity_id).await?;
     }
 
     transaction.commit().await?;
+    Ok(())
+}
+
+async fn delete_activity_row(
+    transaction: &mut sqlx::Transaction<'_, Sqlite>,
+    activity_id: i64,
+) -> Result<(), ActivityDbError> {
+    // Las filas de `Actividad_Tiene_Picto`, `Alumno_Completa_Actividad` y
+    // `Clase_Tiene_Actividad` se eliminan en cascada.
+    sqlx::query("DELETE FROM Actividad WHERE idActividad = ?")
+        .bind(activity_id)
+        .execute(&mut **transaction)
+        .await?;
     Ok(())
 }

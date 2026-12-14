@@ -261,21 +261,8 @@ pub async fn classes_for_user(
     pool: &SqlitePool,
     user_id: &str,
 ) -> Result<Vec<String>, ClassDbError> {
-    let rows = sqlx::query_as::<_, (String,)>(
-        "SELECT c.nombre
-         FROM Clase c
-         JOIN (
-             SELECT idClase, idAlum AS user_id FROM Clase_Tiene_Alumno
-             UNION ALL
-             SELECT idClase, idProfesor AS user_id FROM Clase_Tiene_Profesor
-         ) memberships ON memberships.idClase = c.idClase
-         WHERE memberships.user_id = ?
-         ORDER BY c.nombre, c.idClase",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
-    Ok(rows.into_iter().map(|(nombre,)| nombre).collect())
+    let mut classes = classes_for_users(pool, &[user_id.to_owned()]).await?;
+    Ok(classes.remove(user_id).unwrap_or_default())
 }
 
 pub async fn classes_for_users(

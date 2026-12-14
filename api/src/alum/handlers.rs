@@ -6,7 +6,16 @@ use axum::{
 use axum_login::AuthSession;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{AppState, auth::backend::Backend, db::alum, users::dto::GetUsersResponse};
+use crate::{
+    AppState,
+    auth::{
+        UserRole,
+        access::{has_role, require_tutor},
+        backend::Backend,
+    },
+    db::alum,
+    users::dto::GetUsersResponse,
+};
 
 use super::access::map_alum_error;
 use super::dto::{AssignSchoolTaskRequest, AssignStudentRequest};
@@ -31,7 +40,7 @@ pub async fn get_alum(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<GetUsersResponse>>, StatusCode> {
     let tutor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_tutor(&state, &tutor.id).await?;
+    require_tutor(&state, &tutor.id).await?;
     let students = alum::get_students(&state.pool, &tutor.id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -71,13 +80,11 @@ pub async fn assign_alum(
     Json(request): Json<AssignStudentRequest>,
 ) -> Result<StatusCode, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = crate::db::auth::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
     if !is_admin {
         return Err(StatusCode::FORBIDDEN);
     }
-    ensure_tutor(&state, &request.tutor_id).await?;
+    require_tutor(&state, &request.tutor_id).await?;
     alum::assign_student(&state.pool, &request.tutor_id, &request.student_id)
         .await
         .map_err(map_alum_error)?;
@@ -111,9 +118,7 @@ pub async fn assign_school_task(
     Json(_request): Json<AssignSchoolTaskRequest>,
 ) -> Result<StatusCode, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = crate::db::auth::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
     if !is_admin {
         return Err(StatusCode::FORBIDDEN);
     }
@@ -129,19 +134,6 @@ pub async fn assign_school_task(
     }
 
     Err(StatusCode::NOT_IMPLEMENTED)
-}
-
-async fn ensure_tutor(state: &AppState, id: &str) -> Result<(), StatusCode> {
-    let is_tutor: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Tutor WHERE idTutor = ?)")
-        .bind(id)
-        .fetch_one(&state.pool)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    if is_tutor {
-        Ok(())
-    } else {
-        Err(StatusCode::FORBIDDEN)
-    }
 }
 
 pub fn router() -> OpenApiRouter<AppState> {

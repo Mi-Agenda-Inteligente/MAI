@@ -8,8 +8,12 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     AppState,
-    auth::{UserRole, backend::Backend},
-    db::{auth as auth_repository, classes as repository},
+    auth::{
+        UserRole,
+        access::{has_role, require_admin},
+        backend::Backend,
+    },
+    db::classes as repository,
 };
 
 use super::dto::{ClassMemberResponse, ClassRequest, ClassResponse};
@@ -58,15 +62,10 @@ pub async fn list_classes(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<ClassResponse>>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_repository::has_role(&state.pool, &user.id, UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let is_admin = has_role(&state, &user.id, UserRole::Admin).await?;
     let professor_id = if is_admin {
         None
-    } else if auth_repository::has_role(&state.pool, &user.id, UserRole::Profesor)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    {
+    } else if has_role(&state, &user.id, UserRole::Profesor).await? {
         Some(user.id.as_str())
     } else {
         return Err(StatusCode::FORBIDDEN);
@@ -151,13 +150,9 @@ pub async fn get_class(
     Path(id): Path<i64>,
 ) -> Result<Json<ClassResponse>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_repository::has_role(&state.pool, &user.id, UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let is_admin = has_role(&state, &user.id, UserRole::Admin).await?;
     if !is_admin {
-        let is_professor = auth_repository::has_role(&state.pool, &user.id, UserRole::Profesor)
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let is_professor = has_role(&state, &user.id, UserRole::Profesor).await?;
         if !is_professor {
             return Err(StatusCode::FORBIDDEN);
         }
@@ -382,15 +377,11 @@ async fn get_class_members(
     member_role: UserRole,
 ) -> Result<Json<Vec<ClassMemberResponse>>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_repository::has_role(&state.pool, &user.id, UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let is_admin = has_role(state, &user.id, UserRole::Admin).await?;
     let is_professor = if is_admin {
         false
     } else {
-        let is_professor = auth_repository::has_role(&state.pool, &user.id, UserRole::Profesor)
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let is_professor = has_role(state, &user.id, UserRole::Profesor).await?;
         if !is_professor {
             return Err(StatusCode::FORBIDDEN);
         }
@@ -535,17 +526,6 @@ pub async fn delete_class(
         .await
         .map_err(map_db_error)?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-async fn require_admin(state: &AppState, user_id: &str) -> Result<(), StatusCode> {
-    if auth_repository::has_role(&state.pool, user_id, UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    {
-        Ok(())
-    } else {
-        Err(StatusCode::FORBIDDEN)
-    }
 }
 
 pub fn router() -> OpenApiRouter<AppState> {

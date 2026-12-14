@@ -2,7 +2,9 @@ mod common;
 
 use api::{
     alum::activities::ActivityRequest,
-    db::activity::{ActivityDbError, create, delete, get, list, set_completion, update},
+    db::activity::{
+        ActivityDbError, create, delete, get, get_for_class, list, set_completion, update,
+    },
 };
 use common::database;
 use time::{Duration, PlainDateTime, macros::datetime};
@@ -320,6 +322,55 @@ async fn deleting_one_students_link_keeps_activity_used_by_another_student() {
         get(&pool, "student-one", created.id).await,
         Err(ActivityDbError::ActivityNotFound)
     ));
+}
+
+#[tokio::test]
+async fn deleting_a_student_activity_unassigns_it_from_its_class() {
+    let pool = database().await;
+    add_student(&pool, "student").await;
+    sqlx::query("INSERT INTO Clase (idClase, nombre) VALUES (1, 'Primero')")
+        .execute(&pool)
+        .await
+        .expect("class should be inserted");
+
+    let mut request = activity(datetime!(2026-11-01 10:00), Some("compartida"));
+    request.pictogramas = vec![1];
+    let created = create(&pool, "student", &request)
+        .await
+        .expect("activity should be created");
+    sqlx::query("INSERT INTO Clase_Tiene_Actividad (idClase, idActividad) VALUES (1, ?)")
+        .bind(created.id)
+        .execute(&pool)
+        .await
+        .expect("class link should be inserted");
+
+    delete(&pool, "student", created.id)
+        .await
+        .expect("activity should be deleted");
+
+    assert!(matches!(
+        get(&pool, "student", created.id).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+    assert!(matches!(
+        get_for_class(&pool, 1, created.id).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+    let activities: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Actividad")
+        .fetch_one(&pool)
+        .await
+        .expect("activity count should be available");
+    assert_eq!(activities, 0);
+    let class_links: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Clase_Tiene_Actividad")
+        .fetch_one(&pool)
+        .await
+        .expect("class link count should be available");
+    assert_eq!(class_links, 0);
+    let pictograms: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Actividad_Tiene_Picto")
+        .fetch_one(&pool)
+        .await
+        .expect("pictogram count should be available");
+    assert_eq!(pictograms, 0);
 }
 
 #[tokio::test]

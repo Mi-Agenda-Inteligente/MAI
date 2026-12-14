@@ -6,6 +6,7 @@
 //! - [`backend`]: integración de usuarios con `axum-login`.
 //! - [`handlers`]: endpoints `/auth/login`, `/auth/logout` y `/auth/me`.
 
+pub(crate) mod access;
 pub mod backend;
 pub mod dto;
 pub mod entity;

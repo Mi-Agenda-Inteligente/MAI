@@ -9,6 +9,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     AppState,
     auth::{
+        UserRole,
         backend::Backend,
         password::{hash_password, verify_password},
     },
@@ -46,16 +47,15 @@ pub async fn create_user(
     Json(mut user_data): Json<NewUserRequest>,
 ) -> Result<(), StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
+    let is_admin = auth_repository::has_role(&state.pool, &user.id, UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let is_professor =
-        auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Profesor)
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let role = user_data.role.unwrap_or(crate::auth::UserRole::Alumno);
+    let is_professor = auth_repository::has_role(&state.pool, &user.id, UserRole::Profesor)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let role = user_data.role.unwrap_or(UserRole::Alumno);
 
-    if !is_admin && (!is_professor || !matches!(role, crate::auth::UserRole::Alumno)) {
+    if !is_admin && (!is_professor || !matches!(role, UserRole::Alumno)) {
         return Err(StatusCode::FORBIDDEN);
     }
     if user_data.username.trim().is_empty() || user_data.password.is_empty() {
@@ -72,13 +72,15 @@ pub async fn create_user(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     repository::create_user_with_options(
         &state.pool,
-        &user_data.username,
-        &user_data.password,
-        encrypted_photo,
-        role,
-        tutor_id,
-        user_data.opciones_accesibilidad,
-        user_data.opciones_personalizacion,
+        repository::NewUserWithOptions {
+            username: &user_data.username,
+            password_hash: &user_data.password,
+            encrypted_photo,
+            role,
+            tutor_id,
+            opciones_accesibilidad: user_data.opciones_accesibilidad,
+            opciones_personalizacion: user_data.opciones_personalizacion,
+        },
     )
     .await
     .map_err(|error| match error {
@@ -117,7 +119,7 @@ pub async fn get_users(
     Query(query): Query<GetUsersQuery>,
 ) -> Result<Json<Vec<GetUsersResponse>>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
+    let is_admin = auth_repository::has_role(&state.pool, &user.id, UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -129,15 +131,13 @@ pub async fn get_users(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .into_iter()
-        .map(|user| {
-            Ok(GetUsersResponse {
-                id: user.id,
-                username: user.username,
-                role: user.role,
-                classes: user.classes,
-            })
+        .map(|user| GetUsersResponse {
+            id: user.id,
+            username: user.username,
+            role: user.role,
+            classes: user.classes,
         })
-        .collect::<Result<Vec<_>, StatusCode>>()?;
+        .collect();
 
     Ok(Json(users))
 }
@@ -165,7 +165,7 @@ pub async fn get_user(
     Path(id): Path<String>,
 ) -> Result<Json<GetUserResponse>, StatusCode> {
     let user = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_repository::has_role(&state.pool, &user.id, crate::auth::UserRole::Admin)
+    let is_admin = auth_repository::has_role(&state.pool, &user.id, UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -231,7 +231,7 @@ pub async fn update_user(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -240,15 +240,15 @@ pub async fn update_user(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let is_student_self = actor.id == id && matches!(target.role, crate::auth::UserRole::Alumno);
+    let is_student_self = actor.id == id && matches!(target.role, UserRole::Alumno);
     let can_edit_own_personalization = is_student_self
         && user_data.opciones_personalizacion.is_some()
         && user_data.opciones_accesibilidad.is_none()
         && user_data.username.is_none()
         && user_data.foto.is_none();
     let can_edit = is_admin
-        || (actor.id == id && !matches!(target.role, crate::auth::UserRole::Alumno))
-        || (is_tutor_of_target && matches!(target.role, crate::auth::UserRole::Alumno))
+        || (actor.id == id && !matches!(target.role, UserRole::Alumno))
+        || (is_tutor_of_target && matches!(target.role, UserRole::Alumno))
         || can_edit_own_personalization;
 
     if !can_edit {
@@ -323,7 +323,7 @@ pub async fn change_password(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -379,7 +379,7 @@ pub async fn change_role(
     Json(role_data): Json<ChangeRoleRequest>,
 ) -> Result<StatusCode, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     if !is_admin {
@@ -459,8 +459,8 @@ async fn authorize_user_class_change(
     state: &AppState,
     actor_id: &str,
     target_id: &str,
-) -> Result<crate::auth::UserRole, StatusCode> {
-    let is_admin = auth_repository::has_role(&state.pool, actor_id, crate::auth::UserRole::Admin)
+) -> Result<UserRole, StatusCode> {
+    let is_admin = auth_repository::has_role(&state.pool, actor_id, UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     if !is_admin {
@@ -471,10 +471,7 @@ async fn authorize_user_class_change(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    if !matches!(
-        target.role,
-        crate::auth::UserRole::Alumno | crate::auth::UserRole::Profesor
-    ) {
+    if !matches!(target.role, UserRole::Alumno | UserRole::Profesor) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     Ok(target.role)
@@ -561,7 +558,7 @@ pub async fn delete_user(
     Path(id): Path<String>,
 ) -> Result<StatusCode, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    let is_admin = auth_repository::has_role(&state.pool, &actor.id, crate::auth::UserRole::Admin)
+    let is_admin = auth_repository::has_role(&state.pool, &actor.id, UserRole::Admin)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     if !is_admin {

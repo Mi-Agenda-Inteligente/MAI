@@ -8,8 +8,8 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     AppState,
-    auth::{UserRole, backend::Backend},
-    db::{activity::types as repository, auth as auth_repository},
+    auth::{access::require_admin, backend::Backend},
+    db::activity::types as repository,
 };
 
 use super::dto::{ActivityTypeRequest, ActivityTypeResponse};
@@ -224,17 +224,6 @@ pub async fn delete_activity_type(
         .await
         .map_err(map_db_error)?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-async fn require_admin(state: &AppState, user_id: &str) -> Result<(), StatusCode> {
-    if auth_repository::has_role(&state.pool, user_id, UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    {
-        Ok(())
-    } else {
-        Err(StatusCode::FORBIDDEN)
-    }
 }
 
 pub fn router() -> OpenApiRouter<AppState> {

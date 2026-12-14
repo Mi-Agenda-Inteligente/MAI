@@ -9,11 +9,9 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     AppState,
     activities::{AdminActivityQuery, AdminActivityRequest, AdminActivityResponse},
-    auth::{UserRole, backend::Backend},
-    db::{
-        activity::{self, ActivityDbError},
-        auth as auth_repository,
-    },
+    alum::activities::support::map_activity_error,
+    auth::{access::require_admin, backend::Backend},
+    db::activity,
 };
 
 /// Listado de actividades
@@ -81,31 +79,6 @@ pub async fn create_admin_activity(
         .await
         .map_err(map_activity_error)?;
     Ok((StatusCode::CREATED, Json(created)))
-}
-
-fn map_activity_error(error: ActivityDbError) -> StatusCode {
-    match error {
-        ActivityDbError::ActivityTypeNotFound | ActivityDbError::PlanBNotFound => {
-            StatusCode::UNPROCESSABLE_ENTITY
-        }
-        ActivityDbError::StudentNotFound
-        | ActivityDbError::ClassNotFound
-        | ActivityDbError::ActivityNotFound => StatusCode::NOT_FOUND,
-        ActivityDbError::Database(_) | ActivityDbError::InvalidDateTime(_) => {
-            StatusCode::INTERNAL_SERVER_ERROR
-        }
-    }
-}
-
-async fn require_admin(state: &AppState, user_id: &str) -> Result<(), StatusCode> {
-    if auth_repository::has_role(&state.pool, user_id, UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    {
-        Ok(())
-    } else {
-        Err(StatusCode::FORBIDDEN)
-    }
 }
 
 pub fn router() -> OpenApiRouter<AppState> {

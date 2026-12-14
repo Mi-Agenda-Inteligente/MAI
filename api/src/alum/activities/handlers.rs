@@ -6,13 +6,14 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     AppState,
     alum::access::{ensure_can_access_student, map_alum_error},
-    auth::{UserRole, backend::Backend},
-    db::activity::{self, ActivityDbError},
-    db::alum,
-    db::auth as auth_repository,
+    auth::{UserRole, access::has_role, backend::Backend},
+    db::{activity, alum},
 };
 
-use super::dto::{ActivityCompletionRequest, ActivityDateQuery, ActivityRequest, ActivityResponse};
+use super::{
+    dto::{ActivityCompletionRequest, ActivityDateQuery, ActivityRequest, ActivityResponse},
+    support::{map_activity_error, resolve_create_type, resolve_update_type},
+};
 
 /// Listado de actividades de un alumno
 ///
@@ -84,17 +85,8 @@ pub async fn create_activity(
 ) -> Result<(StatusCode, Json<ActivityResponse>), StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_can_access_student(&state, &actor.id, &id).await?;
-    if actor.id == id {
-        let has_independence = alum::has_independence(&state.pool, &id)
-            .await
-            .map_err(map_alum_error)?;
-        if !has_independence {
-            return Err(StatusCode::FORBIDDEN);
-        }
-    }
-    let is_admin = auth_repository::has_role(&state.pool, &actor.id, UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    ensure_independence(&state, &actor.id, &id).await?;
+    let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
     let mut request = request;
     request.tipo = resolve_create_type(request.tipo, is_admin)?;
     let created = activity::create(&state.pool, &id, &request)
@@ -171,17 +163,8 @@ pub async fn update_activity(
 ) -> Result<Json<ActivityResponse>, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_can_access_student(&state, &actor.id, &id).await?;
-    if actor.id == id {
-        let has_independence = alum::has_independence(&state.pool, &id)
-            .await
-            .map_err(map_alum_error)?;
-        if !has_independence {
-            return Err(StatusCode::FORBIDDEN);
-        }
-    }
-    let is_admin = auth_repository::has_role(&state.pool, &actor.id, UserRole::Admin)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    ensure_independence(&state, &actor.id, &id).await?;
+    let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
     let mut request = request;
     request.tipo = resolve_update_type(request.tipo, is_admin)?;
     Ok(Json(
@@ -233,6 +216,8 @@ pub async fn set_activity_completion(
 /// Elimina la actividad del alumno indicado. Un tutor puede eliminar actividades
 /// de sus alumnos tutorizados. El propio alumno solo puede eliminarlas si tiene
 /// activada la opción de independencia.
+///
+/// Si la actividad estaba asignada a una clase, también se desasigna de ella.
 #[utoipa::path(
     delete,
     path = "/alum/{id}/act/{idAct}",
@@ -256,65 +241,30 @@ pub async fn delete_activity(
 ) -> Result<StatusCode, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_can_access_student(&state, &actor.id, &id).await?;
-    if actor.id == id {
-        let has_independence = alum::has_independence(&state.pool, &id)
-            .await
-            .map_err(map_alum_error)?;
-        if !has_independence {
-            return Err(StatusCode::FORBIDDEN);
-        }
-    }
+    ensure_independence(&state, &actor.id, &id).await?;
     activity::delete(&state.pool, &id, id_act)
         .await
         .map_err(map_activity_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn resolve_create_type(tipo: Option<String>, is_admin: bool) -> Result<Option<String>, StatusCode> {
-    if !is_admin {
-        return Ok(Some("personal".to_owned()));
+/// Un alumno solo puede gestionar sus propias actividades si tiene activada la
+/// opción de independencia. Los tutores no están sujetos a esta restricción.
+async fn ensure_independence(
+    state: &AppState,
+    actor_id: &str,
+    student_id: &str,
+) -> Result<(), StatusCode> {
+    if actor_id != student_id {
+        return Ok(());
     }
-    match tipo {
-        Some(tipo) => {
-            let tipo = tipo.trim();
-            if tipo.is_empty() {
-                Err(StatusCode::BAD_REQUEST)
-            } else {
-                Ok(Some(tipo.to_owned()))
-            }
-        }
-        None => Ok(Some("personal".to_owned())),
-    }
-}
-
-fn resolve_update_type(tipo: Option<String>, is_admin: bool) -> Result<Option<String>, StatusCode> {
-    if !is_admin {
-        return Ok(None);
-    }
-    match tipo {
-        Some(tipo) => {
-            let tipo = tipo.trim();
-            if tipo.is_empty() {
-                Err(StatusCode::BAD_REQUEST)
-            } else {
-                Ok(Some(tipo.to_owned()))
-            }
-        }
-        None => Ok(None),
-    }
-}
-
-fn map_activity_error(error: ActivityDbError) -> StatusCode {
-    match error {
-        ActivityDbError::ActivityTypeNotFound | ActivityDbError::PlanBNotFound => {
-            StatusCode::UNPROCESSABLE_ENTITY
-        }
-        ActivityDbError::StudentNotFound
-        | ActivityDbError::ClassNotFound
-        | ActivityDbError::ActivityNotFound => StatusCode::NOT_FOUND,
-        ActivityDbError::Database(_) | ActivityDbError::InvalidDateTime(_) => {
-            StatusCode::INTERNAL_SERVER_ERROR
-        }
+    if alum::has_independence(&state.pool, student_id)
+        .await
+        .map_err(map_alum_error)?
+    {
+        Ok(())
+    } else {
+        Err(StatusCode::FORBIDDEN)
     }
 }
 

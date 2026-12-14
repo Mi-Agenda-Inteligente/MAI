@@ -3,8 +3,8 @@ mod common;
 use api::{
     alum::activities::ActivityRequest,
     db::activity::{
-        ActivityDbError, create_for_class, delete_for_class, get_for_class, list_for_class,
-        update_for_class,
+        ActivityDbError, create, create_for_class, delete_for_class, get, get_for_class,
+        list_for_class, update_for_class,
     },
 };
 use common::database;
@@ -94,6 +94,57 @@ async fn class_activity_crud_is_associated_with_the_class() {
         .await
         .expect("activity count should be available");
     assert_eq!(activities, 0);
+}
+
+#[tokio::test]
+async fn deleting_a_class_link_keeps_the_activity_assigned_to_a_student() {
+    let pool = database().await;
+    add_class(&pool, 1, "Primero").await;
+    sqlx::query(
+        "INSERT INTO Usuario (uuid, Usuario, Contrasena) VALUES ('student', 'student', 'hash')",
+    )
+    .execute(&pool)
+    .await
+    .expect("student user should be inserted");
+    sqlx::query("INSERT INTO Alumno (idAlum, Usuario) VALUES ('student', 'student')")
+        .execute(&pool)
+        .await
+        .expect("student should be inserted");
+
+    let created = create(
+        &pool,
+        "student",
+        &activity(datetime!(2026-11-01 10:00), Some("compartida")),
+    )
+    .await
+    .expect("student activity should be created");
+    sqlx::query("INSERT INTO Clase_Tiene_Actividad (idClase, idActividad) VALUES (1, ?)")
+        .bind(created.id)
+        .execute(&pool)
+        .await
+        .expect("class link should be inserted");
+
+    delete_for_class(&pool, 1, created.id)
+        .await
+        .expect("class link should be removed");
+
+    assert!(matches!(
+        get_for_class(&pool, 1, created.id).await,
+        Err(ActivityDbError::ActivityNotFound)
+    ));
+    assert_eq!(
+        get(&pool, "student", created.id)
+            .await
+            .expect("student activity should remain")
+            .descripcion
+            .as_deref(),
+        Some("compartida")
+    );
+    let activities: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Actividad")
+        .fetch_one(&pool)
+        .await
+        .expect("activity count should be available");
+    assert_eq!(activities, 1);
 }
 
 #[tokio::test]

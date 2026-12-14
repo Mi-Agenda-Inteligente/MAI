@@ -1,6 +1,8 @@
 //! Persistencia de los planes B de cada tutor.
 
-use sqlx::SqlitePool;
+use std::collections::HashMap;
+
+use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use thiserror::Error;
 
 use crate::activities::planb::{PlanBRequest, PlanBResponse};
@@ -26,14 +28,16 @@ pub async fn list(pool: &SqlitePool, tutor_id: &str) -> Result<Vec<PlanBResponse
     .fetch_all(pool)
     .await?;
 
+    let ids = rows.iter().map(|row| row.0).collect::<Vec<_>>();
+    let mut pictogramas = pictogramas_por_plan(pool, &ids).await?;
+
     let mut planes = Vec::with_capacity(rows.len());
     for (id, nombre, descripcion) in rows {
-        let pictogramas = obtener_pictogramas(pool, id).await?;
         planes.push(PlanBResponse {
             id,
             nombre,
             descripcion,
-            pictogramas,
+            pictogramas: pictogramas.remove(&id).unwrap_or_default(),
         });
     }
     Ok(planes)
@@ -44,36 +48,52 @@ pub async fn get(
     tutor_id: &str,
     plan_id: i64,
 ) -> Result<PlanBResponse, PlanBDbError> {
-    let row = sqlx::query_as::<_, (i64, String, String)>(
-        "SELECT idPlan, Nombre, descripcion
-         FROM PlanB
-         WHERE idPlan = ? AND idTutor = ?",
-    )
-    .bind(plan_id)
-    .bind(tutor_id)
-    .fetch_optional(pool)
-    .await?
-    .ok_or(PlanBDbError::NotFound)?;
-
+    let row = find(pool, plan_id, Some(tutor_id))
+        .await?
+        .ok_or(PlanBDbError::NotFound)?;
     plan_response(pool, row).await
 }
 
 /// Consulta un plan B sin filtrar por tutor.
 ///
-/// Se usa para que un alumno pueda obtener el contenido del plan desde su
-/// identificador, por ejemplo al abrir una actividad que lo referencia.
+/// Se usa para que cualquier usuario autenticado pueda obtener el contenido del
+/// plan desde su identificador, por ejemplo al abrir una actividad que lo
+/// referencia.
 pub async fn get_by_id(pool: &SqlitePool, plan_id: i64) -> Result<PlanBResponse, PlanBDbError> {
-    let row = sqlx::query_as::<_, (i64, String, String)>(
-        "SELECT idPlan, Nombre, descripcion
-         FROM PlanB
-         WHERE idPlan = ?",
-    )
-    .bind(plan_id)
-    .fetch_optional(pool)
-    .await?
-    .ok_or(PlanBDbError::NotFound)?;
-
+    let row = find(pool, plan_id, None)
+        .await?
+        .ok_or(PlanBDbError::NotFound)?;
     plan_response(pool, row).await
+}
+
+async fn find(
+    pool: &SqlitePool,
+    plan_id: i64,
+    tutor_id: Option<&str>,
+) -> Result<Option<(i64, String, String)>, sqlx::Error> {
+    match tutor_id {
+        Some(tutor_id) => {
+            sqlx::query_as(
+                "SELECT idPlan, Nombre, descripcion
+                 FROM PlanB
+                 WHERE idPlan = ? AND idTutor = ?",
+            )
+            .bind(plan_id)
+            .bind(tutor_id)
+            .fetch_optional(pool)
+            .await
+        }
+        None => {
+            sqlx::query_as(
+                "SELECT idPlan, Nombre, descripcion
+                 FROM PlanB
+                 WHERE idPlan = ?",
+            )
+            .bind(plan_id)
+            .fetch_optional(pool)
+            .await
+        }
+    }
 }
 
 async fn plan_response(
@@ -197,7 +217,7 @@ pub async fn delete(pool: &SqlitePool, tutor_id: &str, plan_id: i64) -> Result<(
 }
 
 async fn insertar_pictogramas(
-    transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    transaction: &mut sqlx::Transaction<'_, Sqlite>,
     plan_id: i64,
     pictogramas: &[u32],
 ) -> Result<(), sqlx::Error> {
@@ -220,4 +240,29 @@ async fn obtener_pictogramas(pool: &SqlitePool, plan_id: i64) -> Result<Vec<u32>
     .fetch_all(pool)
     .await?;
     Ok(pictogramas.into_iter().map(|pict| pict as u32).collect())
+}
+
+async fn pictogramas_por_plan(
+    pool: &SqlitePool,
+    ids: &[i64],
+) -> Result<HashMap<i64, Vec<u32>>, sqlx::Error> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    let mut query = QueryBuilder::<Sqlite>::new(
+        "SELECT idPlan, idPicto FROM Plan_Tiene_Pictograma WHERE idPlan IN (",
+    );
+    let mut separated = query.separated(", ");
+    for id in ids {
+        separated.push_bind(id);
+    }
+    separated.push_unseparated(") ORDER BY idPlan, orden");
+
+    let rows = query.build_query_as::<(i64, i64)>().fetch_all(pool).await?;
+    let mut pictogramas: HashMap<i64, Vec<u32>> = HashMap::new();
+    for (plan_id, pict) in rows {
+        pictogramas.entry(plan_id).or_default().push(pict as u32);
+    }
+    Ok(pictogramas)
 }

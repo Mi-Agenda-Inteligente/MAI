@@ -2,7 +2,7 @@ mod common;
 
 use axum::http::StatusCode;
 
-use common::{admin_token, app, login_token, response_text, send, student_token};
+use common::{admin_token, app, app_with_pool, login_token, response_text, send, student_token};
 
 #[tokio::test]
 async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
@@ -825,4 +825,72 @@ async fn only_admins_can_choose_type_when_assigning_activities_to_students() {
     assert_eq!(created.status(), StatusCode::CREATED);
     let created: serde_json::Value = serde_json::from_str(&response_text(created).await).unwrap();
     assert_eq!(created["tipo"], "personal");
+}
+
+#[tokio::test]
+async fn deleting_a_student_activity_unassigns_it_from_its_class() {
+    let (app, pool) = app_with_pool().await;
+    let admin = admin_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/alum",
+            Some(&admin),
+            Some(r#"{"student_id":"student-user","tutor_id":"admin-user"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    let created = send(
+        &app,
+        "POST",
+        "/alum/student-user/act",
+        Some(&admin),
+        Some(r#"{"fecha_inicio":"2026-11-23T10:00:00","fecha_fin":"2026-11-23T11:00:00"}"#),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created: serde_json::Value = serde_json::from_str(&response_text(created).await).unwrap();
+    let activity_id = created["id"]
+        .as_i64()
+        .expect("activity id should be numeric");
+
+    sqlx::query("INSERT INTO Clase_Tiene_Actividad (idClase, idActividad) VALUES (1, ?)")
+        .bind(activity_id)
+        .execute(&pool)
+        .await
+        .expect("class link should be inserted");
+
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            &format!("/alum/student-user/act/{activity_id}"),
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(
+            &app,
+            "GET",
+            &format!("/class/1/act/{activity_id}"),
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    let class_links: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM Clase_Tiene_Actividad")
+        .fetch_one(&pool)
+        .await
+        .expect("class link count should be available");
+    assert_eq!(class_links, 0);
 }

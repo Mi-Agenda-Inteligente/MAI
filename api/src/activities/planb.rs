@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{AppState, auth::backend::Backend, db::planb};
+use crate::{AppState, auth::access::require_tutor, auth::backend::Backend, db::planb};
 
 /// Datos de un plan B.
 #[derive(Debug, Clone, Deserialize, ToSchema)]
@@ -52,7 +52,7 @@ pub async fn list_plan_b(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<PlanBResponse>>, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_tutor(&state, &actor.id).await?;
+    require_tutor(&state, &actor.id).await?;
     Ok(Json(
         planb::list(&state.pool, &actor.id)
             .await
@@ -83,7 +83,7 @@ pub async fn create_plan_b(
     Json(request): Json<PlanBRequest>,
 ) -> Result<(StatusCode, Json<PlanBResponse>), StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_tutor(&state, &actor.id).await?;
+    require_tutor(&state, &actor.id).await?;
     let request = validate_request(request)?;
     let created = planb::create(&state.pool, &actor.id, &request)
         .await
@@ -145,7 +145,7 @@ pub async fn update_plan_b(
     Json(request): Json<PlanBRequest>,
 ) -> Result<Json<PlanBResponse>, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_tutor(&state, &actor.id).await?;
+    require_tutor(&state, &actor.id).await?;
     let request = validate_request(request)?;
     Ok(Json(
         planb::update(&state.pool, &actor.id, id, &request)
@@ -177,27 +177,11 @@ pub async fn delete_plan_b(
     Path(id): Path<i64>,
 ) -> Result<StatusCode, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_tutor(&state, &actor.id).await?;
+    require_tutor(&state, &actor.id).await?;
     planb::delete(&state.pool, &actor.id, id)
         .await
         .map_err(map_plan_b_error)?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-async fn ensure_tutor(state: &AppState, user_id: &str) -> Result<(), StatusCode> {
-    if is_tutor(state, user_id).await? {
-        Ok(())
-    } else {
-        Err(StatusCode::FORBIDDEN)
-    }
-}
-
-async fn is_tutor(state: &AppState, user_id: &str) -> Result<bool, StatusCode> {
-    sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Tutor WHERE idTutor = ?)")
-        .bind(user_id)
-        .fetch_one(&state.pool)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 fn validate_request(mut request: PlanBRequest) -> Result<PlanBRequest, StatusCode> {
