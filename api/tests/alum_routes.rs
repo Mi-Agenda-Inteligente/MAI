@@ -14,11 +14,6 @@ async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
             "/alum",
             Some(r#"{"student_id":"student-user","tutor_id":"admin-user"}"#),
         ),
-        (
-            "POST",
-            "/alum/student-user/tarea-escolar",
-            Some(r#"{"tarea":"Reprografía"}"#),
-        ),
         ("GET", "/alum/student-user/act", None),
         (
             "POST",
@@ -77,84 +72,6 @@ async fn every_alum_route_requires_authentication_and_valid_payload_shapes() {
             "/alum/student-user/act",
             Some(&admin),
             Some(r#"{"fecha_inicio":"no-es-una-fecha","fecha_fin":"2026-01-01T11:00:00"}"#)
-        )
-        .await
-        .status(),
-        StatusCode::UNPROCESSABLE_ENTITY
-    );
-}
-
-#[tokio::test]
-async fn school_task_assignment_is_admin_only_and_not_implemented() {
-    let app = app().await;
-    let admin = admin_token(&app).await;
-    let student = student_token(&app).await;
-
-    for task in [
-        "Reprografía",
-        "Comedor",
-        "Documento de menú mensual",
-        "Guía de visita",
-    ] {
-        let response = send(
-            &app,
-            "POST",
-            "/alum/student-user/tarea-escolar",
-            Some(&admin),
-            Some(&format!(r#"{{"tarea":"{task}"}}"#)),
-        )
-        .await;
-        assert_eq!(response.status(), StatusCode::NOT_IMPLEMENTED);
-        assert!(
-            response_text(response).await.is_empty(),
-            "501 response should have no body"
-        );
-    }
-
-    assert_eq!(
-        send(
-            &app,
-            "POST",
-            "/alum/student-user/tarea-escolar",
-            Some(&student),
-            Some(r#"{"tarea":"Reprografía"}"#)
-        )
-        .await
-        .status(),
-        StatusCode::FORBIDDEN
-    );
-    assert_eq!(
-        send(
-            &app,
-            "POST",
-            "/alum/admin-user/tarea-escolar",
-            Some(&admin),
-            Some(r#"{"tarea":"Reprografía"}"#)
-        )
-        .await
-        .status(),
-        StatusCode::NOT_FOUND,
-        "a non-student user should not be assignable"
-    );
-    assert_eq!(
-        send(
-            &app,
-            "POST",
-            "/alum/missing/tarea-escolar",
-            Some(&admin),
-            Some(r#"{"tarea":"Reprografía"}"#)
-        )
-        .await
-        .status(),
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        send(
-            &app,
-            "POST",
-            "/alum/student-user/tarea-escolar",
-            Some(&admin),
-            Some(r#"{"tarea":"Otra tarea"}"#)
         )
         .await
         .status(),
@@ -468,6 +385,85 @@ async fn unrelated_tutor_cannot_access_another_students_activities() {
             StatusCode::FORBIDDEN
         );
     }
+}
+
+#[tokio::test]
+async fn admin_can_manage_activities_of_any_student_without_tutoring() {
+    let app = app().await;
+    let admin = admin_token(&app).await;
+
+    let listed = send(&app, "GET", "/alum/student-user/act", Some(&admin), None).await;
+    assert_eq!(listed.status(), StatusCode::OK);
+
+    let created = send(
+        &app,
+        "POST",
+        "/alum/student-user/act",
+        Some(&admin),
+        Some(
+            r#"{"fecha_inicio":"2026-12-01T10:00:00","fecha_fin":"2026-12-01T11:00:00","descripcion":"Creada por el admin"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created: serde_json::Value =
+        serde_json::from_str(&response_text(created).await).expect("activity should be JSON");
+    let id = created["id"]
+        .as_i64()
+        .expect("activity id should be numeric");
+
+    let fetched = send(
+        &app,
+        "GET",
+        &format!("/alum/student-user/act/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(fetched.status(), StatusCode::OK);
+
+    let updated = send(
+        &app,
+        "POST",
+        &format!("/alum/student-user/act/{id}"),
+        Some(&admin),
+        Some(
+            r#"{"fecha_inicio":"2026-12-02T10:00:00","fecha_fin":"2026-12-02T11:00:00","descripcion":"Actualizada por el admin"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(updated.status(), StatusCode::OK);
+
+    let completed = send(
+        &app,
+        "POST",
+        &format!("/alum/student-user/act/{id}/completa"),
+        Some(&admin),
+        Some(r#"{"completa":true}"#),
+    )
+    .await;
+    assert_eq!(completed.status(), StatusCode::OK);
+
+    assert_eq!(
+        send(
+            &app,
+            "DELETE",
+            &format!("/alum/student-user/act/{id}"),
+            Some(&admin),
+            None
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    assert_eq!(
+        send(&app, "GET", "/alum/missing/act", Some(&admin), None)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND,
+        "a missing student should still be reported as not found"
+    );
 }
 
 #[tokio::test]

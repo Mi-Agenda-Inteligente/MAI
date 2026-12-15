@@ -1,25 +1,6 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-/// Tareas escolares que se pueden asignar a un alumno.
-#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
-pub enum SchoolTask {
-    #[serde(rename = "Reprografía")]
-    Reprografia,
-    #[serde(rename = "Comedor")]
-    Comedor,
-    #[serde(rename = "Documento de menú mensual")]
-    DocumentoMenuMensual,
-    #[serde(rename = "Guía de visita")]
-    GuiaVisita,
-}
-
-/// Tarea escolar que se quiere asignar a un alumno.
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct AssignSchoolTaskRequest {
-    pub tarea: SchoolTask,
-}
-
 /// Opciones de accesibilidad para un alumno.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]

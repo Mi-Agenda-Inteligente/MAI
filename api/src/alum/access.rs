@@ -4,30 +4,18 @@ use axum::http::StatusCode;
 
 use crate::{
     AppState,
+    auth::{UserRole, access::has_role},
     db::alum::{self, AlumDbError},
 };
 
 /// Comprueba que el actor puede acceder a los datos del alumno indicado.
+///
+/// Pueden acceder el propio alumno, sus tutores y los administradores.
 pub(crate) async fn ensure_can_access_student(
     state: &AppState,
     actor_id: &str,
     student_id: &str,
 ) -> Result<(), StatusCode> {
-    let is_student: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
-            .bind(actor_id)
-            .fetch_one(&state.pool)
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    if actor_id == student_id && is_student {
-        return Ok(());
-    }
-    if alum::is_tutor_of(&state.pool, actor_id, student_id)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    {
-        return Ok(());
-    }
     let student_exists: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
             .bind(student_id)
@@ -36,6 +24,14 @@ pub(crate) async fn ensure_can_access_student(
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     if !student_exists {
         return Err(StatusCode::NOT_FOUND);
+    }
+    if actor_id == student_id
+        || alum::is_tutor_of(&state.pool, actor_id, student_id)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        || has_role(state, actor_id, UserRole::Admin).await?
+    {
+        return Ok(());
     }
     Err(StatusCode::FORBIDDEN)
 }

@@ -267,6 +267,223 @@
         ]
       }
     },
+    "/act/planb": {
+      "get": {
+        "tags": [
+          "act"
+        ],
+        "summary": "Listado de planes B del tutor autenticado",
+        "description": "Devuelve únicamente los planes B cuyo tutor es el usuario autenticado.",
+        "operationId": "list_plan_b",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlanBResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es tutor"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "act"
+        ],
+        "summary": "Creación de un plan B",
+        "description": "Crea un plan B asociado al tutor autenticado. Nadie puede crear planes en\nnombre de otro tutor.",
+        "operationId": "create_plan_b",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanBRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanBResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El nombre del plan está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es tutor"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/act/planb/{id}": {
+      "get": {
+        "tags": [
+          "act"
+        ],
+        "summary": "Detalle de un plan B",
+        "description": "Cualquier usuario registrado puede consultar un plan B concreto por su\nidentificador, por ejemplo para mostrarlo desde una actividad.",
+        "operationId": "get_plan_b",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del plan B",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanBResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "404": {
+            "description": "Plan B no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "act"
+        ],
+        "summary": "Actualización de un plan B",
+        "description": "Actualiza el plan B indicado solo si pertenece al tutor autenticado.",
+        "operationId": "update_plan_b",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del plan B",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanBRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanBResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El nombre del plan está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es tutor"
+          },
+          "404": {
+            "description": "Plan B no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "act"
+        ],
+        "summary": "Eliminación de un plan B",
+        "description": "Elimina el plan B indicado solo si pertenece al tutor autenticado. Las\nactividades que lo usaban dejan de tener plan B, pero se conservan.",
+        "operationId": "delete_plan_b",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del plan B",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es tutor"
+          },
+          "404": {
+            "description": "Plan B no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/act/types": {
       "get": {
         "tags": [
@@ -568,7 +785,7 @@
           "alum"
         ],
         "summary": "Listado de actividades de un alumno",
-        "description": "Devuelve todas las actividades asociadas al alumno indicado. Solo puede\nacceder el propio alumno o uno de sus tutores.\n\nSe puede filtrar opcionalmente por fecha de inicio y fecha de fin. Los\nlímites son inclusivos y cada filtro se aplica solo si se proporciona.",
+        "description": "Devuelve todas las actividades asociadas al alumno indicado. Puede acceder\nel propio alumno, uno de sus tutores o un administrador.\n\nSe puede filtrar opcionalmente por fecha de inicio y fecha de fin. Los\nlímites son inclusivos y cada filtro se aplica solo si se proporciona.",
         "operationId": "get_activities",
         "parameters": [
           {
@@ -629,7 +846,7 @@
           "alum"
         ],
         "summary": "Creación de actividades de un alumno",
-        "description": "Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear\nactividades para sus alumnos tutorizados. El propio alumno solo puede\ncrearlas si tiene activada la opción de independencia.\n\nSolo los administradores pueden elegir el tipo de actividad. Las\nactividades creadas por tutores o alumnos son siempre de tipo `personal`.\n\nLa actividad se crea sin completar.",
+        "description": "Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear\nactividades para sus alumnos tutorizados y un administrador para cualquier\nalumno. El propio alumno solo puede crearlas si tiene activada la opción de\nindependencia.\n\nSolo los administradores pueden elegir el tipo de actividad. Las\nactividades creadas por tutores o alumnos son siempre de tipo `personal`.\n\nLa actividad se crea sin completar.",
         "operationId": "create_activity",
         "parameters": [
           {
@@ -679,7 +896,7 @@
           "alum"
         ],
         "summary": "Detalle de una actividad de un alumno",
-        "description": "Devuelve los datos de la actividad indicada si pertenece al alumno. Solo\npuede acceder el propio alumno o uno de sus tutores.",
+        "description": "Devuelve los datos de la actividad indicada si pertenece al alumno. Puede\nacceder el propio alumno, uno de sus tutores o un administrador.",
         "operationId": "get_activity",
         "parameters": [
           {
@@ -727,7 +944,7 @@
           "alum"
         ],
         "summary": "Actualización de una actividad de un alumno",
-        "description": "Actualiza los datos de una actividad del alumno indicado. Solo puede\nmodificarla el propio alumno o uno de sus tutores.\n\nSolo los administradores pueden cambiar el tipo de actividad; el resto de\nusuarios mantiene el tipo que ya tuviera la actividad.\n\nEl estado de compleción solo se cambia con la ruta de compleción.",
+        "description": "Actualiza los datos de una actividad del alumno indicado. Puede modificarla\nel propio alumno, uno de sus tutores o un administrador.\n\nSolo los administradores pueden cambiar el tipo de actividad; el resto de\nusuarios mantiene el tipo que ya tuviera la actividad.\n\nEl estado de compleción solo se cambia con la ruta de compleción.",
         "operationId": "update_activity",
         "parameters": [
           {
@@ -785,7 +1002,7 @@
           "alum"
         ],
         "summary": "Eliminación de una actividad de un alumno",
-        "description": "Elimina la actividad del alumno indicado. Un tutor puede eliminar actividades\nde sus alumnos tutorizados. El propio alumno solo puede eliminarlas si tiene\nactivada la opción de independencia.",
+        "description": "Elimina la actividad del alumno indicado. Un tutor puede eliminar actividades\nde sus alumnos tutorizados y un administrador las de cualquier alumno. El\npropio alumno solo puede eliminarlas si tiene activada la opción de\nindependencia.\n\nSi la actividad estaba asignada a una clase, también se desasigna de ella.",
         "operationId": "delete_activity",
         "parameters": [
           {
@@ -873,59 +1090,6 @@
           "401": {},
           "403": {},
           "404": {}
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/alum/{id}/tarea-escolar": {
-      "post": {
-        "tags": [
-          "alum"
-        ],
-        "summary": "Asignación de una tarea escolar a un alumno",
-        "description": "Solo un administrador puede solicitar la asignación. La persistencia de\ntareas escolares todavía no está implementada, por lo que las solicitudes\nválidas responden con HTTP 501.",
-        "operationId": "assign_school_task",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Identificador del alumno",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssignSchoolTaskRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "401": {
-            "description": "Token ausente, inválido o caducado"
-          },
-          "403": {
-            "description": "El usuario no es administrador"
-          },
-          "404": {
-            "description": "Alumno no encontrado"
-          },
-          "422": {
-            "description": "La tarea escolar no es válida"
-          },
-          "501": {
-            "description": "La asignación de tareas escolares todavía no está implementada"
-          }
         },
         "security": [
           {
@@ -2418,6 +2582,14 @@
               "minimum": 0
             }
           },
+          "planb_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Plan B opcional asociado a la actividad."
+          },
           "tipo": {
             "type": [
               "string",
@@ -2465,6 +2637,14 @@
               "format": "int32",
               "minimum": 0
             }
+          },
+          "planb_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Plan B asociado a la actividad, si tiene uno."
           },
           "tipo": {
             "type": [
@@ -2531,6 +2711,14 @@
               "minimum": 0
             }
           },
+          "planb_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Plan B opcional asociado a la actividad."
+          },
           "tipo": {
             "type": "string",
             "description": "Identificador del tipo de actividad."
@@ -2572,23 +2760,19 @@
               "minimum": 0
             }
           },
+          "planb_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Plan B asociado a la actividad, si tiene uno."
+          },
           "tipo": {
             "type": [
               "string",
               "null"
             ]
-          }
-        }
-      },
-      "AssignSchoolTaskRequest": {
-        "type": "object",
-        "description": "Tarea escolar que se quiere asignar a un alumno.",
-        "required": [
-          "tarea"
-        ],
-        "properties": {
-          "tarea": {
-            "$ref": "#/components/schemas/SchoolTask"
           }
         }
       },
@@ -2964,15 +3148,62 @@
           }
         }
       },
-      "SchoolTask": {
-        "type": "string",
-        "description": "Tareas escolares que se pueden asignar a un alumno.",
-        "enum": [
-          "Reprografía",
-          "Comedor",
-          "Documento de menú mensual",
-          "Guía de visita"
-        ]
+      "PlanBRequest": {
+        "type": "object",
+        "description": "Datos de un plan B.",
+        "required": [
+          "nombre",
+          "descripcion"
+        ],
+        "properties": {
+          "descripcion": {
+            "type": "string",
+            "description": "Descripción del plan B."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del plan B."
+          },
+          "pictogramas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Pictogramas que componen el plan, en orden."
+          }
+        }
+      },
+      "PlanBResponse": {
+        "type": "object",
+        "description": "Plan B devuelto por la API.",
+        "required": [
+          "id",
+          "nombre",
+          "descripcion",
+          "pictogramas"
+        ],
+        "properties": {
+          "descripcion": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "pictogramas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        }
       },
       "UpdateUserRequest": {
         "type": "object",

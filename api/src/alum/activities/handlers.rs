@@ -17,8 +17,8 @@ use super::{
 
 /// Listado de actividades de un alumno
 ///
-/// Devuelve todas las actividades asociadas al alumno indicado. Solo puede
-/// acceder el propio alumno o uno de sus tutores.
+/// Devuelve todas las actividades asociadas al alumno indicado. Puede acceder
+/// el propio alumno, uno de sus tutores o un administrador.
 ///
 /// Se puede filtrar opcionalmente por fecha de inicio y fecha de fin. Los
 /// límites son inclusivos y cada filtro se aplica solo si se proporciona.
@@ -56,8 +56,9 @@ pub async fn get_activities(
 /// Creación de actividades de un alumno
 ///
 /// Crea y asocia una nueva actividad al alumno indicado. Un tutor puede crear
-/// actividades para sus alumnos tutorizados. El propio alumno solo puede
-/// crearlas si tiene activada la opción de independencia.
+/// actividades para sus alumnos tutorizados y un administrador para cualquier
+/// alumno. El propio alumno solo puede crearlas si tiene activada la opción de
+/// independencia.
 ///
 /// Solo los administradores pueden elegir el tipo de actividad. Las
 /// actividades creadas por tutores o alumnos son siempre de tipo `personal`.
@@ -97,8 +98,8 @@ pub async fn create_activity(
 
 /// Detalle de una actividad de un alumno
 ///
-/// Devuelve los datos de la actividad indicada si pertenece al alumno. Solo
-/// puede acceder el propio alumno o uno de sus tutores.
+/// Devuelve los datos de la actividad indicada si pertenece al alumno. Puede
+/// acceder el propio alumno, uno de sus tutores o un administrador.
 #[utoipa::path(
     get,
     path = "/alum/{id}/act/{idAct}",
@@ -131,8 +132,8 @@ pub async fn get_activity(
 
 /// Actualización de una actividad de un alumno
 ///
-/// Actualiza los datos de una actividad del alumno indicado. Solo puede
-/// modificarla el propio alumno o uno de sus tutores.
+/// Actualiza los datos de una actividad del alumno indicado. Puede modificarla
+/// el propio alumno, uno de sus tutores o un administrador.
 ///
 /// Solo los administradores pueden cambiar el tipo de actividad; el resto de
 /// usuarios mantiene el tipo que ya tuviera la actividad.
@@ -214,8 +215,9 @@ pub async fn set_activity_completion(
 /// Eliminación de una actividad de un alumno
 ///
 /// Elimina la actividad del alumno indicado. Un tutor puede eliminar actividades
-/// de sus alumnos tutorizados. El propio alumno solo puede eliminarlas si tiene
-/// activada la opción de independencia.
+/// de sus alumnos tutorizados y un administrador las de cualquier alumno. El
+/// propio alumno solo puede eliminarlas si tiene activada la opción de
+/// independencia.
 ///
 /// Si la actividad estaba asignada a una clase, también se desasigna de ella.
 #[utoipa::path(

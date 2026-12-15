@@ -10,20 +10,9 @@ fn openapi_document_is_serializable_and_contains_routes() {
     assert_eq!(json["info"]["title"], "MAI API");
     assert_eq!(json["info"]["version"], env!("CARGO_PKG_VERSION"));
     assert!(json["paths"]["/alum/{id}/act/{idAct}/completa"]["post"].is_object());
-    let school_task = &json["paths"]["/alum/{id}/tarea-escolar"]["post"];
-    assert!(school_task.is_object());
-    assert_eq!(
-        school_task["responses"]["501"]["description"],
-        "La asignación de tareas escolares todavía no está implementada"
-    );
-    assert_eq!(
-        json["components"]["schemas"]["SchoolTask"]["enum"],
-        serde_json::json!([
-            "Reprografía",
-            "Comedor",
-            "Documento de menú mensual",
-            "Guía de visita"
-        ])
+    assert!(
+        json["paths"].get("/alum/{id}/tarea-escolar").is_none(),
+        "the school task route should no longer exist"
     );
     assert!(json["paths"]["/class"]["get"].is_object());
     assert!(json["paths"]["/class"]["post"].is_object());
