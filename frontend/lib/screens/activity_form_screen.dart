@@ -7,6 +7,7 @@ import '../models/activity.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 import '../widgets/task_pictos.dart';
+import '../widgets/ui_pictos.dart';
 
 // region Datos de entrada
 
@@ -340,6 +341,27 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     final showDescription = !_simple;
     final showDateTimePickers = !_fixedSchedule;
 
+    // Título de la pantalla. En el formulario sencillo lleva pictograma
+    // (el de actividad para crear, el lápiz para editar); en los demás, solo texto.
+    final screenTitle = _editing ? 'Editar actividad' : 'Nueva actividad';
+
+    // Campo del título (texto) y campo de pictogramas. En el formulario
+    // sencillo el pictograma va primero y grande: es lo principal.
+    final titleField = TextField(
+      controller: _title,
+      maxLines: 1,
+      textCapitalization: TextCapitalization.sentences,
+      style: text.bodyLarge,
+      decoration: const InputDecoration(labelText: 'Título'),
+    );
+    final pictoField = _PictoField(
+      label: _simple ? 'Pictograma' : 'Pictogramas del título',
+      maxPictos: _simple ? 1 : null,
+      simple: _simple,
+      pictos: _titlePictos,
+      onPictosChanged: (list) => setState(() => _titlePictos = list),
+    );
+
     return Scaffold(
       appBar: AppBar(
         leadingWidth: AppBackButton.width,
@@ -355,42 +377,54 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
-                    _editing ? 'Editar actividad' : 'Nueva actividad',
-                    style: text.headlineMedium,
-                  ),
+                  child: _simple
+                      ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: PictoLabel(
+                      picto: _editing ? UiPictos.edit : UiPictos.activity,
+                      text: screenTitle,
+                      pictoSize: 56,
+                      style: text.headlineMedium,
+                    ),
+                  )
+                      : Text(screenTitle, style: text.headlineMedium),
                 ),
                 const SizedBox(height: 32),
 
                 // Horario fijado por la franja o actividad (sin selectores
-                // manuales de fecha ni hora).
+                // manuales de fecha ni hora). En el formulario sencillo lleva
+                // el pictograma del reloj.
                 if (_fixedSchedule) ...[
                   Semantics(
                     label: 'Cuándo: $_whenSummary',
                     excludeSemantics: true,
-                    child: Text(_whenSummary, style: text.titleLarge),
+                    child: _simple
+                        ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: PictoLabel(
+                        picto: UiPictos.clock,
+                        text: _whenSummary,
+                        pictoSize: 44,
+                        style: text.titleLarge,
+                      ),
+                    )
+                        : Text(_whenSummary, style: text.titleLarge),
                   ),
                   const SizedBox(height: 24),
                 ],
 
                 // Título (obligatorio): texto, pictogramas o ambos, en dos
                 // campos separados. En el formulario sencillo del alumno, un
-                // solo pictograma.
-                TextField(
-                  controller: _title,
-                  maxLines: 1,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: text.bodyLarge,
-                  decoration: const InputDecoration(labelText: 'Título'),
-                ),
-                const SizedBox(height: 16),
-                _PictoField(
-                  label: _simple ? 'Pictograma' : 'Pictogramas del título',
-                  maxPictos: _simple ? 1 : null,
-                  pictos: _titlePictos,
-                  onPictosChanged: (list) =>
-                      setState(() => _titlePictos = list),
-                ),
+                // solo pictograma (arriba y grande) y después el texto.
+                if (_simple) ...[
+                  pictoField,
+                  const SizedBox(height: 16),
+                  titleField,
+                ] else ...[
+                  titleField,
+                  const SizedBox(height: 16),
+                  pictoField,
+                ],
                 const SizedBox(height: 24),
 
                 // Descripción (opcional): texto y pictogramas en el formulario
@@ -464,12 +498,25 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                   ),
                 ],
 
-                // Error de validación o de la API.
+                // Error de validación o de la API. En el formulario sencillo
+                // lleva el pictograma de "Problema".
                 if (_error != null) ...[
                   const SizedBox(height: 24),
                   Semantics(
                     liveRegion: true,
-                    child: Text(
+                    child: _simple
+                        ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: PictoLabel(
+                        picto: UiPictos.problem,
+                        text: _error!,
+                        pictoSize: 44,
+                        style: text.titleMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    )
+                        : Text(
                       _error!,
                       style: text.titleMedium?.copyWith(
                         color: theme.colorScheme.error,
@@ -479,26 +526,53 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 ],
                 const SizedBox(height: 32),
 
-                // Guardar y cancelar.
-                Row(
-                  children: [
-                    FilledButton(
-                      onPressed: _saving ? null : _save,
-                      child: _saving
-                          ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 3),
-                      )
-                          : const Text('Guardar'),
-                    ),
-                    const SizedBox(width: 12),
-                    TextButton(
-                      onPressed: _saving ? null : () => context.pop(),
-                      child: const Text('Cancelar'),
-                    ),
-                  ],
-                ),
+                // Guardar y cancelar. En el formulario sencillo son dos
+                // botones grandes, del mismo tamaño, con pictograma.
+                if (_simple)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _BigButton(
+                          picto: UiPictos.save,
+                          text: 'Guardar',
+                          primary: true,
+                          loading: _saving,
+                          onPressed: _saving ? null : _save,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _BigButton(
+                          picto: UiPictos.cancel,
+                          text: 'Cancelar',
+                          primary: false,
+                          onPressed: _saving ? null : () => context.pop(),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      FilledButton(
+                        onPressed: _saving ? null : _save,
+                        child: _saving
+                            ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                          ),
+                        )
+                            : const Text('Guardar'),
+                      ),
+                      const SizedBox(width: 12),
+                      TextButton(
+                        onPressed: _saving ? null : () => context.pop(),
+                        child: const Text('Cancelar'),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -509,6 +583,58 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
 // endregion
 }
+
+// region Botón grande
+
+// Botón grande con pictograma y texto (según las opciones del alumno), para
+// Guardar y Cancelar en el formulario sencillo. `primary` = botón principal
+// (relleno); si no, relleno suave. Con `loading` enseña un indicador de carga.
+class _BigButton extends StatelessWidget {
+  final TaskPicto picto;
+  final String text;
+  final bool primary;
+  final bool loading;
+  final VoidCallback? onPressed;
+
+  const _BigButton({
+    required this.picto,
+    required this.text,
+    required this.primary,
+    required this.onPressed,
+    this.loading = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // El estilo del texto sale del propio botón (así conserva su color) y
+    // solo se agranda.
+    final Widget label = loading
+        ? const SizedBox(
+      width: 32,
+      height: 32,
+      child: CircularProgressIndicator(strokeWidth: 4),
+    )
+        : Builder(
+      builder: (inner) => PictoLabel(
+        picto: picto,
+        text: text,
+        pictoSize: 56,
+        style: DefaultTextStyle.of(inner).style.copyWith(
+          fontSize: 26,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+
+    final style = FilledButton.styleFrom(minimumSize: const Size(0, 104));
+
+    return primary
+        ? FilledButton(onPressed: onPressed, style: style, child: label)
+        : FilledButton.tonal(onPressed: onPressed, style: style, child: label);
+  }
+}
+
+// endregion
 
 // region Botón de selector
 
@@ -778,17 +904,22 @@ class Picto {
 // ya están elegidos, cada uno con su "x" para quitarlo.
 // - `maxPictos`: máximo de pictogramas al añadir (null = sin límite). Con 1,
 //   elegir otro sustituye al anterior.
+// - `simple`: versión del formulario sencillo del alumno. El pictograma se ve
+//   grande y, si no hay ninguno, el campo enseña "Elegir pictograma" con su
+//   dibujo (según las opciones del alumno).
 class _PictoField extends StatelessWidget {
   final String label;
   final List<Picto> pictos;
   final ValueChanged<List<Picto>> onPictosChanged;
   final int? maxPictos;
+  final bool simple;
 
   const _PictoField({
     required this.label,
     required this.pictos,
     required this.onPictosChanged,
     this.maxPictos,
+    this.simple = false,
   });
 
   Future<void> _openPictos(BuildContext context) async {
@@ -801,6 +932,7 @@ class _PictoField extends StatelessWidget {
       builder: (_) => _PictoKeyboard(
         initial: pictos,
         maxPictos: maxPictos,
+        simple: simple,
         onChanged: onPictosChanged,
       ),
     );
@@ -813,6 +945,10 @@ class _PictoField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tamaño de cada pictograma elegido y alto mínimo del campo.
+    final size = simple ? 120.0 : 48.0;
+    final showHint = simple && pictos.isEmpty;
+
     return Semantics(
       button: true,
       label: '$label. Pulsa para elegir pictogramas',
@@ -821,7 +957,9 @@ class _PictoField extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () => _openPictos(context),
         child: InputDecorator(
-          isEmpty: pictos.isEmpty,
+          // En el formulario sencillo el campo vacío no está "vacío": tiene
+          // su invitación a elegir, así que la etiqueta se queda arriba.
+          isEmpty: pictos.isEmpty && !simple,
           decoration: InputDecoration(
             labelText: label,
             suffixIcon: IconButton(
@@ -832,8 +970,18 @@ class _PictoField extends StatelessWidget {
           ),
           // Alto mínimo para que el campo vacío sea fácil de pulsar.
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Wrap(
+            constraints: BoxConstraints(minHeight: size),
+            child: showHint
+                ? Align(
+              alignment: Alignment.centerLeft,
+              child: PictoLabel(
+                picto: UiPictos.add,
+                text: 'Elegir pictograma',
+                pictoSize: 56,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            )
+                : Wrap(
               spacing: 8,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -841,7 +989,7 @@ class _PictoField extends StatelessWidget {
                 for (var i = 0; i < pictos.length; i++)
                   _SelectedPicto(
                     picto: pictos[i],
-                    size: 48,
+                    size: size,
                     onRemove: () => _removeAt(i),
                   ),
               ],
@@ -914,10 +1062,15 @@ class _PictoKeyboard extends StatefulWidget {
   // anterior.
   final int? maxPictos;
 
+  // true = viene del formulario sencillo del alumno: "Listo" y el texto de
+  // ayuda llevan pictograma (según las opciones del alumno).
+  final bool simple;
+
   const _PictoKeyboard({
     required this.initial,
     required this.onChanged,
     this.maxPictos,
+    this.simple = false,
   });
 
   @override
@@ -952,6 +1105,11 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
     final theme = Theme.of(context);
     final height = MediaQuery.of(context).size.height * 0.9;
 
+    // Texto de ayuda cuando todavía no hay nada elegido.
+    final hint = widget.maxPictos == 1
+        ? 'Pulsa el pictograma que quieras'
+        : 'Pulsa los pictogramas que quieras añadir';
+
     return SizedBox(
       height: height,
       child: Padding(
@@ -973,7 +1131,16 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Listo'),
+                  child: widget.simple
+                      ? Builder(
+                    builder: (inner) => PictoLabel(
+                      picto: UiPictos.ready,
+                      text: 'Listo',
+                      pictoSize: 40,
+                      style: DefaultTextStyle.of(inner).style,
+                    ),
+                  )
+                      : const Text('Listo'),
                 ),
               ],
             ),
@@ -984,12 +1151,14 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
               height: 76,
               child: _selected.isEmpty
                   ? Center(
-                child: Text(
-                  widget.maxPictos == 1
-                      ? 'Pulsa el pictograma que quieras'
-                      : 'Pulsa los pictogramas que quieras añadir',
+                child: widget.simple
+                    ? PictoLabel(
+                  picto: UiPictos.add,
+                  text: hint,
+                  pictoSize: 48,
                   style: theme.textTheme.bodyLarge,
-                ),
+                )
+                    : Text(hint, style: theme.textTheme.bodyLarge),
               )
                   : ListView.separated(
                 scrollDirection: Axis.horizontal,

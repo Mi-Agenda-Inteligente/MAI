@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
-import '../widgets/mascot.dart';
+import '../widgets/pet.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'dining_room_classes_screen.dart';
@@ -139,7 +139,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                           if (!roomy) ...[
                             const Align(
                               alignment: Alignment.centerRight,
-                              child: Mascot(size: 120),
+                              child: Pet(size: 120),
                             ),
                             const SizedBox(height: 8),
                           ],
@@ -170,7 +170,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                   Positioned(
                     top: 8,
                     right: 16,
-                    child: Mascot(size: cornerSize),
+                    child: Pet(size: cornerSize),
                   ),
               ],
             );

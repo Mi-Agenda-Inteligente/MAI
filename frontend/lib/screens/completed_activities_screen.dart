@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
+import '../widgets/ui_pictos.dart';
 import 'activities_screen.dart';
 
 // PROVISIONAL: lista de tareas completadas del alumno (HU-23, CA-02).
@@ -105,10 +106,14 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
-                    'Tareas completadas',
-                    style: text.headlineMedium,
-                    textAlign: TextAlign.center,
+                  child: Center(
+                    child: PictoLabel(
+                      picto: UiPictos.completed,
+                      text: 'Tareas completadas',
+                      style: text.headlineMedium,
+                      textAlign: TextAlign.center,
+                      pictoSize: 56,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 56),
@@ -149,8 +154,15 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
         const SizedBox(height: 16),
         Center(
           child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 64),
+              textStyle: theme.textTheme.titleLarge,
+            ),
             onPressed: _load,
-            child: const Text('Reintentar'),
+            child: const PictoLabel(
+              picto: UiPictos.retry,
+              text: 'Reintentar',
+            ),
           ),
         ),
       ];
@@ -159,10 +171,15 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
     if (_completed.isEmpty) {
       // TODO: confirmar este texto con el grupo (no está en el prototipo).
       return [
-        Text(
-          'Todavía no has completado ninguna tarea.',
-          style: theme.textTheme.titleMedium,
-          textAlign: TextAlign.center,
+        Center(
+          child: PictoLabel(
+            picto: UiPictos.nothing,
+            text: 'Todavía no has completado ninguna tarea.',
+            style: theme.textTheme.titleMedium,
+            textAlign: TextAlign.center,
+            direction: Axis.vertical,
+            pictoSize: 72,
+          ),
         ),
       ];
     }

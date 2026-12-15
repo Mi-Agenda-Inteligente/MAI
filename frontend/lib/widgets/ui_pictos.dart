@@ -24,19 +24,26 @@ class UiPictos {
   static const home = TaskPicto('Inicio', search: 'casa');
   static const today = TaskPicto('Hoy', search: 'hoy');
   static const week = TaskPicto('Semana', search: 'calendario');
-  static const completed = TaskPicto('Completadas', search: 'hecho');
+  static const completed = TaskPicto('Completadas', search: 'terminar');
 
   // Navegación.
   static const back = TaskPicto('Volver', search: 'volver');
   static const exit = TaskPicto('Salir', search: 'salir');
 
   // Acciones sobre actividades.
-  static const add = TaskPicto('Añadir', search: 'añadir');
+  static const add = TaskPicto('Añadir', search: 'botón más');
   static const finish = TaskPicto('Terminar', search: 'terminar');
   static const done = TaskPicto('Hecha', search: 'hecho');
   static const edit = TaskPicto('Editar', search: 'escribir');
   static const discard = TaskPicto('Descartar', search: 'cerrar');
   static const retry = TaskPicto('Reintentar', search: 'repetir');
+
+  // Formularios: guardar, cancelar y dar por terminada una elección. Son
+  // distintos de "Hecha" y "Descartar" a propósito: esos dos significan otra
+  // cosa en la agenda y cada concepto debe llevar siempre el mismo dibujo.
+  static const save = TaskPicto('Guardar', search: 'guardar');
+  static const cancel = TaskPicto('Cancelar', id: 27393);
+  static const ready = TaskPicto('Listo', search: 'listo');
 
   // Contenido.
   static const activity = TaskPicto('Actividad', search: 'tarea');
@@ -60,6 +67,9 @@ class UiPictos {
     edit,
     discard,
     retry,
+    save,
+    cancel,
+    ready,
     activity,
     clock,
     nothing,

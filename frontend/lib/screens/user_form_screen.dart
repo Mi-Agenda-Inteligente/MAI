@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 import '../widgets/login_pictos.dart';
 import 'student_accessibility_screen.dart';
 
@@ -30,7 +31,8 @@ enum _CredentialMode { pictos, text }
 //   opciones de accesibilidad, y la cuenta se crea allí.
 // - Con cualquier otro rol, el botón es "Crear usuario" y crea la cuenta aquí.
 // - En modo profesor (studentOnly), lo primero que se elige es cómo va a
-//   entrar el alumno: con pictogramas o con texto.
+//   entrar el alumno: con pictogramas o con texto. Con el botón de volver
+//   se regresa a esa elección.
 //   · Con pictogramas: se elige UN solo pictograma, que vale a la vez de
 //     usuario y de contraseña (el alumno lo pulsa dos veces al entrar). Se
 //     traduce a texto con loginTextOf, así que la cuenta creada aquí es la
@@ -92,6 +94,10 @@ class _UserFormScreenState extends State<UserFormScreen> {
   bool get _centerLayout =>
       widget.studentOnly && _mode != _CredentialMode.text;
 
+  // true si el profesor está en un paso posterior a la elección (pictogramas
+  // o texto): ahí, "volver" regresa a la elección en vez de salir.
+  bool get _inModeStep => widget.studentOnly && _mode != null;
+
   // Usuario y contraseña tal y como se envían a la API. Con pictogramas
   // salen del pictograma elegido (los dos son el mismo texto); si no, de lo
   // escrito.
@@ -121,6 +127,23 @@ class _UserFormScreenState extends State<UserFormScreen> {
     _password.dispose();
     _className.dispose();
     super.dispose();
+  }
+
+  // endregion
+
+  // region Volver
+
+  // Botón o gesto de volver: en modo profesor, dentro de pictogramas o texto,
+  // regresa a la elección; en cualquier otro caso, sale de la pantalla.
+  void _back() {
+    if (_inModeStep) {
+      setState(() {
+        _mode = null;
+        _error = null;
+      });
+    } else {
+      context.pop();
+    }
   }
 
   // endregion
@@ -279,102 +302,103 @@ class _UserFormScreenState extends State<UserFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      //Ahora el título pasa de ser un texto fijo a uno que depende del modo.
-      //Por qué: si el profesor abre una pantalla que dice “Nuevo usuario”, puede pensar que puede crear cualquier tipo de usuario.
-      appBar: AppBar(
-        title: Text(widget.studentOnly ? 'Nuevo alumno' : 'Nuevo usuario'),
-      ),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: _centerLayout
-                      ? CrossAxisAlignment.center
-                      : CrossAxisAlignment.start,
-                  children: [
-                    // Profesor: lo primero es elegir cómo va a entrar el
-                    // alumno (con pictogramas o con texto).
-                    if (widget.studentOnly && _mode == null)
-                      ..._buildModeChooser(theme)
-                    else ...[
-                      // Profesor: permite volver a cambiar la forma de entrar.
-                      if (widget.studentOnly) ...[
-                        Align(
-                          alignment: _usesPictos
-                              ? Alignment.center
-                              : Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: _saving
-                                ? null
-                                : () => setState(() {
-                              _mode = null;
-                              _error = null;
-                            }),
-                            icon: const Icon(Icons.swap_horiz),
-                            label: Text(
-                              _usesPictos
-                                  ? 'Cambiar: crear con texto'
-                                  : 'Cambiar: crear con pictogramas',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
+    // Título de la pantalla: depende del modo, para que el profesor no crea
+    // que puede crear cualquier tipo de usuario.
+    final title = widget.studentOnly ? 'Nuevo alumno' : 'Nuevo usuario';
 
-                      //Si el desplegable siguiera visible, el profesor podría cambiarlo a “Administradora”, y aunque la API
-                      // lo rechazaría, la pantalla estaría ofreciendo algo que no puede hacer.
-                      if (!widget.studentOnly) ...[
-                        _buildRoleField(),
-                        const SizedBox(height: 16),
-                      ],
-
-                      // Con pictogramas: un solo pictograma (usuario y
-                      // contraseña). Con texto (o administradora): escritos.
-                      if (_usesPictos)
-                        ..._buildPictoCredentials(theme)
-                      else ...[
-                        _buildUsernameField(),
-                        const SizedBox(height: 16),
-                        _buildPasswordField(),
-                      ],
-                      if (_asksClass) ...[
-                        const SizedBox(height: 16),
-                        _buildClassField(),
-                      ],
-
-                      // region Campos del prototipo que la API aún no tiene
-                      // TODO: foto del usuario (la API admite `foto` en base64,
-                      //  falta decidir cómo se elige).
-                      // TODO: nombre y correo (la API solo tiene `username`).
-                      // TODO: ajustes por defecto, tipografía y colores (HU-21).
-                      // endregion
-
-                      const SizedBox(height: 24),
-                      if (_error != null) ...[
+    // El gesto de volver, dentro de pictogramas o texto, regresa a la
+    // elección (igual que el botón).
+    return PopScope(
+      canPop: !_inModeStep,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leadingWidth: AppBackButton.width,
+          leading: AppBackButton(onPressed: _saving ? null : _back),
+        ),
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: _centerLayout
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.start,
+                    children: [
+                      // Título de la pantalla (antes iba en el AppBar). En el
+                      // primer paso del profesor ya hay un encabezado propio
+                      // ("¿Cómo va a entrar el alumno?"), así que no se repite.
+                      if (!(widget.studentOnly && _mode == null)) ...[
                         Semantics(
-                          liveRegion: true,
+                          header: true,
                           child: Text(
-                            _error!,
-                            textAlign: _usesPictos
-                                ? TextAlign.center
-                                : TextAlign.start,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.error,
-                            ),
+                            title,
+                            style: theme.textTheme.headlineMedium,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 24),
                       ],
-                      _buildButtons(),
+
+                      // Profesor: lo primero es elegir cómo va a entrar el
+                      // alumno (con pictogramas o con texto).
+                      if (widget.studentOnly && _mode == null)
+                        ..._buildModeChooser(theme)
+                      else ...[
+                        //Si el desplegable siguiera visible, el profesor podría cambiarlo a “Administradora”, y aunque la API
+                        // lo rechazaría, la pantalla estaría ofreciendo algo que no puede hacer.
+                        if (!widget.studentOnly) ...[
+                          _buildRoleField(),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // Con pictogramas: un solo pictograma (usuario y
+                        // contraseña). Con texto (o administradora): escritos.
+                        if (_usesPictos)
+                          ..._buildPictoCredentials(theme)
+                        else ...[
+                          _buildUsernameField(),
+                          const SizedBox(height: 16),
+                          _buildPasswordField(),
+                        ],
+                        if (_asksClass) ...[
+                          const SizedBox(height: 16),
+                          _buildClassField(),
+                        ],
+
+                        // region Campos del prototipo que la API aún no tiene
+                        // TODO: foto del usuario (la API admite `foto` en base64,
+                        //  falta decidir cómo se elige).
+                        // TODO: nombre y correo (la API solo tiene `username`).
+                        // TODO: ajustes por defecto, tipografía y colores (HU-21).
+                        // endregion
+
+                        const SizedBox(height: 24),
+                        if (_error != null) ...[
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _error!,
+                              textAlign: _usesPictos
+                                  ? TextAlign.center
+                                  : TextAlign.start,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: theme.colorScheme.error,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        _buildButtons(),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

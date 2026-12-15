@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../state/session.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
+import '../widgets/logout_button.dart';
 
 // Marco de las pantallas del alumno: una barra superior con "Salir", la
 // pantalla de cada pestaña (`child`) y, debajo, una barra fija con los
@@ -85,13 +86,9 @@ class StudentShell extends StatelessWidget {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         actions: [
-          TextButton(
+          AppLogoutButton(
             onPressed: context.read<Session>().logout,
-            child: const PictoLabel(
-              picto: UiPictos.exit,
-              text: 'Salir',
-              pictoSize: 32,
-            ),
+            showPicto: true,
           ),
         ],
       ),

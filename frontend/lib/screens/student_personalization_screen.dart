@@ -5,39 +5,7 @@ import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../state/session.dart';
 import '../theme/app_themes.dart';
-
-// region Datos de entrada
-
-// Lo que necesita la pantalla de personalización. Lo prepara la pantalla de
-// accesibilidad y llega por la ruta (`extra`).
-class PersonalizationArgs {
-  // Nombre del alumno, para el texto de la pantalla.
-  final String username;
-
-  // Texto del botón de confirmar ("Crear alumno", "Guardar cambios").
-  final String confirmLabel;
-
-  // Se ejecuta al confirmar, con las opciones de personalización elegidas
-  // aquí (confeti, tamaño de letra, tema y recordatorios). La pantalla de
-  // accesibilidad ya les suma las suyas antes de llamar a quien abrió el flujo.
-  // Si algo falla debe lanzar una ApiException: su mensaje se muestra en pantalla.
-  final Future<void> Function(Map<String, dynamic> options) onConfirm;
-
-  // Valores con los que arranca la pantalla, por clave de opción (por ejemplo,
-  // {"confeti": false, "tema": "verde"}). Se usa al editar un alumno que ya
-  // los tiene guardados. Si es null, o falta una clave, se usa el valor por
-  // defecto (confeti desactivado, letra normal, tema azul, recordatorios activos).
-  final Map<String, dynamic>? initialPersonalization;
-
-  const PersonalizationArgs({
-    required this.username,
-    required this.confirmLabel,
-    required this.onConfirm,
-    this.initialPersonalization,
-  });
-}
-
-// endregion
+import '../widgets/back_button.dart';
 
 // Pantalla de opciones de personalización de un alumno (paso 3 y último).
 // Aquí se confirma: se crea la cuenta o se guardan los cambios.
@@ -77,10 +45,24 @@ class _StudentPersonalizationScreenState
   late bool _reminders =
       (widget.args.initialPersonalization?[remindersKey] as bool?) ?? true;
 
-  // Tema de color (id de `appThemes`). Por defecto, el azul.
-  late String _themeId = themeById(
-    widget.args.initialPersonalization?[themeKey] as String?,
-  ).id;
+  // Tema elegido inicialmente. Se ajusta si cambia el modo de contraste alto.
+  late String _themeId =
+      (widget.args.initialPersonalization?[themeKey] as String?) ??
+          defaultAppTheme.id;
+
+  bool _confettiBlocked(BuildContext context, {bool listen = false}) {
+    if (widget.args.lessStimuli != null) return widget.args.lessStimuli!;
+    final session =
+    listen ? context.watch<Session>() : context.read<Session>();
+    return !session.isStaff && session.lessStimuli;
+  }
+
+  bool _effectiveHighContrast(BuildContext context, {bool listen = false}) {
+    if (widget.args.highContrast != null) return widget.args.highContrast!;
+    final session =
+    listen ? context.watch<Session>() : context.read<Session>();
+    return !session.isStaff && session.highContrast;
+  }
 
   // endregion
 
@@ -89,6 +71,11 @@ class _StudentPersonalizationScreenState
   // Ejecuta lo que pida quien abrió el flujo (crear el alumno o guardar el
   // cambio de rol) y cierra avisando de que se ha guardado.
   Future<void> _confirm() async {
+    final confettiValue = _confettiBlocked(context) ? false : _confetti;
+    final highContrast = _effectiveHighContrast(context);
+    final resolvedThemeId =
+        themeById(_themeId, highContrast: highContrast).id;
+
     setState(() {
       _saving = true;
       _error = null;
@@ -98,9 +85,9 @@ class _StudentPersonalizationScreenState
 
     try {
       await widget.args.onConfirm({
-        confettiKey: _confetti,
+        confettiKey: confettiValue,
         largeTextKey: _largeText,
-        themeKey: _themeId,
+        themeKey: resolvedThemeId,
         remindersKey: _reminders,
       });
       if (!mounted) return;
@@ -122,16 +109,25 @@ class _StudentPersonalizationScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final blockConfetti = _confettiBlocked(context, listen: true);
+    final effectiveConfetti = blockConfetti ? false : _confetti;
+    final highContrast = _effectiveHighContrast(context, listen: true);
+    final availableThemes = themesForMode(highContrast: highContrast);
+    final selectedTheme = themeById(_themeId, highContrast: highContrast);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Opciones de personalización')),
+      appBar: AppBar(
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
+        title: const Text('Opciones de personalización'),
+      ),
       body: SafeArea(
         child: Align(
-          alignment: Alignment.topCenter,
+          alignment: Alignment.center,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -141,12 +137,23 @@ class _StudentPersonalizationScreenState
                   ),
                   const SizedBox(height: 24),
 
-                  // Una fila por opción: nombre y control al lado. Bajo el
-                  // tamaño de letra y el tema, una vista previa.
+                  // Una fila por opción: nombre y control al lado, más su
+                  // descripción debajo. Bajo el tamaño de letra y el tema, una
+                  // vista previa.
                   for (final option in personalizationOptions) ...[
-                    _buildOption(option),
+                    _buildOption(
+                      option,
+                      blockConfetti: blockConfetti,
+                      effectiveConfetti: effectiveConfetti,
+                      availableThemes: availableThemes,
+                      selectedThemeId: selectedTheme.id,
+                    ),
                     if (option.key == largeTextKey) _buildTextPreview(),
-                    if (option.key == themeKey) _buildThemePreview(),
+                    if (option.key == themeKey)
+                      _buildThemePreview(
+                        selectedTheme,
+                        highContrast: highContrast,
+                      ),
                   ],
 
                   const SizedBox(height: 8),
@@ -172,14 +179,23 @@ class _StudentPersonalizationScreenState
     );
   }
 
-  // Una opción: su nombre a la izquierda y, a la derecha, su control.
-  Widget _buildOption(AccessibilityOption option) {
+  // Una opción: su nombre a la izquierda, el control a la derecha y su
+  // descripción debajo.
+  Widget _buildOption(
+      AccessibilityOption option, {
+        required bool blockConfetti,
+        required bool effectiveConfetti,
+        required List<AppThemeOption> availableThemes,
+        required String selectedThemeId,
+      }) {
+    final theme = Theme.of(context);
     final Widget control = switch (option.key) {
       confettiKey => _buildSwitch(
         label: option.label,
-        value: _confetti,
+        value: effectiveConfetti,
         onText: 'Activado',
         offText: 'Desactivado',
+        disabled: blockConfetti,
         onChanged: (v) => setState(() => _confetti = v),
       ),
       largeTextKey => _buildSwitch(
@@ -189,7 +205,11 @@ class _StudentPersonalizationScreenState
         offText: 'Normal',
         onChanged: (v) => setState(() => _largeText = v),
       ),
-      themeKey => _buildThemeDropdown(option.label),
+      themeKey => _buildThemeDropdown(
+        option.label,
+        availableThemes: availableThemes,
+        selectedThemeId: selectedThemeId,
+      ),
       remindersKey => _buildSwitch(
         label: option.label,
         value: _reminders,
@@ -202,17 +222,29 @@ class _StudentPersonalizationScreenState
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 2,
-            child: Text(
-              option.label,
-              style: Theme.of(context).textTheme.titleMedium,
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: Text(
+                  option.label,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(flex: 3, child: control),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            option.description,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(width: 16),
-          Expanded(flex: 3, child: control),
         ],
       ),
     );
@@ -227,6 +259,7 @@ class _StudentPersonalizationScreenState
     required String onText,
     required String offText,
     required ValueChanged<bool> onChanged,
+    bool disabled = false,
   }) {
     final theme = Theme.of(context);
 
@@ -237,7 +270,10 @@ class _StudentPersonalizationScreenState
         children: [
           Semantics(
             label: label,
-            child: Switch(value: value, onChanged: _saving ? null : onChanged),
+            child: Switch(
+              value: value,
+              onChanged: (_saving || disabled) ? null : onChanged,
+            ),
           ),
           const SizedBox(width: 12),
           ExcludeSemantics(
@@ -279,15 +315,20 @@ class _StudentPersonalizationScreenState
     );
   }
 
-  // Desplegable con los temas. Cada uno lleva delante un círculo de su color.
-  Widget _buildThemeDropdown(String label) {
+  // Desplegable con los temas disponibles según contraste_alto. Cada uno lleva
+  // delante un círculo de su color.
+  Widget _buildThemeDropdown(
+      String label, {
+        required List<AppThemeOption> availableThemes,
+        required String selectedThemeId,
+      }) {
     return Semantics(
       label: label,
       child: DropdownButtonFormField<String>(
-        value: _themeId,
+        value: selectedThemeId,
         isExpanded: true,
         items: [
-          for (final t in appThemes)
+          for (final t in availableThemes)
             DropdownMenuItem(
               value: t.id,
               child: Row(
@@ -318,8 +359,11 @@ class _StudentPersonalizationScreenState
   // Vista previa del tema elegido: un recuadro y un botón con sus colores.
   // Solo cambia este recuadro: la app de quien está editando no se toca. No
   // se lee con el lector de pantalla (el botón es solo de adorno).
-  Widget _buildThemePreview() {
-    final scheme = ColorScheme.fromSeed(seedColor: themeById(_themeId).seed);
+  Widget _buildThemePreview(
+      AppThemeOption option, {
+        required bool highContrast,
+      }) {
+    final scheme = schemeForTheme(option, highContrast: highContrast);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -330,8 +374,11 @@ class _StudentPersonalizationScreenState
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: scheme.primaryContainer,
+              color: highContrast ? scheme.surface : scheme.primaryContainer,
               borderRadius: BorderRadius.circular(16),
+              border: highContrast
+                  ? Border.all(color: scheme.outline, width: 2)
+                  : null,
             ),
             child: Wrap(
               spacing: 16,
@@ -342,7 +389,9 @@ class _StudentPersonalizationScreenState
                   'Así se verán los colores.',
                   style: TextStyle(
                     fontSize: 18,
-                    color: scheme.onPrimaryContainer,
+                    color: highContrast
+                        ? scheme.onSurface
+                        : scheme.onPrimaryContainer,
                   ),
                 ),
                 FilledButton(onPressed: () {}, child: const Text('Botón')),

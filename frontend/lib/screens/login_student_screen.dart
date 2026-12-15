@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../widgets/mascot.dart';
+import '../widgets/pet.dart';
 
 // Colores de esta pantalla (locales, sin tocar la carpeta theme/).
 // Azul petróleo: apto para daltonismo y con mucho contraste con el blanco.
@@ -47,7 +47,7 @@ class LoginStudentScreen extends StatelessWidget {
                       if (!roomy) ...[
                         const Align(
                           alignment: Alignment.centerRight,
-                          child: Mascot(size: 110),
+                          child: Pet(size: 110),
                         ),
                         const SizedBox(height: 8),
                       ],
@@ -127,7 +127,7 @@ class LoginStudentScreen extends StatelessWidget {
                   Positioned(
                     top: 8,
                     right: 16,
-                    child: Mascot(size: cornerSize),
+                    child: Pet(size: cornerSize),
                   ),
               ],
             );

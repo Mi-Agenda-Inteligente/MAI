@@ -22,6 +22,12 @@ class Session extends ChangeNotifier {
   // entonces la API le deja crear y descartar sus propias actividades.
   bool _capable = false;
 
+  // El alumno tiene activada la opción de accesibilidad "menos_estimulos".
+  bool _lessStimuli = false;
+
+  // El alumno tiene activada la opción de accesibilidad "contraste_alto".
+  bool _highContrast = false;
+
   // Si se muestran pictogramas y/o texto al alumno.
   bool _showPictograms = true;
   bool _showText = true;
@@ -41,6 +47,12 @@ class Session extends ChangeNotifier {
   // El alumno es "Capaz" (independencia). Si no tiene la opción elegida o es
   // "No capaz", es false.
   bool get isCapable => _capable;
+
+  // El alumno tiene activado "menos_estimulos".
+  bool get lessStimuli => _lessStimuli;
+
+  // El alumno tiene activado "contraste_alto".
+  bool get highContrast => _highContrast;
 
   // Si se deben mostrar pictogramas.
   bool get showPictograms => _showPictograms;
@@ -85,13 +97,18 @@ class Session extends ChangeNotifier {
       _user = AppUser.fromJson(data);
       _personalization = personalizationFromApi(data);
 
-      // 4. Opciones de accesibilidad: independencia, pictogramas y texto.
+      // 4. Opciones de accesibilidad: independencia, menos estímulos,
+      // contraste alto, pictogramas y texto.
       final accessibility = data['opciones_accesibilidad'];
       final parsedAccessibility = accessibilityFromApi(
         accessibility is Map<String, dynamic> ? accessibility : null,
       );
       _capable =
           parsedAccessibility['independencia'] == AccessibilityValue.yes;
+      _lessStimuli =
+          parsedAccessibility['menos_estimulos'] == AccessibilityValue.yes;
+      _highContrast =
+          parsedAccessibility['contraste_alto'] == AccessibilityValue.yes;
 
       if (_user?.role == UserRole.student) {
         final hasPictos =
@@ -122,6 +139,8 @@ class Session extends ChangeNotifier {
     _user = null;
     _personalization = const {};
     _capable = false;
+    _lessStimuli = false;
+    _highContrast = false;
     _showPictograms = true;
     _showText = true;
     notifyListeners();

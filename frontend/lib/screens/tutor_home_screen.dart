@@ -20,6 +20,7 @@ import '../models/app_user.dart';
 import '../state/session.dart';
 import '../utils/class_utils.dart';
 import 'student_accessibility_screen.dart';
+import '../widgets/logout_button.dart';
 
 // Inicio del tutor (profesor o familiar): lista de sus alumnos (con acceso a
 // su agenda/tareas y, si es profesor, a sus opciones de accesibilidad y
@@ -241,8 +242,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
-          // Cierra la sesión y el router vuelve al login.
-          TextButton(onPressed: session.logout, child: const Text('Salir')),
+          AppLogoutButton(onPressed: session.logout),
         ],
       ),
       body: SafeArea(

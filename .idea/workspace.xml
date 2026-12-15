@@ -5,19 +5,32 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="0a913c88-6c11-4723-8cd0-2dedabafa59e" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/frontend/lib/widgets/logout_button.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/api/api_client.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/api/api_client.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/main.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/main.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/models/accessibility_personalization_options.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/models/accessibility_personalization_options.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/router.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/router.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/activities_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/activities_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/activity_form_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/activity_form_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/agenda_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/agenda_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/completed_activities_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/completed_activities_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/login_student_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/login_student_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/student_accessibility_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/student_accessibility_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/student_home_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/student_home_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/student_personalization_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/student_personalization_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/screens/tutor_home_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/tutor_home_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/user_edit_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/user_edit_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/user_form_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/user_form_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/users_list_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/users_list_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/screens/welcome_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/screens/welcome_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/state/session.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/state/session.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/theme/app_themes.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/theme/app_themes.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/theme/theme_controller.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/theme/theme_controller.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/widgets/back_button.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/widgets/back_button.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/widgets/mascot.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/widgets/pet.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/lib/widgets/student_shell.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/widgets/student_shell.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/lib/widgets/ui_pictos.dart" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/lib/widgets/ui_pictos.dart" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -82,7 +95,7 @@
       <breakpoints>
         <line-breakpoint enabled="true" type="Dart">
           <url>file://$PROJECT_DIR$/frontend/lib/widgets/login_pictos.dart</url>
-          <line>28</line>
+          <line>31</line>
           <option name="timeStamp" value="1" />
         </line-breakpoint>
       </breakpoints>

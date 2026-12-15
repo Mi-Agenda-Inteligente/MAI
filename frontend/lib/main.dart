@@ -7,6 +7,8 @@ import 'state/session.dart';
 import 'theme/app_themes.dart';
 import 'theme/theme_controller.dart';
 
+// region Aplicación principal
+
 void main() => runApp(const MaiApp());
 
 class MaiApp extends StatefulWidget {
@@ -34,15 +36,30 @@ class _MaiAppState extends State<MaiApp> {
     super.dispose();
   }
 
-  // Cada vez que cambia la sesión (entrar o salir), se ponen el tamaño de letra
-  // y el tema de color del alumno que ha entrado. Para el personal, o sin
-  // sesión, vuelven al tamaño normal y al tema por defecto.
+  // Cada vez que cambia la sesión (entrar o salir), se ponen el tamaño de letra,
+  // las animaciones y el tema/contraste del alumno que ha entrado. Para el
+  // personal, o sin sesión, vuelven a los valores por defecto.
   void _applyUserTheme() {
     final scale = _session.largeText ? largeTextScale : 1.0;
     if (_theme.textScale != scale) _theme.setTextScale(scale);
 
-    final seed = themeById(_session.themeId).seed;
-    if (_theme.seed != seed) _theme.setSeed(seed);
+    final isStudent = _session.loggedIn && !_session.isStaff;
+    final animations = !(isStudent && _session.lessStimuli);
+    if (_theme.animations != animations) _theme.setAnimations(animations);
+
+    final highContrast = isStudent && _session.highContrast;
+    if (_theme.highContrast != highContrast) {
+      _theme.setHighContrast(highContrast);
+    }
+
+    final option = themeById(_session.themeId, highContrast: highContrast);
+    final nextScheme = isStudent
+        ? schemeForTheme(option, highContrast: highContrast)
+        : null;
+    if (_theme.scheme != nextScheme) _theme.setScheme(nextScheme);
+    if (_theme.seed != option.seed && nextScheme == null) {
+      _theme.setSeed(option.seed);
+    }
   }
 
   @override
@@ -75,3 +92,5 @@ class _MaiAppState extends State<MaiApp> {
     );
   }
 }
+
+// endregion

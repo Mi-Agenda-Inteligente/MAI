@@ -9,7 +9,7 @@ import '../state/session.dart';
 import '../widgets/back_button.dart';
 import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/discard_activity_dialogs.dart';
-import '../widgets/mascot.dart';
+import '../widgets/pet.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'activity_form_screen.dart';
@@ -101,6 +101,10 @@ class _AgendaScreenState extends State<AgendaScreen>
 
   // Mensaje de error si falla la carga (null = sin error).
   String? _error;
+
+  // Aviso fijo cuando falla marcar como hecha o descartar (null = sin aviso).
+  // No desaparece solo: se quita con el botón "Entendido".
+  String? _actionError;
 
   // Modo Semana activo. En vista de alumno sigue `widget.week`; en vista de
   // tutor permite alternar entre Hoy y Semana sin salir de la agenda del
@@ -248,7 +252,8 @@ class _AgendaScreenState extends State<AgendaScreen>
                     final rawClassActs = await api.getClassActivities(cid);
                     classIds.add(cid);
                     for (final item in rawClassActs) {
-                      final act = Activity.fromJson(item as Map<String, dynamic>)
+                      final act =
+                      Activity.fromJson(item as Map<String, dynamic>)
                           .copyWith(classId: cid);
                       byId.putIfAbsent(act.id, () => act);
                     }
@@ -494,6 +499,8 @@ class _AgendaScreenState extends State<AgendaScreen>
   Future<void> _markDone(Activity activity) async {
     final confirmed = await askStudentToComplete(context);
     if (!confirmed || !mounted) return;
+    // Un intento nuevo quita el aviso del fallo anterior.
+    if (_actionError != null) setState(() => _actionError = null);
 
     final studentId = _studentId;
     if (studentId == null) return;
@@ -526,6 +533,8 @@ class _AgendaScreenState extends State<AgendaScreen>
       await showCelebration(context, confetti: confetti);
     } on ApiException catch (e) {
       _showError(e, session);
+    } catch (e) {
+      _showUnexpectedError(e);
     }
   }
 
@@ -569,6 +578,8 @@ class _AgendaScreenState extends State<AgendaScreen>
 
     final ok = await askStudentToDiscard(context);
     if (!ok || !mounted) return;
+    // Un intento nuevo quita el aviso del fallo anterior.
+    if (_actionError != null) setState(() => _actionError = null);
 
     final studentId = _studentId;
     if (studentId == null) return;
@@ -582,59 +593,35 @@ class _AgendaScreenState extends State<AgendaScreen>
       }
       if (!mounted) return;
       setState(() => _activities.removeWhere((a) => a.id == activity.id));
-
-      // Aviso grande de que se ha eliminado (rojo con letras negras).
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFFEF5350),
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-            duration: const Duration(seconds: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: const BorderSide(color: Colors.black, width: 2),
-            ),
-            content: Semantics(
-              liveRegion: true,
-              child: Row(
-                children: [
-                  const Icon(Icons.delete_rounded, color: Colors.black, size: 36),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      activity.isClassTask
-                          ? 'Tarea de clase eliminada'
-                          : 'Actividad eliminada',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
+      // Sin aviso de "eliminada": la actividad desaparece de la agenda.
     } on ApiException catch (e) {
       _showError(e, session);
+    } catch (e) {
+      _showUnexpectedError(e);
     }
   }
 
-  // Avisa del motivo de un fallo. La actividad se queda como estaba.
+  // Guarda el motivo de un fallo para enseñarlo como aviso fijo sobre la
+  // rejilla. La actividad se queda como estaba. Si la sesión caducó no se
+  // avisa: se cierra y el router vuelve al login.
   void _showError(ApiException e, Session session) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Semantics(liveRegion: true, child: Text(e.message))),
-      );
-    // Si la sesión caducó, se cierra y el router vuelve al login.
-    if (e.isUnauthorized) session.logout();
+    if (e.isUnauthorized) {
+      session.logout();
+      return;
+    }
+    setState(() => _actionError = e.message);
   }
+
+  // Fallo que no viene de la API (por ejemplo, sin conexión).
+  void _showUnexpectedError(Object e) {
+    debugPrint('Error inesperado en la agenda: $e');
+    if (!mounted) return;
+    setState(() => _actionError = 'No ha funcionado. Inténtalo otra vez.');
+  }
+
+  // Quita el aviso fijo de error.
+  void _dismissError() => setState(() => _actionError = null);
 
   // endregion
 
@@ -644,7 +631,8 @@ class _AgendaScreenState extends State<AgendaScreen>
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
     final showText = _tutorView ? true : session.showText;
-    final showPictos = _tutorView ? true : session.showPictograms;
+    // En vista de tutor o administradora no se muestran pictogramas.
+    final showPictos = _tutorView ? false : session.showPictograms;
     final buttons = _buildButtons(showText: showText, showPictos: showPictos);
 
     // En el modo añadir, el gesto de volver sale del modo (no de la agenda).
@@ -665,9 +653,9 @@ class _AgendaScreenState extends State<AgendaScreen>
             builder: (context, screen) {
               // Hueco libre a cada lado del contenido centrado.
               final sideSpace = (screen.maxWidth - _contentMaxWidth) / 2;
-              final showMascot = !_tutorView;
+              final showPet = !_tutorView;
               // Si hay sitio, la mascota va en la esquina de la ventana.
-              final roomy = showMascot && sideSpace >= 100;
+              final roomy = showPet && sideSpace >= 100;
               final cornerSize = (sideSpace - 8).clamp(100.0, 140.0).toDouble();
 
               return Stack(
@@ -682,10 +670,10 @@ class _AgendaScreenState extends State<AgendaScreen>
                         child: Column(
                           children: [
                             // Pantalla estrecha: la mascota ocupa su fila.
-                            if (showMascot && !roomy) ...[
+                            if (showPet && !roomy) ...[
                               const Align(
                                 alignment: Alignment.centerRight,
-                                child: Mascot(size: 72),
+                                child: Pet(size: 72),
                               ),
                               const SizedBox(height: 4),
                             ],
@@ -698,6 +686,13 @@ class _AgendaScreenState extends State<AgendaScreen>
                               showPictos: showPictos,
                             ),
                             const SizedBox(height: 8),
+                            if (_actionError != null) ...[
+                              _buildErrorBanner(
+                                showText: showText,
+                                showPictos: showPictos,
+                              ),
+                              const SizedBox(height: 8),
+                            ],
                             _buildArrow(
                               up: true,
                               enabled: _firstSlot > 0,
@@ -729,7 +724,7 @@ class _AgendaScreenState extends State<AgendaScreen>
                     Positioned(
                       top: 8,
                       right: 16,
-                      child: Mascot(size: cornerSize),
+                      child: Pet(size: cornerSize),
                     ),
                 ],
               );
@@ -884,6 +879,57 @@ class _AgendaScreenState extends State<AgendaScreen>
           icon: const Icon(Icons.arrow_forward),
         ),
       ],
+    );
+  }
+
+  // Aviso fijo de error: sale sobre la rejilla y no se quita solo; se quita
+  // con el botón "Entendido". Los lectores de pantalla lo anuncian al salir.
+  Widget _buildErrorBanner({
+    required bool showText,
+    required bool showPictos,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Material(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  if (showPictos) ...[
+                    TaskPictoImage(UiPictos.problem, size: 40),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Text(
+                      _actionError!,
+                      style: text.titleMedium?.copyWith(
+                        color: scheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _buildButton(
+                label: 'Entendido',
+                picto: UiPictos.done,
+                onPressed: _dismissError,
+                showText: showText,
+                showPictos: showPictos,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1187,10 +1233,7 @@ class _AddSlotButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (showPictos)
-                  const TaskPictoImage(
-                    TaskPicto('Añadir', search: 'añadir'),
-                    size: 32,
-                  ),
+                  const TaskPictoImage(UiPictos.add, size: 32),
                 if (showPictos && (showText || !showPictos))
                   const SizedBox(width: 8),
                 if (showText || !showPictos)
@@ -1398,7 +1441,6 @@ class _ActivityBlock extends StatelessWidget {
                   _ActionButton(
                     tooltip: 'Hecha',
                     icon: Icons.check,
-                    picto: showPictograms ? UiPictos.done : null,
                     size: buttonSize,
                     background: completedGreen,
                     foreground: Colors.black,
@@ -1411,7 +1453,6 @@ class _ActivityBlock extends StatelessWidget {
                     _ActionButton(
                       tooltip: 'Editar',
                       icon: Icons.edit,
-                      picto: showPictograms ? UiPictos.edit : null,
                       size: buttonSize,
                       background: scheme.secondaryContainer,
                       foreground: scheme.onSecondaryContainer,
@@ -1425,7 +1466,6 @@ class _ActivityBlock extends StatelessWidget {
                     _ActionButton(
                       tooltip: 'Descartar',
                       icon: Icons.close,
-                      picto: showPictograms ? UiPictos.discard : null,
                       size: buttonSize,
                       background: scheme.secondaryContainer,
                       foreground: scheme.onSecondaryContainer,
@@ -1442,9 +1482,9 @@ class _ActivityBlock extends StatelessWidget {
   }
 }
 
-// Botón cuadrado con pictograma de ARASAAC (o icono de respaldo) para las
-// acciones de una actividad. El tooltip es también lo que leen los lectores
-// de pantalla.
+// Botón cuadrado con un icono para las acciones de una actividad (hecha,
+// editar, descartar). Van siempre con icono, sin pictograma. El tooltip es
+// también lo que leen los lectores de pantalla.
 class _ActionButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;

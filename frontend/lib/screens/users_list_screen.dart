@@ -32,6 +32,10 @@ class _UsersListScreenState extends State<UsersListScreen> {
   final _search = TextEditingController();
   final Set<String> _selected = {};
 
+  // Usuario que se está eliminando ahora mismo (null = ninguno). Evita que
+  // se pulse dos veces la X mientras la API responde.
+  String? _deletingId;
+
   // endregion
 
   // region Ciclo de vida
@@ -109,6 +113,92 @@ class _UsersListScreenState extends State<UsersListScreen> {
       );
       _load();
     }
+  }
+
+  // endregion
+
+  // region Eliminar usuario
+
+  // Pregunta si de verdad se quiere eliminar. Es una baja total y no se puede
+  // deshacer, así que el botón por defecto es "Cancelar" y "Eliminar" va en
+  // rojo. Devuelve true solo si se confirma.
+  Future<bool> _confirmDelete(AppUser user) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final text = Theme.of(ctx).textTheme;
+        return AlertDialog(
+          title: Semantics(
+            header: true,
+            child: Text('¿Eliminar a ${user.username} para siempre?'),
+          ),
+          content: Text(
+            'Se borrará la cuenta y todo lo suyo (actividades, tutorías y '
+                'clases). No se puede deshacer.',
+            style: text.bodyLarge,
+          ),
+          actionsAlignment: MainAxisAlignment.spaceBetween,
+          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+          actions: [
+            // El principal y el que se ve por defecto: cancelar.
+            FilledButton(
+              autofocus: true,
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            // Eliminar, en rojo para que no se pulse sin querer.
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 56),
+                backgroundColor: const Color(0xFFC62828),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+    return result == true;
+  }
+
+  // Elimina un usuario (DELETE /users/{id}). Solo desaparece del listado si la
+  // API confirma el borrado. Si falla, se avisa del motivo y no se quita nada.
+  Future<void> _deleteUser(AppUser user) async {
+    if (_deletingId != null) return;
+
+    final ok = await _confirmDelete(user);
+    if (!ok || !mounted) return;
+
+    final session = context.read<Session>();
+    setState(() => _deletingId = user.id);
+
+    try {
+      await session.api.deleteUser(user.id);
+      if (!mounted) return;
+      setState(() => _users.removeWhere((u) => u.id == user.id));
+      _showMessage('Usuario eliminado');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _showMessage(e.message);
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) session.logout();
+      // Si el usuario ya no existía, se recarga para que desaparezca.
+      if (e.statusCode == 404) _load();
+    } finally {
+      if (mounted) setState(() => _deletingId = null);
+    }
+  }
+
+  // Aviso breve abajo (el lector de pantalla lo anuncia).
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Semantics(liveRegion: true, child: Text(message))),
+      );
   }
 
   // endregion
@@ -318,6 +408,10 @@ class _UsersListScreenState extends State<UsersListScreen> {
       );
     }
 
+    // La administradora no puede eliminarse a sí misma (se quedaría sin
+    // sesión): su X sale desactivada.
+    final selfId = context.watch<Session>().user?.id;
+
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       itemCount: users.length,
@@ -326,6 +420,10 @@ class _UsersListScreenState extends State<UsersListScreen> {
       itemBuilder: (_, i) => _UserCard(
         user: users[i],
         onEdit: () => _editUser(users[i]),
+        // null = X desactivada (es ella misma o ya se está eliminando a alguien).
+        onDelete: (users[i].id == selfId || _deletingId != null)
+            ? null
+            : () => _deleteUser(users[i]),
       ),
     );
   }
@@ -344,7 +442,14 @@ class _UserCard extends StatelessWidget {
   // Se llama al pulsar el lápiz (la pantalla decide qué hacer).
   final VoidCallback onEdit;
 
-  const _UserCard({required this.user, required this.onEdit});
+  // Se llama al pulsar la X. Si es null, la X sale desactivada.
+  final VoidCallback? onDelete;
+
+  const _UserCard({
+    required this.user,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -452,16 +557,17 @@ class _UserCard extends StatelessWidget {
         // endregion
 
         // region Botón X (eliminar usuario)
+        // Pide confirmación antes de borrar. Desactivado en la propia cuenta
+        // de la administradora.
         Positioned(
           top: 0,
           right: 0,
           child: IconButton.filledTonal(
-            tooltip: 'Eliminar a ${user.username}',
+            tooltip: onDelete == null
+                ? 'No se puede eliminar a ${user.username}'
+                : 'Eliminar a ${user.username}',
             visualDensity: VisualDensity.compact,
-            onPressed: () {
-              // TODO: eliminar usuario. La API aún no tiene endpoint
-              // para borrar usuarios; de momento el botón no hace nada.
-            },
+            onPressed: onDelete,
             icon: const Icon(Icons.close),
           ),
         ),

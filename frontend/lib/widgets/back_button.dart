@@ -4,7 +4,7 @@ import '../state/session.dart';
 import 'task_pictos.dart';
 import 'ui_pictos.dart';
 
-// Botón de "Volver" para la esquina superior izquierda del AppBar. Es grande,
+// Botón de "Volver" para la esquina superior izquierda del AppBar. Es
 // de un rojo pastel y se pone rojo chillón al pasar el ratón por encima, al
 // pulsarlo o al llegar a él con el teclado.
 // Por defecto lleva la flecha y el texto "Volver" (pensado para los alumnos).
@@ -14,11 +14,11 @@ import 'ui_pictos.dart';
 // los tutores); en ese caso hay que reservar `iconOnlyWidth` en el AppBar.
 class AppBackButton extends StatelessWidget {
   // Ancho que debe reservar el AppBar para el botón con texto (leadingWidth).
-  static const double width = 232;
+  static const double width = 192;
 
   // Ancho que debe reservar el AppBar para el botón de solo icono
   // (`showLabel: false`).
-  static const double iconOnlyWidth = 88;
+  static const double iconOnlyWidth = 76;
 
   // Qué hacer al pulsarlo. Si es null, el botón se ve desactivado.
   final VoidCallback? onPressed;
@@ -50,9 +50,9 @@ class AppBackButton extends StatelessWidget {
 
     // Estilo común a las dos versiones (con y sin texto).
     final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size(64, 64)),
+      minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
       shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       // Fondo: rojo pastel en reposo, rojo chillón en hover/pulsado/foco.
       backgroundColor: WidgetStateProperty.resolveWith((states) {
@@ -74,18 +74,21 @@ class AppBackButton extends StatelessWidget {
         if (states.contains(WidgetState.disabled)) return null;
         return BorderSide(
           color: isHot(states) ? vividRed : pastelRedBorder,
-          width: 4,
+          width: 2.5,
         );
       }),
     );
 
+    // Margen exterior para separarlo de la esquina superior izquierda.
+    const outerPadding = EdgeInsets.only(left: 20, right: 8, top: 14, bottom: 2);
+
     // Solo icono.
     if (!showLabel) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: outerPadding,
         child: IconButton(
           tooltip: 'Volver',
-          iconSize: 36,
+          iconSize: 24,
           onPressed: onPressed,
           icon: const Icon(Icons.arrow_back_rounded),
           style: style,
@@ -97,34 +100,34 @@ class AppBackButton extends StatelessWidget {
     // reserva el AppBar (por ejemplo, con la letra grande), en vez de
     // desbordar.
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: outerPadding,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: TextButton(
           onPressed: onPressed,
+          style: style.copyWith(
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 14),
+            ),
+            textStyle: WidgetStatePropertyAll(
+              Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
           // Flecha, pictograma (si los tiene activados) y texto.
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.arrow_back_rounded, size: 36),
+              const Icon(Icons.arrow_back_rounded, size: 24),
               if (showPictos) ...[
-                const SizedBox(width: 8),
-                const TaskPictoImage(UiPictos.back, size: 36),
+                const SizedBox(width: 6),
+                const TaskPictoImage(UiPictos.back, size: 24),
               ],
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               const Text('Volver'),
             ],
-          ),
-          style: style.copyWith(
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 20),
-            ),
-            textStyle: WidgetStatePropertyAll(
-              Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
           ),
         ),
       ),

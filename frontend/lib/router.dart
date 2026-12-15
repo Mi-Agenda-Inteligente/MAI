@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'models/accessibility_personalization_options.dart';
 import 'screens/activities_screen.dart';
 import 'screens/activity_form_screen.dart';
 import 'screens/agenda_screen.dart';

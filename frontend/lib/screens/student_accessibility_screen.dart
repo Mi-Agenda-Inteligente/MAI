@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../models/accessibility_personalization_options.dart';
-import 'student_personalization_screen.dart';
+import '../widgets/back_button.dart';
 
 // region Datos de entrada
 
@@ -91,6 +91,8 @@ class _StudentAccessibilityScreenState
     // La ruta de personalización cuelga de la de esta pantalla (en cualquiera
     // de sus tres sitios de entrada), así que se construye a partir de ella.
     final path = GoRouterState.of(context).uri.path;
+    final lessStimuli = _values['menos_estimulos'] == AccessibilityValue.yes;
+    final highContrast = _values['contraste_alto'] == AccessibilityValue.yes;
 
     final saved = await context.push<bool>(
       '$path/personalization',
@@ -98,6 +100,8 @@ class _StudentAccessibilityScreenState
         username: widget.args.username,
         confirmLabel: widget.args.confirmLabel,
         initialPersonalization: widget.args.initialPersonalization,
+        lessStimuli: lessStimuli,
+        highContrast: highContrast,
         onConfirm: (personalization) => widget.args.onConfirm({
           ...accessibilityToApi(_values),
           ...personalization,
@@ -119,14 +123,18 @@ class _StudentAccessibilityScreenState
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Opciones de accesibilidad')),
+      appBar: AppBar(
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: () => context.pop()),
+        title: const Text('Opciones de accesibilidad'),
+      ),
       body: SafeArea(
         child: Align(
-          alignment: Alignment.topCenter,
+          alignment: Alignment.center,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(24),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -140,7 +148,8 @@ class _StudentAccessibilityScreenState
                     ),
                     const SizedBox(height: 24),
 
-                    // Una fila por opción: nombre y desplegable al lado.
+                    // Una fila por opción: nombre y desplegable al lado, más su
+                    // descripción debajo.
                     for (final option in accessibilityOptions)
                       _buildOption(option),
 
@@ -156,49 +165,64 @@ class _StudentAccessibilityScreenState
     );
   }
 
-  // Una opción: su nombre a la izquierda y el desplegable a la derecha.
+  // Una opción: su nombre a la izquierda, el desplegable a la derecha y su
+  // descripción debajo.
   Widget _buildOption(AccessibilityOption option) {
+    final theme = Theme.of(context);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Nombre de la opción (baja 16 px para alinearse con el desplegable).
-          Expanded(
-            flex: 2,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                option.label,
-                style: Theme.of(context).textTheme.titleMedium,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Nombre de la opción (baja 16 px para alinearse con el desplegable).
+              Expanded(
+                flex: 2,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Text(
+                    option.label,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 16),
+              // Desplegable con Vacío y las dos respuestas (Capaz / No capaz o Sí / No).
+              Expanded(
+                flex: 3,
+                child: Semantics(
+                  label: option.label,
+                  child: DropdownButtonFormField<AccessibilityValue>(
+                    value: _values[option.key],
+                    isExpanded: true,
+                    items: [
+                      for (final v in AccessibilityValue.values)
+                        DropdownMenuItem(
+                          value: v,
+                          child: Text(v.labelFor(option.kind)),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _values[option.key] = v);
+                    },
+                    // "Vacío" no vale para continuar.
+                    validator: (v) => (v == null || v == AccessibilityValue.empty)
+                        ? 'Elige ${option.kind.yesLabel} o ${option.kind.noLabel}.'
+                        : null,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 16),
-          // Desplegable con Vacío y las dos respuestas (Capaz / No capaz o Sí / No).
-          Expanded(
-            flex: 3,
-            child: Semantics(
-              label: option.label,
-              child: DropdownButtonFormField<AccessibilityValue>(
-                value: _values[option.key],
-                isExpanded: true,
-                items: [
-                  for (final v in AccessibilityValue.values)
-                    DropdownMenuItem(
-                      value: v,
-                      child: Text(v.labelFor(option.kind)),
-                    ),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() => _values[option.key] = v);
-                },
-                // "Vacío" no vale para continuar.
-                validator: (v) => (v == null || v == AccessibilityValue.empty)
-                    ? 'Elige ${option.kind.yesLabel} o ${option.kind.noLabel}.'
-                    : null,
-              ),
+          const SizedBox(height: 6),
+          Text(
+            option.description,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],

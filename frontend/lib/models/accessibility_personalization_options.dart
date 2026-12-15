@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 // Opciones de un alumno (se eligen al crear su cuenta o al editarlo).
 //
 // Se dividen en dos grupos, cada uno con su pantalla:
@@ -12,6 +14,51 @@
 // En pantalla, las de accesibilidad se muestran como un desplegable con tres
 // valores: Vacío y dos más. Según la opción, son Capaz / No capaz
 // (independencia) o Sí / No (el resto); ver `AccessibilityKind`.
+//
+// Nota: el texto se muestra SIEMPRE al alumno (decisión del equipo), así que
+// ya no hay opción `alumno_texto`. La API la sigue teniendo con valor por
+// defecto `true`, y la app no la lee ni la envía.
+
+// region Datos de entrada de personalización
+
+// Lo que necesita la pantalla de personalización. Lo prepara la pantalla de
+// accesibilidad y llega por la ruta (`extra`).
+class PersonalizationArgs {
+  // Nombre del alumno, para el texto de la pantalla.
+  final String username;
+
+  // Texto del botón de confirmar ("Crear alumno", "Guardar cambios").
+  final String confirmLabel;
+
+  // Se ejecuta al confirmar, con las opciones de personalización elegidas
+  // aquí (confeti, tamaño de letra, tema y recordatorios). La pantalla de
+  // accesibilidad ya les suma las suyas antes de llamar a quien abrió el flujo.
+  // Si algo falla debe lanzar una ApiException: su mensaje se muestra en pantalla.
+  final Future<void> Function(Map<String, dynamic> options) onConfirm;
+
+  // Valores con los que arranca la pantalla, por clave de opción (por ejemplo,
+  // {"confeti": false, "tema": "verde"}). Se usa al editar un alumno que ya
+  // los tiene guardados. Si es null, o falta una clave, se usa el valor por
+  // defecto (confeti desactivado, letra normal, tema azul, recordatorios activos).
+  final Map<String, dynamic>? initialPersonalization;
+
+  // Si es true, bloquea la selección de confeti por tener menos estímulos.
+  final bool? lessStimuli;
+
+  // Si es true, muestra solo los temas exclusivos de contraste alto.
+  final bool? highContrast;
+
+  const PersonalizationArgs({
+    required this.username,
+    required this.confirmLabel,
+    required this.onConfirm,
+    this.initialPersonalization,
+    this.lessStimuli,
+    this.highContrast,
+  });
+}
+
+// endregion
 
 // region Valor de una opción
 
@@ -68,14 +115,17 @@ enum AccessibilityValue {
 
 // region Definición de las opciones
 
-// Una opción: cómo se llama en la API y cómo se muestra. Se usa para los dos
-// grupos (accesibilidad y personalización).
+// Una opción: cómo se llama en la API, cómo se muestra y qué hace. Se usa para
+// los dos grupos (accesibilidad y personalización).
 class AccessibilityOption {
   // Nombre del campo dentro de su objeto de la API ("independencia").
   final String key;
 
   // Texto que se muestra en pantalla ("Independencia").
   final String label;
+
+  // Explicación breve de qué hace esta opción.
+  final String description;
 
   // true si la API ya admite este campo. Mientras sea false, la opción se
   // muestra y se exige en pantalla, pero NO se envía (la API aún no la
@@ -88,6 +138,7 @@ class AccessibilityOption {
   const AccessibilityOption({
     required this.key,
     required this.label,
+    required this.description,
     this.inApi = false,
     this.kind = AccessibilityKind.yesNo,
   });
@@ -101,32 +152,30 @@ const accessibilityOptions = [
   AccessibilityOption(
     key: 'independencia',
     label: 'Independencia',
+    description:
+    'Permite al alumno crear y descartar sus propias actividades en la agenda.',
     inApi: true,
     kind: AccessibilityKind.ability,
   ),
   AccessibilityOption(
     key: 'menos_estimulos',
     label: 'Menos estímulos',
+    description:
+    'Evita que la mascota se mueva y bloquea el confeti al completar tareas.',
     inApi: true,
   ),
   AccessibilityOption(
     key: 'alumno_pictogramas',
     label: 'Alumno con pictogramas',
-    inApi: true,
-  ),
-  AccessibilityOption(
-    key: 'alumno_texto',
-    label: 'Alumno con texto',
+    description:
+    'Muestra pictogramas junto al texto en la vista del alumno.',
     inApi: true,
   ),
   AccessibilityOption(
     key: 'contraste_alto',
     label: 'Contraste alto',
-    inApi: true,
-  ),
-  AccessibilityOption(
-    key: 'transiciones_lentas',
-    label: 'Transiciones lentas',
+    description:
+    'Aumenta el contraste visual de la interfaz para facilitar su lectura.',
     inApi: true,
   ),
 ];
@@ -136,7 +185,7 @@ const accessibilityOptions = [
 const confettiKey = 'confeti';
 
 // Clave del tema de color (columna tema, TEXT). Guarda el id de un tema de
-// `appThemes` (theme/app_themes.dart), por ejemplo "azul".
+// `appThemes` o `highContrastThemes` (`theme/app_themes.dart`).
 const themeKey = 'tema';
 
 // Clave del tamaño de letra (columna tamano_letra, BOOLEAN): true = letra
@@ -155,10 +204,30 @@ const largeTextScale = 1.3;
 // las guarda y devuelve dentro de `opciones_personalizacion` (un objeto aparte
 // del de accesibilidad).
 const personalizationOptions = [
-  AccessibilityOption(key: confettiKey, label: 'Confeti'),
-  AccessibilityOption(key: largeTextKey, label: 'Tamaño de letra'),
-  AccessibilityOption(key: themeKey, label: 'Tema'),
-  AccessibilityOption(key: remindersKey, label: 'Recordatorios'),
+  AccessibilityOption(
+    key: confettiKey,
+    label: 'Confeti',
+    description:
+    'Muestra confeti al completar una tarea (no disponible con menos estímulos).',
+  ),
+  AccessibilityOption(
+    key: largeTextKey,
+    label: 'Tamaño de letra',
+    description:
+    'Aumenta el tamaño de los textos en la aplicación.',
+  ),
+  AccessibilityOption(
+    key: themeKey,
+    label: 'Tema',
+    description:
+    'Cambia la paleta de colores de la aplicación.',
+  ),
+  AccessibilityOption(
+    key: remindersKey,
+    label: 'Recordatorios',
+    description:
+    'Muestra la pantalla inicial con los recordatorios y próximas actividades.',
+  ),
 ];
 
 // endregion

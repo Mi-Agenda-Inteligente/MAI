@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../widgets/mascot.dart';
+import '../widgets/pet.dart';
 
 // Pantalla de bienvenida que sale al iniciar sesión. La mascota saluda sola
 // y el botón de debajo lleva a la pantalla de siempre.
@@ -50,9 +50,9 @@ class WelcomeScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 32),
-                      Mascot(
+                      Pet(
                         size: width,
-                        animation: Mascot.greeting,
+                        animation: Pet.greeting,
                         autoPlay: true,
                         semanticLabel:
                         'Mascota saludando. Pulsa para que vuelva a saludar',

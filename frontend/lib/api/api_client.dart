@@ -218,6 +218,29 @@ class ApiClient {
     _check(res);
   }
 
+  /// DELETE /users/{id}. Elimina la cuenta de un usuario (solo la
+  /// administradora). Responde 204, sin cuerpo. El usuario desaparece y su
+  /// sesión deja de valer. 409: la API no deja eliminar al último
+  /// administrador. 404: el usuario ya no existe.
+  Future<void> deleteUser(String id) async {
+    final res = await _send(
+          () => http.delete(Uri.parse('$baseUrl/users/$id'), headers: _headers),
+    );
+    if (res.statusCode == 409) {
+      throw ApiException(
+        'No se puede eliminar al último administrador.',
+        statusCode: 409,
+      );
+    }
+    if (res.statusCode == 404) {
+      throw ApiException(
+        'Ese usuario ya no existe.',
+        statusCode: 404,
+      );
+    }
+    _check(res);
+  }
+
   /// POST /users/{id}/password. `currentPassword` solo si la API lo pide.
   Future<void> changePassword(
       String id, {
@@ -706,7 +729,6 @@ class ApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
-  /// Comprueba el código de respuesta y lanza un ApiException si no es 2xx.
   /// Comprueba el código de respuesta y lanza un ApiException si no es 2xx.
   void _check(http.Response res) {
     if (res.statusCode >= 200 && res.statusCode < 300) return;

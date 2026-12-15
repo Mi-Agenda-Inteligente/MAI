@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
+import '../widgets/back_button.dart';
 import 'student_accessibility_screen.dart';
 
 // Edición de un usuario para la administradora (HU-40 y HU-56): nombre de
@@ -298,7 +299,10 @@ class _UserEditScreenState extends State<UserEditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Editar usuario')),
+      appBar: AppBar(
+        leadingWidth: AppBackButton.width,
+        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
+      ),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -321,8 +325,9 @@ class _UserEditScreenState extends State<UserEditScreen> {
 
     if (_loadError != null) {
       return Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(24),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Semantics(
@@ -337,12 +342,22 @@ class _UserEditScreenState extends State<UserEditScreen> {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(24),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Título de la pantalla (antes iba en el AppBar).
+            Semantics(
+              header: true,
+              child: Text(
+                'Editar usuario',
+                style: theme.textTheme.headlineMedium,
+              ),
+            ),
+            const SizedBox(height: 24),
+
             _buildUsernameField(),
             const SizedBox(height: 16),
             _buildRoleField(),
