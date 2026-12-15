@@ -20,6 +20,14 @@ async fn insert_user(pool: &sqlx::SqlitePool, id: &str, username: &str) {
         .expect("user should be inserted");
 }
 
+async fn count_by_id(pool: &sqlx::SqlitePool, sql: &str, id: &str) -> i64 {
+    sqlx::query_scalar(sql)
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("count should be available")
+}
+
 #[tokio::test]
 async fn create_user_inserts_each_role_and_optional_tutor_relationship() {
     let pool = database().await;
@@ -574,6 +582,348 @@ async fn delete_user_reports_missing_users_and_protects_the_last_admin() {
             .await
             .expect("user query should succeed")
             .is_none()
+    );
+}
+
+#[tokio::test]
+async fn delete_student_removes_all_related_rows_without_foreign_key_errors() {
+    let pool = database().await;
+
+    create_user(&pool, "tutor", "hash", None, UserRole::Profesor, None, None)
+        .await
+        .expect("tutor should be created");
+    let tutor_id: String = sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'tutor'")
+        .fetch_one(&pool)
+        .await
+        .expect("tutor id should be queryable");
+
+    create_user(
+        &pool,
+        "student",
+        "hash",
+        None,
+        UserRole::Alumno,
+        Some(&tutor_id),
+        None,
+    )
+    .await
+    .expect("student should be created");
+    let student_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'student'")
+            .fetch_one(&pool)
+            .await
+            .expect("student id should be queryable");
+
+    let class_id: i64 =
+        sqlx::query_scalar("INSERT INTO Clase (nombre) VALUES ('Primero') RETURNING idClase")
+            .fetch_one(&pool)
+            .await
+            .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
+        .bind(class_id)
+        .bind(&student_id)
+        .execute(&pool)
+        .await
+        .expect("student class should be inserted");
+    sqlx::query("INSERT INTO Alumno_Menu (idAlum, idMenu) VALUES (?, 'basica')")
+        .bind(&student_id)
+        .execute(&pool)
+        .await
+        .expect("student menu should be inserted");
+    sqlx::query("INSERT INTO Menu_entregado (idAlum, entregado) VALUES (?, TRUE)")
+        .bind(&student_id)
+        .execute(&pool)
+        .await
+        .expect("delivered menu should be inserted");
+
+    let plan_id: i64 = sqlx::query_scalar(
+        "INSERT INTO PlanB (descripcion, idTutor, Nombre)
+         VALUES ('plan', ?, 'Plan del tutor')
+         RETURNING idPlan",
+    )
+    .bind(&tutor_id)
+    .fetch_one(&pool)
+    .await
+    .expect("plan should be inserted");
+    sqlx::query("INSERT INTO Plan_Tiene_Pictograma (idPlan, idPicto, orden) VALUES (?, 1, 0)")
+        .bind(plan_id)
+        .execute(&pool)
+        .await
+        .expect("plan pictogram should be inserted");
+
+    let activity_id: i64 = sqlx::query_scalar(
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
+         VALUES ('personal', '2026-11-03T10:00:00', '2026-11-03T11:00:00', 'Actividad', ?)
+         RETURNING idActividad",
+    )
+    .bind(plan_id)
+    .fetch_one(&pool)
+    .await
+    .expect("activity should be inserted");
+    sqlx::query(
+        "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
+         VALUES (?, ?, FALSE)",
+    )
+    .bind(&student_id)
+    .bind(activity_id)
+    .execute(&pool)
+    .await
+    .expect("activity completion should be inserted");
+    sqlx::query("INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (1, ?, 0)")
+        .bind(activity_id)
+        .execute(&pool)
+        .await
+        .expect("activity pictogram should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Actividad (idClase, idActividad) VALUES (?, ?)")
+        .bind(class_id)
+        .bind(activity_id)
+        .execute(&pool)
+        .await
+        .expect("class activity should be inserted");
+
+    delete_user(&pool, &student_id)
+        .await
+        .expect("deleting a student with related rows should not fail");
+
+    for sql in [
+        "SELECT COUNT(*) FROM Usuario WHERE uuid = ?",
+        "SELECT COUNT(*) FROM Alumno WHERE idAlum = ?",
+        "SELECT COUNT(*) FROM Tutoria WHERE idAlum = ?",
+        "SELECT COUNT(*) FROM Clase_Tiene_Alumno WHERE idAlum = ?",
+        "SELECT COUNT(*) FROM Alumno_Completa_Actividad WHERE idAlum = ?",
+        "SELECT COUNT(*) FROM Alumno_Tiene_Opciones_Accesibilidad WHERE idAlum = ?",
+        "SELECT COUNT(*) FROM Alumno_Tiene_Opciones_Personalizacion WHERE idAlum = ?",
+        "SELECT COUNT(*) FROM Alumno_Menu WHERE idAlum = ?",
+        "SELECT COUNT(*) FROM Menu_entregado WHERE idAlum = ?",
+    ] {
+        assert_eq!(count_by_id(&pool, sql, &student_id).await, 0, "{sql}");
+    }
+
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM Actividad WHERE idActividad = ?")
+            .bind(activity_id)
+            .fetch_one(&pool)
+            .await
+            .expect("activity count should be available"),
+        1,
+        "the activity should be kept"
+    );
+    let stored_plan: Option<i64> =
+        sqlx::query_scalar("SELECT idPlan FROM Actividad WHERE idActividad = ?")
+            .bind(activity_id)
+            .fetch_one(&pool)
+            .await
+            .expect("activity should be queryable");
+    assert_eq!(stored_plan, Some(plan_id));
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM Clase_Tiene_Actividad WHERE idActividad = ?"
+        )
+        .bind(activity_id)
+        .fetch_one(&pool)
+        .await
+        .expect("class activity count should be available"),
+        1,
+        "the class assignment should be kept"
+    );
+}
+
+#[tokio::test]
+async fn delete_tutor_removes_all_role_plans_and_links_without_foreign_key_errors() {
+    let pool = database().await;
+
+    create_user(
+        &pool,
+        "other-admin",
+        "hash",
+        None,
+        UserRole::Admin,
+        None,
+        None,
+    )
+    .await
+    .expect("other admin should be created");
+    create_user(&pool, "tutor", "hash", None, UserRole::Profesor, None, None)
+        .await
+        .expect("tutor should be created");
+    let tutor_id: String = sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'tutor'")
+        .fetch_one(&pool)
+        .await
+        .expect("tutor id should be queryable");
+
+    // El mismo usuario puede tener varias filas de rol. El borrado debe
+    // eliminarlas antes de borrar `Tutor`.
+    for table in ["Familiar", "Administrador"] {
+        sqlx::query(&format!("INSERT INTO {table} (idTutor) VALUES (?)"))
+            .bind(&tutor_id)
+            .execute(&pool)
+            .await
+            .expect("additional tutor role should be inserted");
+    }
+
+    create_user(
+        &pool,
+        "student",
+        "hash",
+        None,
+        UserRole::Alumno,
+        Some(&tutor_id),
+        None,
+    )
+    .await
+    .expect("student should be created");
+    let student_id: String =
+        sqlx::query_scalar("SELECT uuid FROM Usuario WHERE Usuario = 'student'")
+            .fetch_one(&pool)
+            .await
+            .expect("student id should be queryable");
+
+    let class_id: i64 =
+        sqlx::query_scalar("INSERT INTO Clase (nombre) VALUES ('Primero') RETURNING idClase")
+            .fetch_one(&pool)
+            .await
+            .expect("class should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Profesor (idClase, idProfesor) VALUES (?, ?)")
+        .bind(class_id)
+        .bind(&tutor_id)
+        .execute(&pool)
+        .await
+        .expect("class professor should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Alumno (idClase, idAlum) VALUES (?, ?)")
+        .bind(class_id)
+        .bind(&student_id)
+        .execute(&pool)
+        .await
+        .expect("student class should be inserted");
+
+    let plan_id: i64 = sqlx::query_scalar(
+        "INSERT INTO PlanB (descripcion, idTutor, Nombre)
+         VALUES ('plan', ?, 'Plan del tutor')
+         RETURNING idPlan",
+    )
+    .bind(&tutor_id)
+    .fetch_one(&pool)
+    .await
+    .expect("plan should be inserted");
+    sqlx::query("INSERT INTO Plan_Tiene_Pictograma (idPlan, idPicto, orden) VALUES (?, 1, 0)")
+        .bind(plan_id)
+        .execute(&pool)
+        .await
+        .expect("plan pictogram should be inserted");
+
+    let activity_id: i64 = sqlx::query_scalar(
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
+         VALUES ('personal', '2026-11-03T10:00:00', '2026-11-03T11:00:00', 'Actividad', ?)
+         RETURNING idActividad",
+    )
+    .bind(plan_id)
+    .fetch_one(&pool)
+    .await
+    .expect("activity should be inserted");
+    sqlx::query(
+        "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
+         VALUES (?, ?, FALSE)",
+    )
+    .bind(&student_id)
+    .bind(activity_id)
+    .execute(&pool)
+    .await
+    .expect("activity completion should be inserted");
+    sqlx::query("INSERT INTO Actividad_Tiene_Picto (idPict, idActividad, Orden) VALUES (1, ?, 0)")
+        .bind(activity_id)
+        .execute(&pool)
+        .await
+        .expect("activity pictogram should be inserted");
+    sqlx::query("INSERT INTO Clase_Tiene_Actividad (idClase, idActividad) VALUES (?, ?)")
+        .bind(class_id)
+        .bind(activity_id)
+        .execute(&pool)
+        .await
+        .expect("class activity should be inserted");
+
+    delete_user(&pool, &tutor_id)
+        .await
+        .expect("deleting a tutor with related rows should not fail");
+
+    for sql in [
+        "SELECT COUNT(*) FROM Usuario WHERE uuid = ?",
+        "SELECT COUNT(*) FROM Tutor WHERE idTutor = ?",
+        "SELECT COUNT(*) FROM Profesor WHERE idTutor = ?",
+        "SELECT COUNT(*) FROM Familiar WHERE idTutor = ?",
+        "SELECT COUNT(*) FROM Administrador WHERE idTutor = ?",
+        "SELECT COUNT(*) FROM Tutoria WHERE idTutor = ?",
+        "SELECT COUNT(*) FROM Clase_Tiene_Profesor WHERE idProfesor = ?",
+        "SELECT COUNT(*) FROM PlanB WHERE idTutor = ?",
+    ] {
+        assert_eq!(count_by_id(&pool, sql, &tutor_id).await, 0, "{sql}");
+    }
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM Plan_Tiene_Pictograma WHERE idPlan = ?")
+            .bind(plan_id)
+            .fetch_one(&pool)
+            .await
+            .expect("plan pictogram count should be available"),
+        0
+    );
+    let stored_plan: Option<i64> =
+        sqlx::query_scalar("SELECT idPlan FROM Actividad WHERE idActividad = ?")
+            .bind(activity_id)
+            .fetch_one(&pool)
+            .await
+            .expect("activity should be queryable");
+    assert_eq!(
+        stored_plan, None,
+        "the activity should be kept without a plan"
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM Actividad WHERE idActividad = ?")
+            .bind(activity_id)
+            .fetch_one(&pool)
+            .await
+            .expect("activity count should be available"),
+        1
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM Alumno_Completa_Actividad WHERE idActividad = ?"
+        )
+        .bind(activity_id)
+        .fetch_one(&pool)
+        .await
+        .expect("student activity count should be available"),
+        1,
+        "the student assignment should be kept"
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM Clase_Tiene_Actividad WHERE idActividad = ?"
+        )
+        .bind(activity_id)
+        .fetch_one(&pool)
+        .await
+        .expect("class activity count should be available"),
+        1,
+        "the class assignment should be kept"
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM Actividad_Tiene_Picto WHERE idActividad = ?"
+        )
+        .bind(activity_id)
+        .fetch_one(&pool)
+        .await
+        .expect("activity pictogram count should be available"),
+        1
+    );
+    assert_eq!(
+        count_by_id(
+            &pool,
+            "SELECT COUNT(*) FROM Usuario WHERE uuid = ?",
+            &student_id
+        )
+        .await,
+        1,
+        "the student should be kept"
     );
 }
 
