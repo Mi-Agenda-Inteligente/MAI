@@ -726,10 +726,11 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
           showText: showText,
           showPictograms: showPictos,
           onDone: () => _markDone(activity),
-          onEdit: activity.classId == null
+          onEdit: (activity.classId == null && !activity.isCenterTask)
               ? () => _editActivity(activity)
               : null,
-          onDelete: activity.classId == null
+          onDelete: (activity.classId == null &&
+              (!activity.isCenterTask || staffView))
               ? () => _confirmDelete(activity)
               : null,
         ),
@@ -802,12 +803,16 @@ class ActivityCard extends StatelessWidget {
     final pictoFallback = !showText && !_hasAnyVisibleContent;
     final textFallback = !_hasAnyVisibleContent && !pictoFallback;
 
+    final cardColor = activity.isCenterTask
+        ? const Color(0xFFFFE082)
+        : activity.done
+        ? scheme.secondaryContainer.withAlpha(120)
+        : scheme.primaryContainer.withAlpha(140);
+
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: activity.done
-            ? scheme.secondaryContainer.withAlpha(120)
-            : scheme.primaryContainer.withAlpha(140),
+        color: cardColor,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(

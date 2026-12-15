@@ -15,6 +15,9 @@ class Activity implements Comparable<Activity> {
   /// La API admite enteros desde 0 y no es un pictograma real de ARASAAC.
   static const pictoSeparator = 0;
 
+  /// Prefijo guardado al inicio de `descripcion` para marcar tareas del centro.
+  static const centerTaskPrefix = '[CENTRO]';
+
   final int id;
   final String title; // Primera línea del texto guardado.
   final List<int> titlePictos; // Ids de ARASAAC del título.
@@ -28,6 +31,7 @@ class Activity implements Comparable<Activity> {
   final String end; // Hora de fin, "09:00".
   final bool done; // API: "completa".
   final int? classId; // Id de la clase si proviene de GET /class/{id}/act.
+  final bool isCenterTask; // true si es una tarea del centro asignada por admin.
 
   const Activity({
     required this.id,
@@ -41,6 +45,7 @@ class Activity implements Comparable<Activity> {
     required this.end,
     this.done = false,
     this.classId,
+    this.isCenterTask = false,
   });
 
   // true si la actividad pertenece a una clase.
@@ -81,11 +86,20 @@ class Activity implements Comparable<Activity> {
 
   // Crea una Activity a partir del JSON que manda la API.
   factory Activity.fromJson(Map<String, dynamic> json) {
+    var rawText = (json['descripcion'] as String?) ?? '';
+    var isCenter = false;
+    if (rawText.startsWith('$centerTaskPrefix\n')) {
+      isCenter = true;
+      rawText = rawText.substring(centerTaskPrefix.length + 1);
+    } else if (rawText == centerTaskPrefix) {
+      isCenter = true;
+      rawText = '';
+    }
+
     // Texto: la primera línea es el título y el resto, la descripción.
-    final text = (json['descripcion'] as String?) ?? '';
-    final newline = text.indexOf('\n');
-    final title = newline == -1 ? text : text.substring(0, newline);
-    final description = newline == -1 ? '' : text.substring(newline + 1);
+    final newline = rawText.indexOf('\n');
+    final title = newline == -1 ? rawText : rawText.substring(0, newline);
+    final description = newline == -1 ? '' : rawText.substring(newline + 1);
 
     // Pictogramas: lo que va antes del separador es del título y lo que va
     // después, de la descripción. Sin separador, todos son del título.
@@ -111,15 +125,21 @@ class Activity implements Comparable<Activity> {
       end: _hhmm(endAt),
       done: json['completa'] == true,
       classId: (json['id_clase'] as num?)?.toInt(),
+      isCenterTask: isCenter,
     );
   }
 
   // Une título y descripción en el único texto que guarda la API.
   // El título va en una sola línea: si trajera saltos, se cambian por espacios.
-  static String encodeText(String title, String description) {
+  static String encodeText(
+      String title,
+      String description, {
+        bool isCenterTask = false,
+      }) {
     final t = title.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
     final d = description.trim();
-    return d.isEmpty ? t : '$t\n$d';
+    final body = d.isEmpty ? t : '$t\n$d';
+    return isCenterTask ? '$centerTaskPrefix\n$body' : body;
   }
 
   // Une los pictogramas del título y de la descripción en la lista única.
@@ -198,7 +218,7 @@ class Activity implements Comparable<Activity> {
 
   // endregion
 
-  Activity copyWith({bool? done, int? classId}) {
+  Activity copyWith({bool? done, int? classId, bool? isCenterTask}) {
     return Activity(
       id: id,
       title: title,
@@ -211,6 +231,7 @@ class Activity implements Comparable<Activity> {
       end: end,
       done: done ?? this.done,
       classId: classId ?? this.classId,
+      isCenterTask: isCenterTask ?? this.isCenterTask,
     );
   }
 }

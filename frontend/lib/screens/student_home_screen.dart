@@ -7,7 +7,6 @@ import '../state/session.dart';
 import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
-import 'activity_form_screen.dart';
 
 // Pantalla de inicio del alumno: lo primero que ve al entrar en la app.
 // Enseña sus próximas actividades y, si es "Capaz" (independencia), el botón
@@ -410,9 +409,16 @@ class _UpcomingItem extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: scheme.surface,
+                color: activity.isCenterTask
+                    ? const Color(0xFFFFE082)
+                    : scheme.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: scheme.outlineVariant, width: 1.5),
+                border: Border.all(
+                  color: activity.isCenterTask
+                      ? const Color(0xFFFFB300)
+                      : scheme.outlineVariant,
+                  width: 1.5,
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,

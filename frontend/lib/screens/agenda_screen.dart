@@ -1009,6 +1009,8 @@ class _AgendaScreenState extends State<AgendaScreen>
 
             // Actividades: cada una ocupa de su hora de inicio a la de fin,
             // con sus botones al lado.
+            // Actividades: cada una ocupa de su hora de inicio a la de fin,
+            // con sus botones al lado.
             for (final seg in segments)
               if (seg.end > windowStart && seg.start < windowEnd)
                 Positioned(
@@ -1024,10 +1026,13 @@ class _AgendaScreenState extends State<AgendaScreen>
                     showText: showText,
                     showPictograms: showPictos,
                     onDone: () => _markDone(seg.activity),
-                    onEdit: seg.activity.isClassTask
+                    onEdit:
+                    (seg.activity.isClassTask || seg.activity.isCenterTask)
                         ? null
                         : () => _editActivity(seg.activity),
-                    onDiscard: (seg.activity.isClassTask && !_tutorView)
+                    onDiscard: ((seg.activity.isClassTask ||
+                        seg.activity.isCenterTask) &&
+                        !_tutorView)
                         ? null
                         : () => _discard(seg.activity),
                   ),
@@ -1220,13 +1225,20 @@ class _ActivityBlock extends StatelessWidget {
     final needsTextFallback = !hasText && !hasPicto && !needsDefaultPicto;
 
     final isClassTask = activity.isClassTask;
+    final isCenterTask = activity.isCenterTask;
     final spokenLabel = activity.title.isNotEmpty ? activity.title : 'Actividad';
-    final spokenClass = isClassTask ? '. Tarea de clase' : '';
+    final spokenClass = isClassTask
+        ? '. Tarea de clase'
+        : (isCenterTask ? '. Tarea del centro' : '');
+
+    final cardColor = isCenterTask
+        ? const Color(0xFFFFE082)
+        : scheme.primaryContainer;
 
     return Padding(
       padding: const EdgeInsets.only(top: 3),
       child: Material(
-        color: scheme.primaryContainer,
+        color: cardColor,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.hardEdge,
         child: Padding(
