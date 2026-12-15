@@ -13,6 +13,7 @@ import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'activity_form_screen.dart';
+import 'dining_room_classes_screen.dart';
 
 // Agenda del alumno. En la vista de alumno se abre desde la barra de abajo
 // (StudentShell) con una ruta para cada pestaña:
@@ -240,7 +241,9 @@ class _AgendaScreenState extends State<AgendaScreen>
               // probando GET /class/{cid}/act (que devuelve 200 solo en sus clases
               // y 403/404 en el resto).
               if (e.statusCode == 403) {
-                for (var cid = 1; cid <= 30 && classIds.length < classNames.length; cid++) {
+                for (var cid = 1;
+                cid <= 30 && classIds.length < classNames.length;
+                cid++) {
                   try {
                     final rawClassActs = await api.getClassActivities(cid);
                     classIds.add(cid);
@@ -463,6 +466,25 @@ class _AgendaScreenState extends State<AgendaScreen>
   // endregion
 
   // region Acciones sobre una actividad
+
+  // Abre la pantalla de comedor para anotar los menús por clase.
+  Future<void> _openDiningRoom(Activity activity) async {
+    final studentId = _studentId;
+    if (studentId == null) return;
+
+    final completed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DiningRoomClassesScreen(
+          studentId: studentId,
+          activity: activity,
+        ),
+      ),
+    );
+
+    if (completed == true && mounted) {
+      await _load();
+    }
+  }
 
   // Marca la actividad como hecha en la API (POST .../completa) y solo la deja
   // marcada si la API lo confirma (HU-23). Antes pregunta "¿Has terminado esta
@@ -1009,8 +1031,6 @@ class _AgendaScreenState extends State<AgendaScreen>
 
             // Actividades: cada una ocupa de su hora de inicio a la de fin,
             // con sus botones al lado.
-            // Actividades: cada una ocupa de su hora de inicio a la de fin,
-            // con sus botones al lado.
             for (final seg in segments)
               if (seg.end > windowStart && seg.start < windowEnd)
                 Positioned(
@@ -1025,6 +1045,9 @@ class _AgendaScreenState extends State<AgendaScreen>
                     activity: seg.activity,
                     showText: showText,
                     showPictograms: showPictos,
+                    onAnnotate: seg.activity.isDiningRoomTask
+                        ? () => _openDiningRoom(seg.activity)
+                        : null,
                     onDone: () => _markDone(seg.activity),
                     onEdit:
                     (seg.activity.isClassTask || seg.activity.isCenterTask)
@@ -1196,11 +1219,13 @@ class _AddSlotButton extends StatelessWidget {
 
 // Recuadro de una actividad dentro de la rejilla: su pictograma a la
 // izquierda, el título centrado en medio y, a la derecha, sus botones de
-// acción: hecha (verde) y, si no es tarea de clase, editar y descartar.
+// acción: anotar (si es comedor), hecha (verde) y, si no es tarea de clase,
+// editar y descartar.
 class _ActivityBlock extends StatelessWidget {
   final Activity activity;
   final bool showText;
   final bool showPictograms;
+  final VoidCallback? onAnnotate;
   final VoidCallback onDone;
   final VoidCallback? onEdit;
   final VoidCallback? onDiscard;
@@ -1209,6 +1234,7 @@ class _ActivityBlock extends StatelessWidget {
     required this.activity,
     required this.showText,
     required this.showPictograms,
+    this.onAnnotate,
     required this.onDone,
     this.onEdit,
     this.onDiscard,
@@ -1339,6 +1365,34 @@ class _ActivityBlock extends StatelessWidget {
                   else
                     const Spacer(),
                   const SizedBox(width: 8),
+
+                  if (onAnnotate != null) ...[
+                    FilledButton(
+                      onPressed: onAnnotate,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF004D5E),
+                        foregroundColor: Colors.white,
+                        minimumSize: Size(0, buttonSize),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: PictoLabel(
+                        picto: UiPictos.edit,
+                        text: 'Anotar',
+                        pictoSize: buttonSize * 0.65,
+                        gap: 8,
+                        showText: showText,
+                        showPictos: showPictograms,
+                        style: text.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
 
                   // Hecha (verde, como el "Confirmar" de los avisos).
                   _ActionButton(

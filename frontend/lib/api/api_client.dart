@@ -594,6 +594,92 @@ class ApiClient {
 
   // endregion
 
+  // region Tipos de menú
+
+  /// GET /act/menu/types -> [{ id }]
+  Future<List> getMenuTypes() async {
+    final res = await _send(
+          () => http.get(
+        Uri.parse('$baseUrl/act/menu/types'),
+        headers: _headers,
+      ),
+    );
+    _check(res);
+    final list = jsonDecode(res.body) as List;
+    return list
+        .whereType()
+        .map((e) => (e['id']?.toString() ?? '').trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+  }
+
+  /// POST /act/menu/types -> crea un tipo de menú con identificador [id].
+  Future<void> createMenuType(String id) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/act/menu/types'),
+        headers: _headers,
+        body: jsonEncode({'id': id.trim()}),
+      ),
+    );
+    if (res.statusCode == 400) {
+      throw ApiException(
+        'El nombre del tipo de menú no puede estar vacío.',
+        statusCode: 400,
+      );
+    }
+    if (res.statusCode == 409) {
+      throw ApiException(
+        'Ya existe un tipo de menú con ese nombre.',
+        statusCode: 409,
+      );
+    }
+    _check(res);
+  }
+
+  /// POST /act/menu/types/{id} -> renombra un tipo de menú.
+  Future<void> renameMenuType(String oldId, String newId) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/act/menu/types/${Uri.encodeComponent(oldId)}'),
+        headers: _headers,
+        body: jsonEncode({'id': newId.trim()}),
+      ),
+    );
+    if (res.statusCode == 400) {
+      throw ApiException(
+        'El nombre del tipo de menú no puede estar vacío.',
+        statusCode: 400,
+      );
+    }
+    if (res.statusCode == 409) {
+      throw ApiException(
+        'Ya existe un tipo de menú con ese nombre.',
+        statusCode: 409,
+      );
+    }
+    _check(res);
+  }
+
+  /// DELETE /act/menu/types/{id} -> elimina un tipo de menú si no está en uso.
+  Future<void> deleteMenuType(String id) async {
+    final res = await _send(
+          () => http.delete(
+        Uri.parse('$baseUrl/act/menu/types/${Uri.encodeComponent(id)}'),
+        headers: _headers,
+      ),
+    );
+    if (res.statusCode == 409) {
+      throw ApiException(
+        'No se puede eliminar porque hay alumnos con este tipo de menú asignado.',
+        statusCode: 409,
+      );
+    }
+    _check(res);
+  }
+
+  // endregion
+
   // region Utilidades internas
 
   /// Campos del cuerpo con las opciones del alumno. Reparte el mapa con todas

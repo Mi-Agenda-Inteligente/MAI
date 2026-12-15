@@ -7,12 +7,8 @@ import '../state/session.dart';
 import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
+import 'dining_room_classes_screen.dart';
 
-// Pantalla de inicio del alumno: lo primero que ve al entrar en la app.
-// Enseña sus próximas actividades y, si es "Capaz" (independencia), el botón
-// "Añadir actividad", que abre la agenda directamente en el modo Añadir
-// (/agenda?mode=add), donde se elige el hueco y se rellena el formulario
-// sencillo. La navegación al resto de vistas va en la barra inferior.
 class StudentHomeScreen extends StatefulWidget {
   const StudentHomeScreen({super.key});
 
@@ -21,29 +17,14 @@ class StudentHomeScreen extends StatefulWidget {
 }
 
 class _StudentHomeScreenState extends State<StudentHomeScreen> {
-  // region Estado
-
-  // Cuántas actividades próximas se enseñan (como máximo, 2).
   static const _shown = 2;
-
-  // Ancho máximo del contenido centrado (para calcular el hueco de la esquina).
   static const _contentMaxWidth = 720.0;
 
-  // Próximas actividades del alumno, ordenadas por inicio.
   List<Activity> _upcoming = [];
-
-  // Mientras carga se muestra una ruedecita.
   bool _loading = true;
-
-  // Mensaje de error si falla la carga (null = sin error).
   String? _error;
 
-  // Alumno que ha entrado.
   String? get _studentId => context.read<Session>().user?.id;
-
-  // endregion
-
-  // region Ciclo de vida
 
   @override
   void initState() {
@@ -51,13 +32,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     _load();
   }
 
-  // endregion
-
-  // region Carga de datos
-
-  // Pide las actividades a GET /alum/{id}/act y se queda con las próximas:
-  // las que no están hechas y todavía no han terminado (si una ya ha empezado
-  // pero sigue en curso, también cuenta), ordenadas por hora de inicio.
   Future<void> _load() async {
     final id = _studentId;
     if (id == null) {
@@ -78,21 +52,17 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       final data = await api.getActivities(id);
       if (!mounted) return;
       final now = DateTime.now();
-      // Activity sabe compararse: día de inicio primero y luego la hora.
       final upcoming = data
           .map(Activity.fromJson)
           .where((a) => !a.done && _endOf(a).isAfter(now))
           .toList()
         ..sort();
-      // Solo se enseñan las 2 primeras.
       setState(() => _upcoming = upcoming.take(_shown).toList());
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
-      // Si la sesión caducó, se cierra y el router vuelve al login.
       if (e.isUnauthorized) context.read<Session>().logout();
     } catch (_) {
-      // Datos que no tienen el formato esperado (por ejemplo, una fecha rara).
       if (!mounted) return;
       setState(() => _error = 'No he podido leer las actividades.');
     } finally {
@@ -100,7 +70,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     }
   }
 
-  // Momento en el que termina una actividad (día de fin y hora de fin).
   DateTime _endOf(Activity a) {
     final parts = a.end.split(':');
     final hour = int.tryParse(parts[0]) ?? 0;
@@ -114,8 +83,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     );
   }
 
-  // Cuándo empieza, para el texto de arriba de cada actividad: solo la hora
-  // si es hoy, "Mañana 08:30" si es mañana, y el día y la hora si es otro día.
   String _whenLabel(Activity a) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -125,19 +92,25 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     return '${ApiClient.formatDate(a.startDate)} ${a.start}';
   }
 
-  // endregion
-
-  // region Acciones
-
-  // Abre la agenda directamente en el modo Añadir (HU-25): el alumno elige un
-  // hueco libre y rellena el formulario sencillo (título y un pictograma).
-  // OJO: la API solo deja crear al alumno si tiene la independencia en
-  // "Capaz"; por eso el botón solo sale en ese caso.
   void _createTask() => context.go('/agenda?mode=add');
 
-  // endregion
+  Future<void> _openDiningRoom(Activity activity) async {
+    final id = _studentId;
+    if (id == null) return;
 
-  // region Interfaz
+    final completed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DiningRoomClassesScreen(
+          studentId: id,
+          activity: activity,
+        ),
+      ),
+    );
+
+    if (completed == true && mounted) {
+      await _load();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -148,17 +121,12 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, screen) {
-            // Hueco libre a cada lado del contenido centrado.
             final sideSpace = (screen.maxWidth - _contentMaxWidth) / 2;
-            // Si hay sitio, la mascota va en la esquina de la ventana.
             final roomy = sideSpace >= 120;
             final cornerSize = (sideSpace - 8).clamp(120.0, 180.0).toDouble();
 
             return Stack(
               children: [
-                // Menú de alumno: centrado y SIN scroll. Título arriba,
-                // botones abajo y las actividades ocupan el espacio que queda
-                // en medio.
                 Align(
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(
@@ -168,7 +136,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                       padding: const EdgeInsets.fromLTRB(32, 16, 32, 32),
                       child: Column(
                         children: [
-                          // Pantalla estrecha: la mascota ocupa su fila.
                           if (!roomy) ...[
                             const Align(
                               alignment: Alignment.centerRight,
@@ -189,15 +156,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                             ),
                           ),
                           const SizedBox(height: 24),
-                          // Globo FIJO: siempre está, haya o no actividades, y
-                          // ocupa todo el hueco entre el título y los botones.
-                          // Dentro va lo que toque: ruedecita, error, aviso de
-                          // vacío o las próximas actividades. Si no caben,
-                          // FittedBox las reduce lo justo en vez de hacer
-                          // scroll.
                           Expanded(child: _buildBubble()),
-                          // Añadir actividad solo se ofrece a los alumnos
-                          // "Capaces".
                           if (session.isCapable) ...[
                             const SizedBox(height: 24),
                             _buildAddButton(),
@@ -207,8 +166,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                     ),
                   ),
                 ),
-
-                // Mascota en la esquina superior derecha de la ventana.
                 if (roomy)
                   Positioned(
                     top: 8,
@@ -223,9 +180,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     );
   }
 
-  // Globo de bordes redondeados donde viven las actividades. Mismo estilo que
-  // las tarjetas de la pantalla de actividades: color pastel, sin contorno y
-  // con el mismo relleno. No desaparece nunca.
   Widget _buildBubble() {
     final scheme = Theme.of(context).colorScheme;
 
@@ -254,7 +208,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     );
   }
 
-  // Lo que va dentro del globo: cargando, error, vacío o las actividades.
   List<Widget> _buildBubbleContent() {
     final theme = Theme.of(context);
 
@@ -267,7 +220,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       ];
     }
 
-    // Con pictogramas activados, los avisos llevan un dibujo encima.
     final showPictos = context.read<Session>().showPictograms;
 
     if (_error != null) {
@@ -311,19 +263,20 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       ];
     }
 
-    // Las próximas actividades (como mucho 2), una debajo de otra.
     return [
       for (var i = 0; i < _upcoming.length; i++) ...[
         if (i > 0) const SizedBox(height: 32),
         _UpcomingItem(
           activity: _upcoming[i],
           when: _whenLabel(_upcoming[i]),
+          onAnnotate: _upcoming[i].isDiningRoomTask
+              ? () => _openDiningRoom(_upcoming[i])
+              : null,
         ),
       ],
     ];
   }
 
-  // Botón grande con pictograma de ARASAAC y/o texto (según el alumno).
   Widget _buildAddButton() {
     return FilledButton(
       style: FilledButton.styleFrom(
@@ -339,22 +292,18 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       ),
     );
   }
-
-// endregion
 }
 
-// region Actividad próxima
-
-// Una actividad de la lista: la hora en un recuadro pastel y debajo UN solo
-// recuadro con los pictogramas y/o el título según la configuración del
-// alumno.
 class _UpcomingItem extends StatelessWidget {
   final Activity activity;
-
-  // Texto de la hora: "08:30", "Mañana 08:30"...
   final String when;
+  final VoidCallback? onAnnotate;
 
-  const _UpcomingItem({required this.activity, required this.when});
+  const _UpcomingItem({
+    required this.activity,
+    required this.when,
+    this.onAnnotate,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -372,16 +321,14 @@ class _UpcomingItem extends StatelessWidget {
 
     final spokenLabel = activity.title.isNotEmpty ? activity.title : 'Actividad';
 
-    // Los lectores de pantalla leen la hora y el título juntos.
     return Semantics(
       container: true,
       label: '$when. $spokenLabel',
-      child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Hora de inicio, en recuadro pastel (como en las tarjetas).
-            Container(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 color: scheme.secondaryContainer,
@@ -402,29 +349,29 @@ class _UpcomingItem extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-
-            // Un único recuadro para pictogramas y/o título.
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: activity.isCenterTask
+                  ? const Color(0xFFFFE082)
+                  : scheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
                 color: activity.isCenterTask
-                    ? const Color(0xFFFFE082)
-                    : scheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: activity.isCenterTask
-                      ? const Color(0xFFFFB300)
-                      : scheme.outlineVariant,
-                  width: 1.5,
-                ),
+                    ? const Color(0xFFFFB300)
+                    : scheme.outlineVariant,
+                width: 1.5,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (hasPicto)
-                    Flexible(
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (hasPicto)
+                  ExcludeSemantics(
+                    child: Flexible(
                       flex: hasText ? 1 : 0,
                       child: Wrap(
                         spacing: 12,
@@ -443,39 +390,71 @@ class _UpcomingItem extends StatelessWidget {
                             ),
                         ],
                       ),
-                    )
-                  else if (needsDefaultPicto)
-                    const TaskPictoImage(UiPictos.activity, size: 72),
+                    ),
+                  )
+                else if (needsDefaultPicto)
+                  const ExcludeSemantics(
+                    child: TaskPictoImage(UiPictos.activity, size: 72),
+                  ),
 
-                  if ((hasPicto || needsDefaultPicto) && hasText)
-                    const SizedBox(width: 16),
+                if ((hasPicto || needsDefaultPicto) && hasText)
+                  const SizedBox(width: 16),
 
-                  if (hasText)
-                    Expanded(
-                      flex: (hasPicto || needsDefaultPicto) ? 2 : 1,
+                if (hasText)
+                  Expanded(
+                    flex: (hasPicto || needsDefaultPicto) ? 2 : 1,
+                    child: ExcludeSemantics(
                       child: Text(
                         activity.title,
                         textAlign: TextAlign.center,
                         style: text.titleLarge,
                       ),
                     ),
+                  ),
 
-                  if (needsTextFallback)
-                    Expanded(
+                if (needsTextFallback)
+                  Expanded(
+                    child: ExcludeSemantics(
                       child: Text(
                         'Actividad',
                         textAlign: TextAlign.center,
                         style: text.titleLarge,
                       ),
                     ),
+                  ),
+
+                if (onAnnotate != null) ...[
+                  const SizedBox(width: 12),
+                  FilledButton(
+                    onPressed: onAnnotate,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF004D5E),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 56),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: PictoLabel(
+                      picto: UiPictos.edit,
+                      text: 'Anotar',
+                      pictoSize: 32,
+                      gap: 8,
+                      showText: showText,
+                      showPictos: showPictos,
+                      style: text.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
-
-// endregion

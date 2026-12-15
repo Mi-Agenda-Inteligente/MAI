@@ -6,6 +6,7 @@ import '../state/session.dart';
 import '../widgets/back_button.dart';
 import 'center_task_schedule_screen.dart';
 import 'center_tasks_screen.dart';
+import 'menu_types_screen.dart';
 
 class AssignCenterTaskStudentsScreen extends StatefulWidget {
   final CenterTaskType task;
@@ -76,7 +77,9 @@ class _AssignCenterTaskStudentsScreenState
   void _openSchedule(AppUser student) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => AssignCenterTaskScheduleScreen(
+        builder: (_) => widget.task == CenterTaskType.diningRoom
+            ? MenuTypesScreen(task: widget.task, student: student)
+            : AssignCenterTaskScheduleScreen(
           task: widget.task,
           student: student,
         ),

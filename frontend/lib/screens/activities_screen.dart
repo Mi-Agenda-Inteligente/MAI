@@ -6,9 +6,11 @@ import '../models/accessibility_personalization_options.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
 import 'activity_form_screen.dart';
+import 'dining_room_classes_screen.dart';
 import '../widgets/back_button.dart';
 import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/discard_activity_dialogs.dart';
+import '../widgets/ui_pictos.dart';
 import '../utils/class_utils.dart';
 
 // Actividades de un alumno. La ve el propio alumno (sin parámetros) o un
@@ -220,6 +222,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
   // endregion
 
   // region Acciones
+
+  // Abre la pantalla de comedor para anotar los menús por clase.
+  Future<void> _openDiningRoom(Activity activity) async {
+    final id = _studentId;
+    if (id == null) return;
+
+    final completed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DiningRoomClassesScreen(
+          studentId: id,
+          activity: activity,
+        ),
+      ),
+    );
+
+    if (completed == true && mounted) {
+      await _load();
+    }
+  }
 
   // Marca la actividad como hecha en la API (POST .../completa) y la deja
   // marcada en la lista solo si la API lo confirma (HU-23).
@@ -725,6 +746,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
           activity: activity,
           showText: showText,
           showPictograms: showPictos,
+          onAnnotate: (!staffView && activity.isDiningRoomTask)
+              ? () => _openDiningRoom(activity)
+              : null,
           onDone: () => _markDone(activity),
           onEdit: (activity.classId == null && !activity.isCenterTask)
               ? () => _editActivity(activity)
@@ -745,13 +769,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
 // region Tarjeta de actividad
 
 // Una actividad: título y descripción (con sus pictogramas), fecha, horas y
-// los botones ✓ y ✗.
-// Los tres botones son opcionales: si una acción es null, su botón no sale.
+// los botones ✓ y ✗ (más "Anotar" si es tarea de comedor).
+// Los botones son opcionales: si una acción es null, su botón no sale.
 // Así la pestaña de completadas usa la misma tarjeta sin botones.
 class ActivityCard extends StatelessWidget {
   final Activity activity;
   final bool showText;
   final bool showPictograms;
+  final VoidCallback? onAnnotate;
   final VoidCallback? onDone;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -761,6 +786,7 @@ class ActivityCard extends StatelessWidget {
     required this.activity,
     this.showText = true,
     this.showPictograms = true,
+    this.onAnnotate,
     this.onDone,
     this.onEdit,
     this.onDelete,
@@ -862,6 +888,33 @@ class ActivityCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onAnnotate != null) ...[
+                const SizedBox(width: 12),
+                FilledButton(
+                  onPressed: onAnnotate,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF004D5E),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 56),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: PictoLabel(
+                    picto: UiPictos.edit,
+                    text: 'Anotar',
+                    pictoSize: 32,
+                    gap: 8,
+                    showText: showText,
+                    showPictos: showPictograms,
+                    style: text.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
               // Pincel: abre el formulario para modificar la actividad.
               if (onEdit != null) ...[
                 const SizedBox(width: 12),

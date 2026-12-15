@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../api/api_client.dart';
+import '../models/activity.dart';
+import '../models/app_user.dart';
+import '../state/session.dart';
 import '../widgets/back_button.dart';
 import 'assign_center_tasks_screen.dart';
 
@@ -49,15 +54,176 @@ enum CenterTaskType {
   });
 }
 
-class CenterTasksScreen extends StatelessWidget {
+class _CenterTaskAssignment {
+  final AppUser student;
+  final Activity activity;
+
+  const _CenterTaskAssignment({
+    required this.student,
+    required this.activity,
+  });
+}
+
+class CenterTasksScreen extends StatefulWidget {
   const CenterTasksScreen({super.key});
 
-  void _onAssign(BuildContext context, CenterTaskType task) {
-    Navigator.of(context).push(
+  @override
+  State<CenterTasksScreen> createState() => _CenterTasksScreenState();
+}
+
+class _CenterTasksScreenState extends State<CenterTasksScreen> {
+  final Set<CenterTaskType> _expandedTasks = {};
+  final Set<CenterTaskType> _loadingTasks = {};
+  final Map<CenterTaskType, String?> _errorsByTask = {};
+  final Map<CenterTaskType, List<_CenterTaskAssignment>> _assignmentsByTask = {};
+
+  Future<void> _onAssign(CenterTaskType task) async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AssignCenterTaskStudentsScreen(task: task),
       ),
     );
+    if (!mounted) return;
+    if (_expandedTasks.contains(task)) {
+      await _loadAssignments(task);
+    }
+  }
+
+  Future<void> _toggleAssignments(CenterTaskType task) async {
+    if (_expandedTasks.contains(task)) {
+      setState(() => _expandedTasks.remove(task));
+      return;
+    }
+
+    setState(() => _expandedTasks.add(task));
+    await _loadAssignments(task);
+  }
+
+  void _hideAssignments(CenterTaskType task) {
+    setState(() => _expandedTasks.remove(task));
+  }
+
+  Future<void> _loadAssignments(CenterTaskType task) async {
+    setState(() {
+      _loadingTasks.add(task);
+      _errorsByTask[task] = null;
+    });
+
+    final session = context.read<Session>();
+
+    try {
+      final usersData = await session.api.getUsers(role: 'Alumno');
+      final students = usersData.map(AppUser.fromJson).toList();
+
+      final targetTitle = task.title.toLowerCase().trim();
+      final matches = <_CenterTaskAssignment>[];
+
+      for (final student in students) {
+        final actsData = await session.api.getActivities(student.id);
+        for (final raw in actsData) {
+          final act = Activity.fromJson(raw);
+          if (!act.done &&
+              act.isCenterTask &&
+              act.title.toLowerCase().trim() == targetTitle) {
+            matches.add(
+              _CenterTaskAssignment(student: student, activity: act),
+            );
+          }
+        }
+      }
+
+      matches.sort((a, b) {
+        final byAct = a.activity.compareTo(b.activity);
+        if (byAct != 0) return byAct;
+        return a.student.username
+            .toLowerCase()
+            .compareTo(b.student.username.toLowerCase());
+      });
+
+      if (!mounted) return;
+      setState(() {
+        _assignmentsByTask[task] = matches;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorsByTask[task] = e.message);
+      if (e.isUnauthorized) session.logout();
+    } catch (e) {
+      debugPrint('Error cargando asignaciones de ${task.title}: $e');
+      if (!mounted) return;
+      setState(
+            () => _errorsByTask[task] = 'No he podido cargar las asignaciones.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loadingTasks.remove(task));
+      }
+    }
+  }
+
+  Future<void> _deleteAssignment(
+      CenterTaskType task,
+      _CenterTaskAssignment item,
+      ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar asignación'),
+        content: Text(
+          '¿Seguro que quieres eliminar "${task.title}" asignada a '
+              '${item.student.username} el ${item.activity.dateLabel} '
+              '(${item.activity.timeRange})?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final session = context.read<Session>();
+
+    try {
+      await session.api.deleteActivity(item.student.id, item.activity.id);
+      if (!mounted) return;
+      setState(() {
+        final list = _assignmentsByTask[task];
+        if (list != null) {
+          list.removeWhere((e) => e.activity.id == item.activity.id);
+        }
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Asignación eliminada.')),
+        );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+      if (e.isUnauthorized) session.logout();
+    }
+  }
+
+  void _onOpenDiningAnnotations() {
+    // TODO: conectar vista de anotaciones de comedor en el siguiente paso.
+  }
+
+  void _onOpenMenuDelivery() {
+    // TODO: conectar vista de reparto de menús en el siguiente paso.
   }
 
   @override
@@ -91,17 +257,59 @@ class CenterTasksScreen extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: ListView.separated(
+                  child: ListView(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 48),
-                    itemCount: CenterTaskType.values.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, i) {
-                      final task = CenterTaskType.values[i];
-                      return _CenterTaskCard(
-                        task: task,
-                        onAssign: () => _onAssign(context, task),
-                      );
-                    },
+                    children: [
+                      for (var i = 0; i < CenterTaskType.values.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 12),
+                        _CenterTaskCard(
+                          task: CenterTaskType.values[i],
+                          isExpanded:
+                          _expandedTasks.contains(CenterTaskType.values[i]),
+                          isLoading:
+                          _loadingTasks.contains(CenterTaskType.values[i]),
+                          error: _errorsByTask[CenterTaskType.values[i]],
+                          assignments:
+                          _assignmentsByTask[CenterTaskType.values[i]] ??
+                              const [],
+                          onAssign: () => _onAssign(CenterTaskType.values[i]),
+                          onToggleAssignments: () =>
+                              _toggleAssignments(CenterTaskType.values[i]),
+                          onHideAssignments: () =>
+                              _hideAssignments(CenterTaskType.values[i]),
+                          onRetryLoad: () =>
+                              _loadAssignments(CenterTaskType.values[i]),
+                          onDeleteAssignment: (item) => _deleteAssignment(
+                              CenterTaskType.values[i], item),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 56),
+                              ),
+                              onPressed: _onOpenDiningAnnotations,
+                              icon: const Icon(Icons.restaurant_menu_outlined),
+                              label: const Text('Anotaciones comedor'),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 56),
+                              ),
+                              onPressed: _onOpenMenuDelivery,
+                              icon: const Icon(Icons.menu_book_outlined),
+                              label: const Text('Reparto menús'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -115,11 +323,27 @@ class CenterTasksScreen extends StatelessWidget {
 
 class _CenterTaskCard extends StatelessWidget {
   final CenterTaskType task;
+  final bool isExpanded;
+  final bool isLoading;
+  final String? error;
+  final List<_CenterTaskAssignment> assignments;
   final VoidCallback onAssign;
+  final VoidCallback onToggleAssignments;
+  final VoidCallback onHideAssignments;
+  final VoidCallback onRetryLoad;
+  final ValueChanged<_CenterTaskAssignment> onDeleteAssignment;
 
   const _CenterTaskCard({
     required this.task,
+    required this.isExpanded,
+    required this.isLoading,
+    required this.error,
+    required this.assignments,
     required this.onAssign,
+    required this.onToggleAssignments,
+    required this.onHideAssignments,
+    required this.onRetryLoad,
+    required this.onDeleteAssignment,
   });
 
   @override
@@ -134,27 +358,158 @@ class _CenterTaskCard extends StatelessWidget {
         color: scheme.primaryContainer.withAlpha(110),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(task.icon, color: scheme.primary, size: 28),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(task.title, style: text.titleMedium),
-                const SizedBox(height: 6),
-                Text(task.description, style: text.bodyMedium),
-              ],
-            ),
+          Row(
+            children: [
+              Icon(task.icon, color: scheme.primary, size: 28),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(task.title, style: text.titleMedium),
+                    const SizedBox(height: 6),
+                    Text(task.description, style: text.bodyMedium),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: onAssign,
+                    child: const Text('Asignar'),
+                  ),
+                  TextButton.icon(
+                    onPressed: onToggleAssignments,
+                    icon: Icon(
+                      isExpanded ? Icons.expand_less : Icons.expand_more,
+                    ),
+                    label: const Text('Ver asignaciones'),
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          FilledButton.tonal(
-            onPressed: onAssign,
-            child: const Text('Asignar'),
-          ),
+          if (isExpanded) ...[
+            const SizedBox(height: 16),
+            Divider(color: scheme.outlineVariant, height: 1),
+            const SizedBox(height: 12),
+            _buildAssignmentsSection(context),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildAssignmentsSection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    if (isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (error != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(error!, style: text.bodyMedium),
+            ),
+            const SizedBox(width: 12),
+            TextButton(
+              onPressed: onRetryLoad,
+              child: const Text('Reintentar'),
+            ),
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: onHideAssignments,
+              icon: const Icon(Icons.expand_less),
+              label: const Text('Ocultar'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (assignments.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'No hay asignaciones activas para esta tarea.',
+              style: text.bodyMedium,
+            ),
+          )
+        else
+          for (var i = 0; i < assignments.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.person_outline, color: scheme.primary, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          assignments[i].student.username,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${assignments[i].activity.dateLabel} · '
+                              '${assignments[i].activity.timeRange}',
+                          style: text.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.error,
+                      side: BorderSide(color: scheme.error),
+                    ),
+                    onPressed: () => onDeleteAssignment(assignments[i]),
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text('Eliminar'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: onHideAssignments,
+            icon: const Icon(Icons.expand_less),
+            label: const Text('Ocultar'),
+          ),
+        ),
+      ],
     );
   }
 }
