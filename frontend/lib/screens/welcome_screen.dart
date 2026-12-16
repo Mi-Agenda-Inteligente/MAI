@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../widgets/pet.dart';
+import '../widgets/mascot.dart';
 
 // Pantalla de bienvenida que sale al iniciar sesión. La mascota saluda sola
 // y el botón de debajo lleva a la pantalla de siempre.

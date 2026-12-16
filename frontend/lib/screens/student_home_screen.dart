@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
-import '../widgets/pet.dart';
+import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'dining_room_classes_screen.dart';

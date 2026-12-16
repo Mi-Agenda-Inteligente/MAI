@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../widgets/pet.dart';
+import '../widgets/mascot.dart';
 
 // Colores de esta pantalla (locales, sin tocar la carpeta theme/).
 // Azul petróleo: apto para daltonismo y con mucho contraste con el blanco.
