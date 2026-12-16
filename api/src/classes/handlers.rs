@@ -44,19 +44,18 @@ fn map_db_error(error: repository::ClassDbError) -> StatusCode {
     get,
     path = "/class",
     summary = "Listar clases",
-    description = "Los administradores obtienen todas las clases. Los profesores solo obtienen las clases a las que pertenecen.",
+    description = "Los administradores y el resto de usuarios autenticados obtienen todas las clases. Los profesores solo obtienen las clases a las que pertenecen.",
     responses(
         (status = 200, body = [ClassResponse], description = "Listado de clases permitidas para el solicitante"),
-        (status = 401, description = "Falta autenticación"),
-        (status = 403, description = "El solicitante no es administrador ni profesor")
+        (status = 401, description = "Falta autenticación")
     ),
     security(("bearerAuth" = [])),
     tag = "class"
 )]
 /// Lista las clases visibles para el usuario autenticado.
 ///
-/// Los administradores reciben todas las clases; los profesores, únicamente
-/// aquellas a las que están asociados. Otros roles reciben `403 Forbidden`.
+/// Los administradores y los usuarios que no son profesores reciben todas las
+/// clases; los profesores, únicamente aquellas a las que están asociados.
 pub async fn list_classes(
     auth_session: AuthSession<Backend>,
     State(state): State<AppState>,
@@ -68,7 +67,7 @@ pub async fn list_classes(
     } else if has_role(&state, &user.id, UserRole::Profesor).await? {
         Some(user.id.as_str())
     } else {
-        return Err(StatusCode::FORBIDDEN);
+        None
     };
 
     let classes = repository::list_classes(&state.pool, professor_id)

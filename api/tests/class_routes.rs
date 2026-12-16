@@ -509,10 +509,23 @@ async fn class_member_routes_enforce_permissions_and_validate_batches_atomically
 }
 
 #[tokio::test]
-async fn only_admin_can_mutate_classes_and_non_admin_roles_cannot_list_them() {
+async fn only_admin_can_mutate_classes_and_authenticated_users_can_list_them() {
     let app = app().await;
     let admin = admin_token(&app).await;
     let student = student_token(&app).await;
+    assert_eq!(
+        send(
+            &app,
+            "POST",
+            "/users",
+            Some(&admin),
+            Some(r#"{"username":"familiar","password":"secret","role":"Familiar"}"#)
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let familiar = login_token(&app, "familiar", "secret").await;
 
     for (method, uri, body) in [
         ("POST", "/class", Some(r#"{"nombre":"No"}"#)),
@@ -526,13 +539,24 @@ async fn only_admin_can_mutate_classes_and_non_admin_roles_cannot_list_them() {
         );
     }
 
-    assert_eq!(
-        send(&app, "GET", "/class", Some(&student), None)
-            .await
-            .status(),
-        StatusCode::FORBIDDEN
-    );
+    for token in [&student, &familiar] {
+        let list = send(&app, "GET", "/class", Some(token), None).await;
+        assert_eq!(list.status(), StatusCode::OK);
+        let list: serde_json::Value =
+            serde_json::from_str(&common::response_text(list).await).unwrap();
+        assert_eq!(
+            list,
+            serde_json::json!([
+                {"id": 1, "nombre": "Primero"},
+                {"id": 2, "nombre": "Segundo"}
+            ])
+        );
+    }
 
+    assert_eq!(
+        send(&app, "GET", "/class", None, None).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
     assert_eq!(
         send(&app, "POST", "/class", None, Some(r#"{"nombre":"No"}"#))
             .await

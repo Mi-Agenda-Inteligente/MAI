@@ -179,6 +179,12 @@ fn openapi_document_is_serializable_and_contains_routes() {
         "#/components/schemas/ActivityTypeResponse"
     );
     for (path, method, summary) in [
+        ("/act/menu", "get", "Listado de menús de alumnos"),
+        (
+            "/act/menu/{id_alum}",
+            "post",
+            "Asignar tipo de menú a un alumno",
+        ),
         ("/act/menu/types", "get", "Listar tipos de menú"),
         ("/act/menu/types", "post", "Crear tipo de menú"),
         ("/act/menu/types/{id}", "post", "Actualizar tipo de menú"),
@@ -191,6 +197,23 @@ fn openapi_document_is_serializable_and_contains_routes() {
         );
         assert_eq!(operation["summary"], summary);
     }
+    assert_eq!(
+        json["paths"]["/act/menu"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+            ["items"]["$ref"],
+        "#/components/schemas/StudentMenuResponse"
+    );
+    assert_eq!(
+        json["paths"]["/act/menu/{id_alum}"]["post"]["requestBody"]["content"]["application/json"]
+            ["schema"]["$ref"],
+        "#/components/schemas/AssignStudentMenuRequest"
+    );
+    assert!(
+        json["components"]["schemas"]["StudentMenuResponse"]["properties"]["id_menu"].is_object()
+    );
+    assert_eq!(
+        json["paths"]["/act/menu"]["get"]["parameters"][0]["name"],
+        "clase"
+    );
     assert_eq!(
         json["paths"]["/act/menu/types"]["post"]["requestBody"]["content"]["application/json"]["schema"]
             ["$ref"],
