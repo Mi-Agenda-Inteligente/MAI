@@ -32,7 +32,7 @@ async fn insert_student_menu(pool: &sqlx::SqlitePool, id: &str, menu: &str) {
 #[tokio::test]
 async fn listing_student_menus_requires_authentication() {
     let app = app().await;
-    let response = send(&app, "GET", "/act/menu", None, None).await;
+    let response = send(&app, "GET", "/act/comedor", None, None).await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
@@ -45,7 +45,7 @@ async fn admin_can_list_student_menus_with_alias_and_username_fallback() {
     insert_student_menu(&pool, "lucia-id", "sin gluten").await;
     insert_student_menu(&pool, "student-user", "basica").await;
 
-    let response = send(&app, "GET", "/act/menu", Some(&admin), None).await;
+    let response = send(&app, "GET", "/act/comedor", Some(&admin), None).await;
     assert_eq!(response.status(), StatusCode::OK);
     let menus: serde_json::Value =
         serde_json::from_str(&response_text(response).await).expect("menu list should be JSON");
@@ -81,7 +81,7 @@ async fn student_with_assigned_comedor_activity_can_list_student_menus() {
         StatusCode::CREATED
     );
 
-    let response = send(&app, "GET", "/act/menu", Some(&student), None).await;
+    let response = send(&app, "GET", "/act/comedor", Some(&student), None).await;
     assert_eq!(response.status(), StatusCode::OK);
     let menus: serde_json::Value =
         serde_json::from_str(&response_text(response).await).expect("menu list should be JSON");
@@ -101,7 +101,7 @@ async fn student_without_comedor_activity_cannot_list_student_menus() {
     insert_student_menu(&pool, "student-user", "basica").await;
 
     assert_eq!(
-        send(&app, "GET", "/act/menu", Some(&student), None)
+        send(&app, "GET", "/act/comedor", Some(&student), None)
             .await
             .status(),
         StatusCode::FORBIDDEN
@@ -122,7 +122,7 @@ async fn student_without_comedor_activity_cannot_list_student_menus() {
         StatusCode::CREATED
     );
     assert_eq!(
-        send(&app, "GET", "/act/menu", Some(&student), None)
+        send(&app, "GET", "/act/comedor", Some(&student), None)
             .await
             .status(),
         StatusCode::FORBIDDEN
@@ -148,7 +148,7 @@ async fn non_admin_non_student_cannot_list_student_menus() {
     let familiar = login_token(&app, "familiar", "secret").await;
 
     assert_eq!(
-        send(&app, "GET", "/act/menu", Some(&familiar), None)
+        send(&app, "GET", "/act/comedor", Some(&familiar), None)
             .await
             .status(),
         StatusCode::FORBIDDEN
@@ -164,7 +164,7 @@ async fn admin_can_assign_and_update_a_student_menu() {
         send(
             &app,
             "POST",
-            "/act/menu/student-user",
+            "/act/comedor/student-user",
             Some(&admin),
             Some(r#"{"id_menu":" basica "}"#)
         )
@@ -173,7 +173,7 @@ async fn admin_can_assign_and_update_a_student_menu() {
         StatusCode::NO_CONTENT
     );
 
-    let menus = send(&app, "GET", "/act/menu", Some(&admin), None).await;
+    let menus = send(&app, "GET", "/act/comedor", Some(&admin), None).await;
     let menus: serde_json::Value =
         serde_json::from_str(&response_text(menus).await).expect("menu list should be JSON");
     assert_eq!(
@@ -187,7 +187,7 @@ async fn admin_can_assign_and_update_a_student_menu() {
         send(
             &app,
             "POST",
-            "/act/menu/student-user",
+            "/act/comedor/student-user",
             Some(&admin),
             Some(r#"{"id_menu":"sin gluten"}"#)
         )
@@ -196,7 +196,7 @@ async fn admin_can_assign_and_update_a_student_menu() {
         StatusCode::NO_CONTENT
     );
 
-    let menus = send(&app, "GET", "/act/menu", Some(&admin), None).await;
+    let menus = send(&app, "GET", "/act/comedor", Some(&admin), None).await;
     let menus: serde_json::Value =
         serde_json::from_str(&response_text(menus).await).expect("menu list should be JSON");
     assert_eq!(
@@ -235,7 +235,7 @@ async fn assigning_a_student_menu_requires_admin_and_validates_input() {
         send(
             &app,
             "POST",
-            "/act/menu/student-user",
+            "/act/comedor/student-user",
             None,
             Some(r#"{"id_menu":"basica"}"#)
         )
@@ -248,7 +248,7 @@ async fn assigning_a_student_menu_requires_admin_and_validates_input() {
             send(
                 &app,
                 "POST",
-                "/act/menu/student-user",
+                "/act/comedor/student-user",
                 Some(token),
                 Some(r#"{"id_menu":"basica"}"#)
             )
@@ -260,27 +260,27 @@ async fn assigning_a_student_menu_requires_admin_and_validates_input() {
 
     for (uri, body, expected) in [
         (
-            "/act/menu/student-user",
+            "/act/comedor/student-user",
             r#"{"id_menu":"   "}"#,
             StatusCode::BAD_REQUEST,
         ),
         (
-            "/act/menu/student-user",
+            "/act/comedor/student-user",
             r#"{"id_menu":"missing"}"#,
             StatusCode::UNPROCESSABLE_ENTITY,
         ),
         (
-            "/act/menu/student-user",
+            "/act/comedor/student-user",
             r#"{}"#,
             StatusCode::UNPROCESSABLE_ENTITY,
         ),
         (
-            "/act/menu/missing",
+            "/act/comedor/missing",
             r#"{"id_menu":"basica"}"#,
             StatusCode::NOT_FOUND,
         ),
         (
-            "/act/menu/admin-user",
+            "/act/comedor/admin-user",
             r#"{"id_menu":"basica"}"#,
             StatusCode::NOT_FOUND,
         ),
@@ -313,7 +313,7 @@ async fn student_menus_can_be_filtered_by_class() {
         .await
         .expect("class membership should be inserted");
 
-    let class_one = send(&app, "GET", "/act/menu?clase=1", Some(&admin), None).await;
+    let class_one = send(&app, "GET", "/act/comedor?clase=1", Some(&admin), None).await;
     assert_eq!(class_one.status(), StatusCode::OK);
     let class_one: serde_json::Value =
         serde_json::from_str(&response_text(class_one).await).expect("menu list should be JSON");
@@ -324,7 +324,7 @@ async fn student_menus_can_be_filtered_by_class() {
         ])
     );
 
-    let class_two = send(&app, "GET", "/act/menu?clase=2", Some(&admin), None).await;
+    let class_two = send(&app, "GET", "/act/comedor?clase=2", Some(&admin), None).await;
     assert_eq!(class_two.status(), StatusCode::OK);
     let class_two: serde_json::Value =
         serde_json::from_str(&response_text(class_two).await).expect("menu list should be JSON");
@@ -335,14 +335,14 @@ async fn student_menus_can_be_filtered_by_class() {
         ])
     );
 
-    let missing_class = send(&app, "GET", "/act/menu?clase=999", Some(&admin), None).await;
+    let missing_class = send(&app, "GET", "/act/comedor?clase=999", Some(&admin), None).await;
     assert_eq!(missing_class.status(), StatusCode::OK);
     let missing_class: serde_json::Value =
         serde_json::from_str(&response_text(missing_class).await)
             .expect("menu list should be JSON");
     assert_eq!(missing_class, serde_json::json!([]));
 
-    let all = send(&app, "GET", "/act/menu", Some(&admin), None).await;
+    let all = send(&app, "GET", "/act/comedor", Some(&admin), None).await;
     assert_eq!(all.status(), StatusCode::OK);
     let all: serde_json::Value =
         serde_json::from_str(&response_text(all).await).expect("menu list should be JSON");
@@ -379,7 +379,7 @@ async fn student_with_comedor_activity_can_assign_and_update_student_menu() {
         send(
             &app,
             "POST",
-            "/act/menu/lucia-id",
+            "/act/comedor/lucia-id",
             Some(&student),
             Some(r#"{"id_menu":"basica"}"#)
         )
@@ -391,7 +391,7 @@ async fn student_with_comedor_activity_can_assign_and_update_student_menu() {
         send(
             &app,
             "POST",
-            "/act/menu/lucia-id",
+            "/act/comedor/lucia-id",
             Some(&student),
             Some(r#"{"id_menu":"sin gluten"}"#)
         )
@@ -400,7 +400,7 @@ async fn student_with_comedor_activity_can_assign_and_update_student_menu() {
         StatusCode::NO_CONTENT
     );
 
-    let menus = send(&app, "GET", "/act/menu?clase=2", Some(&student), None).await;
+    let menus = send(&app, "GET", "/act/comedor?clase=2", Some(&student), None).await;
     assert_eq!(menus.status(), StatusCode::OK);
     let menus: serde_json::Value =
         serde_json::from_str(&response_text(menus).await).expect("menu list should be JSON");

@@ -9,7 +9,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     AppState,
     auth::{access::require_admin, backend::Backend},
-    db::menu::types as repository,
+    db::comedor::types as repository,
 };
 
 use super::dto::{MenuTypeRequest, MenuTypeResponse};
@@ -40,7 +40,7 @@ fn map_db_error(error: repository::MenuTypeDbError) -> StatusCode {
     responses(
         (status = 200, body = [MenuTypeResponse], description = "Listado de tipos de menú")
     ),
-    tag = "menu-types"
+    tag = "comedor"
 )]
 /// Lista todos los tipos de menú.
 ///
@@ -71,7 +71,7 @@ pub async fn list_menu_types(
         (status = 409, description = "Ya existe un tipo de menú con ese identificador")
     ),
     security(("bearerAuth" = [])),
-    tag = "menu-types"
+    tag = "comedor"
 )]
 /// Crea un tipo de menú.
 ///
@@ -114,7 +114,7 @@ pub async fn create_menu_type(
         (status = 409, description = "Ya existe un tipo de menú con el identificador nuevo")
     ),
     security(("bearerAuth" = [])),
-    tag = "menu-types"
+    tag = "comedor"
 )]
 /// Cambia el identificador de un tipo de menú.
 ///
@@ -153,7 +153,7 @@ pub async fn update_menu_type(
         (status = 409, description = "El tipo de menú está asignado a algún alumno")
     ),
     security(("bearerAuth" = [])),
-    tag = "menu-types"
+    tag = "comedor"
 )]
 /// Elimina un tipo de menú por su identificador.
 ///

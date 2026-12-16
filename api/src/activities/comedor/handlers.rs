@@ -6,12 +6,9 @@ use axum::{
 use axum_login::AuthSession;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{
-    AppState,
-    auth::{UserRole, access::has_role, backend::Backend},
-    db::menu::students as repository,
-};
+use crate::{AppState, auth::backend::Backend, db::comedor as repository};
 
+use super::access::ensure_comedor_access;
 use super::dto::{AssignStudentMenuRequest, StudentMenuQuery, StudentMenuResponse};
 
 fn response(student_menu: repository::StudentMenuRecord) -> StudentMenuResponse {
@@ -30,26 +27,9 @@ fn map_db_error(error: repository::StudentMenuDbError) -> StatusCode {
     }
 }
 
-/// Comprueba que el actor puede consultar y modificar menús de alumnos.
-///
-/// Pueden hacerlo los administradores y los alumnos que tengan asignada alguna
-/// actividad del tipo `comedor`.
-async fn ensure_menu_access(state: &AppState, actor_id: &str) -> Result<(), StatusCode> {
-    if has_role(state, actor_id, UserRole::Admin).await? {
-        return Ok(());
-    }
-    if repository::student_has_comedor_activity(&state.pool, actor_id)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    {
-        return Ok(());
-    }
-    Err(StatusCode::FORBIDDEN)
-}
-
 #[utoipa::path(
     get,
-    path = "/act/menu",
+    path = "/act/comedor",
     summary = "Listado de menús de alumnos",
     description = "Devuelve todos los alumnos con su tipo de menú asignado, o null si no tienen ninguno, junto con su alias o nombre de usuario. Se puede filtrar opcionalmente por clase mediante clase. Solo pueden consultarlo los administradores y los alumnos que tengan asignada una actividad del tipo comedor.",
     params(StudentMenuQuery),
@@ -59,7 +39,7 @@ async fn ensure_menu_access(state: &AppState, actor_id: &str) -> Result<(), Stat
         (status = 403, description = "El solicitante no es administrador ni tiene asignada una actividad del tipo comedor")
     ),
     security(("bearerAuth" = [])),
-    tag = "menu"
+    tag = "comedor"
 )]
 /// Lista los menús de los alumnos.
 ///
@@ -73,7 +53,7 @@ pub async fn list_student_menus(
     Query(filter): Query<StudentMenuQuery>,
 ) -> Result<Json<Vec<StudentMenuResponse>>, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_menu_access(&state, &actor.id).await?;
+    ensure_comedor_access(&state, &actor.id).await?;
 
     let student_menus = repository::list_student_menus(&state.pool, filter.clase)
         .await
@@ -86,7 +66,7 @@ pub async fn list_student_menus(
 
 #[utoipa::path(
     post,
-    path = "/act/menu/{id_alum}",
+    path = "/act/comedor/{id_alum}",
     summary = "Asignar tipo de menú a un alumno",
     description = "Asigna o actualiza el tipo de menú de un alumno. Pueden hacerlo los administradores y los alumnos que tengan asignada una actividad del tipo comedor.",
     params(("id_alum" = String, Path, description = "Identificador del alumno")),
@@ -100,7 +80,7 @@ pub async fn list_student_menus(
         (status = 422, description = "No existe un tipo de menú con ese identificador")
     ),
     security(("bearerAuth" = [])),
-    tag = "menu"
+    tag = "comedor"
 )]
 /// Asigna o actualiza el tipo de menú de un alumno.
 ///
@@ -114,7 +94,7 @@ pub async fn assign_student_menu(
     Json(request): Json<AssignStudentMenuRequest>,
 ) -> Result<StatusCode, StatusCode> {
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
-    ensure_menu_access(&state, &actor.id).await?;
+    ensure_comedor_access(&state, &actor.id).await?;
 
     let menu_id = request.id_menu.trim();
     if menu_id.is_empty() {

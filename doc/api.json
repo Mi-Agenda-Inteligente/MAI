@@ -98,10 +98,10 @@
         ]
       }
     },
-    "/act/menu": {
+    "/act/comedor": {
       "get": {
         "tags": [
-          "menu"
+          "comedor"
         ],
         "summary": "Listado de menús de alumnos",
         "description": "Devuelve todos los alumnos con su tipo de menú asignado, o null si no tienen ninguno, junto con su alias o nombre de usuario. Se puede filtrar opcionalmente por clase mediante clase. Solo pueden consultarlo los administradores y los alumnos que tengan asignada una actividad del tipo comedor.",
@@ -146,10 +146,114 @@
         ]
       }
     },
+    "/act/comedor/{id_alum}": {
+      "post": {
+        "tags": [
+          "comedor"
+        ],
+        "summary": "Asignar tipo de menú a un alumno",
+        "description": "Asigna o actualiza el tipo de menú de un alumno. Pueden hacerlo los administradores y los alumnos que tengan asignada una actividad del tipo comedor.",
+        "operationId": "assign_student_menu",
+        "parameters": [
+          {
+            "name": "id_alum",
+            "in": "path",
+            "description": "Identificador del alumno",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignStudentMenuRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Tipo de menú asignado"
+          },
+          "400": {
+            "description": "El identificador del tipo de menú está vacío"
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador ni tiene asignada una actividad del tipo comedor"
+          },
+          "404": {
+            "description": "No existe un alumno con ese identificador"
+          },
+          "422": {
+            "description": "No existe un tipo de menú con ese identificador"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/act/menu": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Listado de menús entregados",
+        "description": "Devuelve todos los alumnos con el estado de entrega de su menú, o null si no hay registro, junto con su alias o nombre de usuario. Se puede filtrar opcionalmente por clase mediante clase. Solo pueden consultarlo los administradores y los alumnos que tengan asignada una actividad del tipo menu.",
+        "operationId": "list_delivered_menus",
+        "parameters": [
+          {
+            "name": "clase",
+            "in": "query",
+            "description": "Si se indica, solo se devuelven los alumnos pertenecientes a esa clase.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Listado de menús entregados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudentDeliveredMenuResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta autenticación"
+          },
+          "403": {
+            "description": "El solicitante no es administrador ni tiene asignada una actividad del tipo menu"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/act/menu/types": {
       "get": {
         "tags": [
-          "menu-types"
+          "comedor"
         ],
         "summary": "Listar tipos de menú",
         "description": "Devuelve todos los tipos de menú ordenados por identificador. Cualquier usuario puede consultarlos.",
@@ -172,7 +276,7 @@
       },
       "post": {
         "tags": [
-          "menu-types"
+          "comedor"
         ],
         "summary": "Crear tipo de menú",
         "description": "Crea un tipo de menú con el identificador indicado. Solo los administradores pueden crear tipos; el identificador debe ser no vacío y único.",
@@ -221,7 +325,7 @@
     "/act/menu/types/{id}": {
       "post": {
         "tags": [
-          "menu-types"
+          "comedor"
         ],
         "summary": "Actualizar tipo de menú",
         "description": "Cambia el identificador de un tipo de menú. Solo los administradores pueden hacerlo; el identificador nuevo debe ser no vacío y único. Los alumnos que tenían asignado el tipo anterior pasan a tener el nuevo.",
@@ -275,7 +379,7 @@
       },
       "delete": {
         "tags": [
-          "menu-types"
+          "comedor"
         ],
         "summary": "Eliminar tipo de menú",
         "description": "Elimina un tipo de menú que no esté asignado a ningún alumno. Solo los administradores pueden hacerlo.",
@@ -320,9 +424,9 @@
         "tags": [
           "menu"
         ],
-        "summary": "Asignar tipo de menú a un alumno",
-        "description": "Asigna o actualiza el tipo de menú de un alumno. Pueden hacerlo los administradores y los alumnos que tengan asignada una actividad del tipo comedor.",
-        "operationId": "assign_student_menu",
+        "summary": "Registrar entrega de menú a un alumno",
+        "description": "Crea o actualiza el estado de entrega del menú de un alumno. Pueden hacerlo los administradores y los alumnos que tengan asignada una actividad del tipo menu.",
+        "operationId": "set_delivered_menu",
         "parameters": [
           {
             "name": "id_alum",
@@ -338,7 +442,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AssignStudentMenuRequest"
+                "$ref": "#/components/schemas/SetDeliveredMenuRequest"
               }
             }
           },
@@ -346,22 +450,19 @@
         },
         "responses": {
           "204": {
-            "description": "Tipo de menú asignado"
-          },
-          "400": {
-            "description": "El identificador del tipo de menú está vacío"
+            "description": "Estado de entrega guardado"
           },
           "401": {
             "description": "Falta autenticación"
           },
           "403": {
-            "description": "El solicitante no es administrador ni tiene asignada una actividad del tipo comedor"
+            "description": "El solicitante no es administrador ni tiene asignada una actividad del tipo menu"
           },
           "404": {
             "description": "No existe un alumno con ese identificador"
           },
           "422": {
-            "description": "No existe un tipo de menú con ese identificador"
+            "description": "El cuerpo no indica si el menú está entregado"
           }
         },
         "security": [
@@ -3316,6 +3417,44 @@
               "format": "int32",
               "minimum": 0
             }
+          }
+        }
+      },
+      "SetDeliveredMenuRequest": {
+        "type": "object",
+        "description": "Estado de entrega que se quiere guardar para un alumno.",
+        "required": [
+          "entregado"
+        ],
+        "properties": {
+          "entregado": {
+            "type": "boolean",
+            "description": "Indica si el menú está entregado."
+          }
+        }
+      },
+      "StudentDeliveredMenuResponse": {
+        "type": "object",
+        "description": "Estado de entrega del menú de un alumno.",
+        "required": [
+          "id_alum",
+          "alias"
+        ],
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Alias del alumno, o su nombre de usuario si no tiene alias."
+          },
+          "entregado": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Indica si el menú se ha entregado al alumno, o `null` si no hay registro."
+          },
+          "id_alum": {
+            "type": "string",
+            "description": "Identificador del alumno."
           }
         }
       },

@@ -1,12 +1,13 @@
-//! Gestión de menús.
+//! Gestión de menús entregados.
 
-pub mod students;
-pub mod types;
+pub mod delivered;
+
+mod access;
 
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::AppState;
 
 pub fn router() -> OpenApiRouter<AppState> {
-    types::router().merge(students::router())
+    delivered::router()
 }

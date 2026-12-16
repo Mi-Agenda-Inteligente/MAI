@@ -1,7 +1,8 @@
 mod common;
 
-use api::db::menu::students::{
-    StudentMenuDbError, assign_student_menu, list_student_menus, student_has_comedor_activity,
+use api::db::{
+    activity::student_has_activity_type,
+    comedor::{StudentMenuDbError, assign_student_menu, list_student_menus},
 };
 use common::database;
 
@@ -99,7 +100,7 @@ async fn comedor_activity_check_only_matches_assigned_comedor_activities() {
     add_student(&pool, "other", "other-user", None).await;
 
     assert!(
-        !student_has_comedor_activity(&pool, "student")
+        !student_has_activity_type(&pool, "student", "comedor")
             .await
             .expect("check should succeed")
     );
@@ -121,7 +122,7 @@ async fn comedor_activity_check_only_matches_assigned_comedor_activities() {
     .await
     .expect("activity link should be inserted");
     assert!(
-        !student_has_comedor_activity(&pool, "student")
+        !student_has_activity_type(&pool, "student", "comedor")
             .await
             .expect("check should succeed")
     );
@@ -143,7 +144,7 @@ async fn comedor_activity_check_only_matches_assigned_comedor_activities() {
     .await
     .expect("activity link should be inserted");
     assert!(
-        !student_has_comedor_activity(&pool, "student")
+        !student_has_activity_type(&pool, "student", "comedor")
             .await
             .expect("check should succeed")
     );
@@ -157,7 +158,73 @@ async fn comedor_activity_check_only_matches_assigned_comedor_activities() {
     .await
     .expect("activity link should be inserted");
     assert!(
-        student_has_comedor_activity(&pool, "student")
+        student_has_activity_type(&pool, "student", "comedor")
+            .await
+            .expect("check should succeed")
+    );
+}
+
+#[tokio::test]
+async fn menu_activity_check_only_matches_assigned_menu_activities() {
+    let pool = database().await;
+    add_student(&pool, "student", "student-user", None).await;
+    add_student(&pool, "other", "other-user", None).await;
+
+    assert!(
+        !student_has_activity_type(&pool, "student", "menu")
+            .await
+            .expect("check should succeed")
+    );
+
+    for (activity_type, assigned_to) in [("comedor", "student"), ("menu", "other")] {
+        let activity = sqlx::query(
+            "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin)
+             VALUES (?, '2026-12-01T10:00:00', '2026-12-01T11:00:00')",
+        )
+        .bind(activity_type)
+        .execute(&pool)
+        .await
+        .expect("activity should be inserted")
+        .last_insert_rowid();
+        sqlx::query(
+            "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
+             VALUES (?, ?, FALSE)",
+        )
+        .bind(assigned_to)
+        .bind(activity)
+        .execute(&pool)
+        .await
+        .expect("activity link should be inserted");
+        assert!(
+            !student_has_activity_type(&pool, "student", "menu")
+                .await
+                .expect("check should succeed")
+        );
+    }
+
+    let menu = sqlx::query(
+        "INSERT INTO Actividad (idTipo, FechaInicio, FechaFin)
+         VALUES ('menu', '2026-12-02T10:00:00', '2026-12-02T11:00:00')",
+    )
+    .execute(&pool)
+    .await
+    .expect("activity should be inserted")
+    .last_insert_rowid();
+    sqlx::query(
+        "INSERT INTO Alumno_Completa_Actividad (idAlum, idActividad, completa)
+         VALUES ('student', ?, FALSE)",
+    )
+    .bind(menu)
+    .execute(&pool)
+    .await
+    .expect("activity link should be inserted");
+    assert!(
+        student_has_activity_type(&pool, "student", "menu")
+            .await
+            .expect("check should succeed")
+    );
+    assert!(
+        student_has_activity_type(&pool, "student", "comedor")
             .await
             .expect("check should succeed")
     );

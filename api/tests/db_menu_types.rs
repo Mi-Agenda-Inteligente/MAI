@@ -1,6 +1,6 @@
 mod common;
 
-use api::db::menu::types::{
+use api::db::comedor::types::{
     MenuTypeDbError, create_menu_type, delete_menu_type, get_menu_type, list_menu_types,
     rename_menu_type,
 };

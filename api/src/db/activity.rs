@@ -756,3 +756,23 @@ async fn delete_activity_row(
         .await?;
     Ok(())
 }
+
+/// Indica si el alumno tiene asignada alguna actividad de un tipo concreto.
+pub async fn student_has_activity_type(
+    pool: &SqlitePool,
+    student_id: &str,
+    activity_type: &str,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS(
+            SELECT 1
+            FROM Alumno_Completa_Actividad aca
+            JOIN Actividad a ON a.idActividad = aca.idActividad
+            WHERE aca.idAlum = ? AND a.idTipo = ?
+        )",
+    )
+    .bind(student_id)
+    .bind(activity_type)
+    .fetch_one(pool)
+    .await
+}

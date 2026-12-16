@@ -1,6 +1,8 @@
 use sqlx::SqlitePool;
 use thiserror::Error;
 
+pub mod types;
+
 /// Alumno junto con su menú asignado (si tiene) y su alias.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudentMenuRecord {
@@ -100,22 +102,4 @@ pub async fn assign_student_menu(
 
     transaction.commit().await?;
     Ok(())
-}
-
-/// Indica si el alumno tiene asignada alguna actividad de tipo `comedor`.
-pub async fn student_has_comedor_activity(
-    pool: &SqlitePool,
-    student_id: &str,
-) -> sqlx::Result<bool> {
-    sqlx::query_scalar(
-        "SELECT EXISTS(
-            SELECT 1
-            FROM Alumno_Completa_Actividad aca
-            JOIN Actividad a ON a.idActividad = aca.idActividad
-            WHERE aca.idAlum = ? AND a.idTipo = 'comedor'
-        )",
-    )
-    .bind(student_id)
-    .fetch_one(pool)
-    .await
 }

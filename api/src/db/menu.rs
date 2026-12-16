@@ -1,4 +1,3 @@
-//! Repositorio de menús.
+//! Repositorio de menús entregados.
 
-pub mod students;
-pub mod types;
+pub mod delivered;
