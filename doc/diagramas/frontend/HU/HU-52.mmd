@@ -1,68 +1,78 @@
 sequenceDiagram
-    title "HU-52: Ver actividades"
-    actor U as Usuario (Alumno, Tutor o Admin)
+    title "HU-52: Ver actividades según el rol"
+    actor U as Usuario (Alumno, Tutor o Administradora)
+    participant R as GoRouter
     participant AS as ActivitiesScreen
     participant S as Session
-    participant AF as ActivityFormScreen
     participant AC as ApiClient
+    participant C as ActivityCard
+    participant AF as ActivityFormScreen
 
-    alt Alumno
-        U->>AS: entrar en ActivitiesScreen sin parámetros
-        activate AS
-        AS->>S: user.id como studentId
-        activate S
-    else Tutor
-        U->>AS: irAAcividadesDelAlumno(id)
-        activate AS
+    alt Alumno (vista propia: ActivitiesScreen sin parámetros)
+        U->>AS: abre /activities (ruta fuera del StudentShell)
+        Note over U,R: La barra inferior del alumno no tiene acceso directo:<br/>se llega por URL o navegación interna.
+        AS->>S: _studentId = session.user.id
+        Note over AS: _studentView = true (studentName == null).<br/>Muestra pestañas \"Actuales\" y \"Tareas completadas\".
+    else Tutor (profesor o familiar)
+        U->>AS: TutorHomeScreen \"Tareas\" -> go('/tutor/students/:id/activities', extra: username)
+        R-->>AS: ActivitiesScreen(studentId, studentName)
+        Note over AS: _studentView = false (staffView). Muestra todas<br/>las actividades (pendientes y hechas), sin pestañas.
     else Administradora
-        U->>AS: irAAcividadesDelAlumnoAdmin(id)
-        activate AS
+        U->>AS: UsersListScreen botón \"Tareas\" -> go('/admin/users/:id/activities', extra: username)
+        R-->>AS: ActivitiesScreen(studentId, studentName)
+        Note over AS: _studentView = false (staffView).
     end
+
+    AS->>AS: initState() -> _load()
     AS->>AC: getActivities(studentId)
-    activate AC
-    AC-->>AS: lista JSON
-    deactivate AC
-    alt Error
-        AS-->>U: Mensaje y botón "Reintentar"
-    else OK
-        AS->>AS: Activity.fromJson y sort()
-        AS-->>U: Tarjetas con título, fecha y horas
+    AC-->>AS: actividades individuales
+    opt El alumno tiene clases
+        AS->>AC: (staffView) getUser(studentId) -> classes<br/>(studentView) session.user.classes
+        AS->>AC: getClasses()
+        AC-->>AS: [{id, nombre}]
+        loop clase cuyo nombre coincide (classKey)
+            AS->>AC: getClassActivities(classId)
+            AC-->>AS: tareas de la clase
+            AS->>AS: Activity.fromJson(...).copyWith(classId: classId) y putIfAbsent por id
+        end
     end
-    deactivate AS
+    AS->>AS: _activities = byId.values.toList()..sort()
 
-    opt Marcar como hecha (solo en la app)
-        U->>AS: Pulsa el check
-        activate AS
-        AS->>AS: _markDone(): copyWith(done: true)
-        AS-->>U: Snackbar "¡Bien hecho!"
-        deactivate AS
+    alt Error de carga
+        AC-->>AS: ApiException(statusCode: 401)
+        AS->>S: logout() y el router vuelve a /login
+    else Otro error
+        AC-->>AS: ApiException / excepción
+        AS-->>U: mensaje de error y botón \"Reintentar\" (_load)
+    else Carga correcta en vista alumno
+        AS->>AS: _visibleActivities = actividades !done
+        AS-->>U: pestaña actual con ActivityCard(showText, showPictograms)
+        opt Actividad de comedor (isDiningRoomTask)
+            U->>AS: pulsa \"Anotar\"
+            AS->>AS: _openDiningRoom(activity) -> push DiningRoomClassesScreen
+        end
+    else Carga correcta en vista staff
+        AS-->>U: lista de todas las actividades (showText=true, showPictograms=false)
     end
 
-    opt Borrar
-        U->>AS: Pulsa la X
-        activate AS
-        AS->>AS: _confirmDelete() con diálogo
-        AS->>AC: deleteActivity(studentId, id)
-        activate AC
-        AC-->>AS: 204
-        deactivate AC
-        AS-->>U: Desaparece de la lista
-        deactivate AS
-    end
-
-    opt Modificar
-        Note over AS,AF: El formulario ya soporta edición pero ActivityCard no tiene botón de editar desde la UI
-        AS->>AF: abrirFormularioEdicionActividad(studentId, activity)
-        activate AF
-        AF->>AF: initState rellena descripción, fecha y horas
-        U->>AF: Cambia los datos y guarda
-        AF->>AF: _save()
-        AF->>AC: updateActivity(studentId, activity.id, fecha, inicio, fin, descripcion)
-        activate AC
-        AC-->>AF: actividad actualizada
-        deactivate AC
-        AF->>AS: pop(true) y recarga
-        activate AS
-        deactivate AF
-        deactivate AS
+    opt Acciones sobre una tarjeta
+        U->>C: pulsa check (onDone)
+        C->>AS: _markDone(activity)
+        Note over AS,C: Alumno: pide confirmación y muestra celebración (HU-23).<br/>Staff: marca directo y muestra SnackBar \"¡Bien hecho!\".
+        opt Editar (solo individual y no tarea del centro)
+            U->>C: pulsa el lápiz (onEdit)
+            C->>AS: _editActivity(activity)
+            AS->>R: push('/activities/form', extra: ActivityFormArgs(studentId, activity))
+            R-->>AF: ActivityFormScreen
+            U->>AF: cambia datos y guarda (_save)
+            AF->>AC: updateActivity(studentId, activity.id, ...)
+            AC-->>AF: 2xx
+            AF->>R: pop(true)
+            R-->>AS: saved == true -> _load()
+        end
+        opt Eliminar (individual, o tarea del centro solo para staff)
+            U->>C: pulsa la X (onDelete)
+            C->>AS: _confirmDelete(activity)
+            Note over AS: Alumno: askStudentToDiscard y SnackBar rojo<br/>\"Actividad eliminada\". Staff: AlertDialog \"¿Seguro que<br/>quieres eliminar esta actividad?\" con Cancelar/Eliminar.
+        end
     end

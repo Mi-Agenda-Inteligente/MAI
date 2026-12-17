@@ -1,0 +1,126 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class AssignCenterTaskScheduleScreen {
+        +task
+        +student
+        +createState()
+    }
+
+    class _AssignCenterTaskScheduleScreenState {
+        -_multiDay
+        -_saving
+        -_singleDate
+        -_selectedDays
+        -_displayedMonth
+        -_start
+        -_end
+        -_error
+        +_dayOnly(d)
+        +initState()
+        +_minutes(t)
+        +_toggleDay(day)
+        +_assign()
+        +build()
+    }
+
+    class _MultiDayCalendar {
+        +month
+        +selectedDays
+        +onMonthChanged
+        +onDayToggled
+        -_monthNames
+        -_weekDays
+        +build()
+        +_buildCell()
+    }
+
+    class _DigitalTimeField {
+        +label
+        +value
+        +onChanged
+        +createState()
+    }
+
+    class _DigitalTimeFieldState {
+        -_hFocus
+        -_mFocus
+        -_h
+        -_m
+        +_two(n)
+        +initState()
+        +didUpdateWidget(old)
+        +dispose()
+        +_stepHour(delta)
+        +_stepMinute(delta)
+        +build()
+        +_digitColumn()
+    }
+
+    class _MaxValueFormatter {
+        +max
+        +formatEditUpdate(oldValue, newValue)
+    }
+
+    class CenterTaskType {
+        <<enumeration>>
+        +reprography
+        +diningRoom
+        +monthlyMenu
+        +visitGuide
+        +title
+        +pictoKeyword
+        +description
+        +icon
+    }
+
+    class AppUser {
+        +id
+        +username
+    }
+
+    class Activity {
+        +id
+        +title
+        +description
+        +isCenterTask
+        +encodeText(title, description, isCenterTask?)
+    }
+
+    class TaskArasaacIds {
+        +of(keyword)
+    }
+
+    class ApiClient {
+        +createActivity(studentId, pictogramas, start, end, description?)
+        +formatApiDateTime(date, hour, minute)
+        +formatDate(date)
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    AssignCenterTaskScheduleScreen ..> _AssignCenterTaskScheduleScreenState : createState
+    AssignCenterTaskScheduleScreen --> CenterTaskType : task
+    AssignCenterTaskScheduleScreen --> AppUser : student
+    _AssignCenterTaskScheduleScreenState *-- _MultiDayCalendar : varios días
+    _AssignCenterTaskScheduleScreenState *-- _DigitalTimeField : inicio / fin
+    _AssignCenterTaskScheduleScreenState ..> _MaxValueFormatter : _DigitalTimeField
+    _AssignCenterTaskScheduleScreenState ..> Session : api / logout
+    _AssignCenterTaskScheduleScreenState ..> ApiClient : createActivity / formatApiDateTime
+    _AssignCenterTaskScheduleScreenState ..> Activity : encodeText
+    _AssignCenterTaskScheduleScreenState ..> TaskArasaacIds : of(task.pictoKeyword)
+    _AssignCenterTaskScheduleScreenState *-- AppBackButton
+    _DigitalTimeField ..> _DigitalTimeFieldState : createState
+    _MultiDayCalendar ..> ApiClient : formatDate

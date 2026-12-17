@@ -1,0 +1,39 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class Pet {
+        +size
+        +semanticLabel
+        +animation
+        +autoPlay
+        +lessStimuli
+        +greeting
+        +animations
+        +createState()
+    }
+
+    class _PetState {
+        -_random
+        -_bytes
+        -_frame
+        -_rest
+        -_playing
+        +_paths
+        +_isReducedMotion(context, listen?)
+        +initState()
+        +_load()
+        +_safe(d)
+        +_play()
+        +build()
+    }
+
+    class Session {
+        +lessStimuli
+    }
+
+    Pet ..> _PetState : createState
+    _PetState ..> Session : _isReducedMotion

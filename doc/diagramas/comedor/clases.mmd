@@ -1,0 +1,145 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    namespace activities.comedor.dto {
+        class StudentMenuResponse {
+            +String id_alum
+            +Option~String~ id_menu
+            +String alias
+        }
+
+        class StudentMenuQuery {
+            +Option~i64~ clase
+        }
+
+        class AssignStudentMenuRequest {
+            +String id_menu
+        }
+    }
+
+    namespace activities.comedor.handlers {
+        class ComedorHandlers {
+            <<module>>
+            +list_student_menus(&AppState, StudentMenuQuery) Result
+            +assign_student_menu(&AppState, String, AssignStudentMenuRequest) Result
+            -map_db_error(StudentMenuDbError) StatusCode
+        }
+    }
+
+    namespace activities.comedor.access {
+        class ComedorAccess {
+            <<module>>
+            +ensure_comedor_access(&AppState, &str) Result
+        }
+    }
+
+    namespace activities.comedor.types.dto {
+        class MenuTypeResponse {
+            +String id
+        }
+
+        class MenuTypeRequest {
+            +String id
+        }
+    }
+
+    namespace activities.comedor.types.handlers {
+        class MenuTypeHandlers {
+            <<module>>
+            +list_menu_types(&AppState) Result
+            +create_menu_type(&AppState, MenuTypeRequest) Result
+            +update_menu_type(&AppState, String, MenuTypeRequest) Result
+            +delete_menu_type(&AppState, String) Result
+            -map_db_error(MenuTypeDbError) StatusCode
+        }
+    }
+
+    namespace db.comedor {
+        class ComedorDbModule {
+            <<module>>
+            +list_student_menus(&SqlitePool, Option~i64~) Result~Vec~StudentMenuRecord~~
+            +assign_student_menu(&SqlitePool, &str, &str) Result
+        }
+
+        class StudentMenuRecord {
+            +String id_alum
+            +Option~String~ id_menu
+            +String alias
+        }
+
+        class StudentMenuDbError {
+            <<enumeration>>
+            StudentNotFound
+            MenuTypeNotFound
+            Database
+        }
+    }
+
+    namespace db.comedor.types {
+        class MenuTypeDbModule {
+            <<module>>
+            +list_menu_types(&SqlitePool) Result~Vec~MenuTypeRecord~~
+            +get_menu_type(&SqlitePool, &str) Result~Option~MenuTypeRecord~~
+            +create_menu_type(&SqlitePool, &str) Result~MenuTypeRecord~
+            +rename_menu_type(&SqlitePool, &str, &str) Result
+            +delete_menu_type(&SqlitePool, &str) Result
+        }
+
+        class MenuTypeRecord {
+            +String id
+        }
+
+        class MenuTypeDbError {
+            <<enumeration>>
+            NotFound
+            AlreadyExists
+            InUse
+            Database
+        }
+    }
+
+    namespace db.activity {
+        class ActivityDbModule {
+            <<module>>
+            +student_has_activity_type(&SqlitePool, &str, &str) Result~bool~
+        }
+    }
+
+    class AppState {
+        +SqlitePool pool
+        +EncryptionKey encryption_key
+    }
+
+    class AuthAccess {
+        <<module>>
+        +has_role(&AppState, &str, UserRole) Result~bool~
+        +require_admin(&AppState, &str) Result
+    }
+
+    ComedorHandlers --> AppState
+    ComedorHandlers --> ComedorAccess
+    ComedorHandlers --> ComedorDbModule
+    ComedorHandlers ..> StudentMenuQuery
+    ComedorHandlers ..> AssignStudentMenuRequest
+    ComedorHandlers ..> StudentMenuResponse
+    ComedorHandlers ..> StudentMenuDbError
+
+    ComedorAccess --> AppState
+    ComedorAccess --> AuthAccess
+    ComedorAccess --> ActivityDbModule
+
+    MenuTypeHandlers --> AppState
+    MenuTypeHandlers --> AuthAccess
+    MenuTypeHandlers --> MenuTypeDbModule
+    MenuTypeHandlers ..> MenuTypeRequest
+    MenuTypeHandlers ..> MenuTypeResponse
+    MenuTypeHandlers ..> MenuTypeDbError
+
+    ComedorDbModule --> StudentMenuRecord
+    ComedorDbModule ..> StudentMenuDbError
+    MenuTypeDbModule --> MenuTypeRecord
+    MenuTypeDbModule ..> MenuTypeDbError

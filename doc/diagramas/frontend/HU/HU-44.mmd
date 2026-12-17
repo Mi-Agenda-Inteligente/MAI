@@ -2,31 +2,42 @@ sequenceDiagram
     title "HU-44: Administradora modifica los datos de un usuario"
     actor D as Administradora
     participant UL as UsersListScreen
+    participant R as GoRouter
     participant UE as UserEditScreen
     participant AC as ApiClient
 
-    D->>UL: pulsa editar en un usuario
-    UL->>UE: /admin/users/:id/edit
+    D->>UL: pulsa el lápiz de editar en un usuario
+    UL->>UE: context.push('/admin/users/:id/edit')
     UE->>AC: getUser(id)
-    AC-->>UE: datos actuales
-    D->>UE: modifica nombre, rol o clase
+    AC-->>UE: datos actuales (username, role, classes, opciones)
+    UE-->>D: formulario "Editar usuario"
+    Note over UE: Las clases ya no se editan aquí: se gestionan en la pantalla<br/>Clases (UsersListScreen -> _openClasses -> ClassesScreen).
+    D->>UE: cambia el nombre y/o el rol y pulsa "Guardar"
+    UE->>UE: _save(): valida y detecta usernameChanged / roleChanged
     alt Nombre repetido
-        UE->>AC: consulta usuarios con ese nombre
-        AC-->>UE: usuario existente
-        UE-->>D: muestra error
-    else Cambio válido
-        alt Rol distinto
-            UE->>AC: changeRole(id, nuevoRol, class?)
-            AC-->>UE: rol cambiado o error 422
+        UE->>AC: getUsers(username: username)
+        AC-->>UE: usuarios que contienen ese nombre
+        UE-->>D: "Ya existe un usuario con ese nombre. Prueba con otro."
+    else Datos válidos
+        opt Rol distinto
+            UE->>AC: changeRole(id, nuevoRol)
+            AC-->>UE: 2xx o 409 (último administrador) o 401/error
+            Note over UE,AC: Si cambia de rol, la API quita al usuario de todas sus clases.
         end
-        opt Nombre o datos modificados
-            UE->>AC: updateUser(id, username/class)
-            AC-->>UE: datos actualizados
+        opt Nombre distinto
+            UE->>AC: updateUser(id, username: username)
+            AC-->>UE: 2xx o error
         end
         alt Error
             UE-->>D: muestra el motivo
         else Guardado
-            UE->>UL: pop(true)
-            UL-->>D: recarga el listado
+            UE->>R: context.pop(true)
+            R-->>UL: saved = true
+            UL->>UL: SnackBar "Cambios guardados" + _load()
+            UL-->>D: listado actualizado
         end
+    end
+    opt Cambio de rol a Alumno
+        D->>UE: pulsa "Siguiente"
+        UE->>R: abre /admin/users/:id/edit/accessibility (ver HU-47)
     end

@@ -1,0 +1,46 @@
+sequenceDiagram
+    title "Flujo 02: Inicio del alumno (StudentHomeScreen)"
+    actor A as Alumno
+    participant SH as StudentHomeScreen
+    participant S as Session
+    participant AC as ApiClient
+    participant R as GoRouter
+    participant AG as AgendaScreen
+    participant DR as DiningRoomClassesScreen
+
+    SH->>SH: initState() -> _load()
+    SH->>S: _studentId = session.user.id
+    alt Sin usuario
+        SH-->>A: _error = \"No se ha podido saber de quién son las actividades.\"
+    else Con usuario
+        SH->>AC: getActivities(id)
+        AC-->>SH: actividades del alumno
+        SH->>SH: Activity.fromJson, filtra !done y _endOf(a).isAfter(now)
+        SH->>SH: ordena (..sort()) y se queda con _shown = 2 (_upcoming)
+        alt Error 401
+            AC-->>SH: ApiException(401)
+            SH->>S: logout() (router -> /login)
+        else Error de API / formato
+            AC-->>SH: ApiException / excepción
+            SH-->>A: _error y botón \"Reintentar\" (_load)
+        else Vacío
+            SH-->>A: \"No tienes actividades próximas.\" (con pictograma si procede)
+        else Con próximas
+            SH-->>A: hasta 2 _UpcomingItem con _whenLabel (hoy/mañana/fecha)
+            opt La actividad es de comedor (isDiningRoomTask)
+                A->>SH: pulsa \"Anotar\"
+                SH->>SH: _openDiningRoom(activity)
+                SH->>DR: Navigator.push(DiningRoomClassesScreen(studentId, activity))
+                DR-->>SH: pop(true) si se completó/anotó
+                SH->>SH: si true -> await _load()
+            end
+        end
+    end
+
+    opt session.isCapable (independencia activada)
+        A->>SH: pulsa \"Añadir actividad\"
+        SH->>SH: _createTask() -> context.go('/agenda?mode=add')
+        SH->>R: navega a /agenda con mode=add
+        R-->>AG: AgendaScreen(week:false, adding:true)
+        AG->>AG: _load() y muestra huecos libres para añadir
+    end

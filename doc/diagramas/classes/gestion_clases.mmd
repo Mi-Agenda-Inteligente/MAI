@@ -1,0 +1,179 @@
+sequenceDiagram
+    title "Gestión de clases y miembros"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "classes::handlers"
+    participant AuthAccess as "auth::access"
+    participant Repo as "db::classes"
+
+    Note over Client,Handler: GET /class · POST /class · GET/PATCH/PUT/DELETE /class/{id}<br/>GET/POST/DELETE /class/{id}/prof · GET/POST/DELETE /class/{id}/alum
+    Client->>Handler: list/create/get/rename/update/delete/class_members
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        alt Listar clases
+            Handler->>AuthAccess: has_role(actor_id, Admin)
+            activate AuthAccess
+            AuthAccess-->>Handler: Ok(is_admin) / Err
+            deactivate AuthAccess
+            alt No es administrador
+                Handler->>AuthAccess: has_role(actor_id, Profesor)
+                activate AuthAccess
+                AuthAccess-->>Handler: Ok(is_professor) / Err
+                deactivate AuthAccess
+            end
+            alt Error de base de datos
+                Handler-->>Client: 500 Internal Server Error
+            else Roles consultados
+                opt Es profesor y no administrador
+                    Handler->>Handler: professor_id = Some(actor_id)
+                end
+                Handler->>Repo: list_classes(pool, professor_id)
+                activate Repo
+                Repo->>Repo: SELECT Clase (todas o solo las del profesor)
+                Repo-->>Handler: Ok(Vec<ClassRecord>) / Err
+                deactivate Repo
+                alt Error
+                    Handler-->>Client: 500 Internal Server Error
+                else
+                    Handler-->>Client: 200 Json<Vec<ClassResponse>><br/>[{id, nombre}]
+                end
+            end
+        else Consultar clase o sus miembros
+            alt Usuario no administrador
+                Handler->>AuthAccess: has_role(actor_id, Admin)
+                activate AuthAccess
+                AuthAccess-->>Handler: Ok(is_admin) / Err
+                deactivate AuthAccess
+                opt No es administrador
+                    Handler->>AuthAccess: has_role(actor_id, Profesor)
+                    activate AuthAccess
+                    AuthAccess-->>Handler: Ok(is_professor) / Err
+                    deactivate AuthAccess
+                    alt No es profesor
+                        Handler-->>Client: 403 Forbidden
+                    end
+                end
+            end
+            Handler->>Repo: get_class(pool, class_id)
+            activate Repo
+            Repo-->>Handler: Ok(Some / None) / Err
+            deactivate Repo
+            alt Clase inexistente
+                Handler-->>Client: 404 Not Found
+            else Error
+                Handler-->>Client: 500 Internal Server Error
+            else Clase encontrada
+                opt No es administrador
+                    Handler->>Repo: professor_belongs_to_class(pool, actor_id, class_id)
+                    activate Repo
+                    Repo-->>Handler: Ok(bool) / Err
+                    deactivate Repo
+                    alt Profesor ajeno a la clase
+                        Handler-->>Client: 403 Forbidden
+                    else Error
+                        Handler-->>Client: 500 Internal Server Error
+                    end
+                end
+                alt Detalle de clase
+                    Handler-->>Client: 200 Json<ClassResponse>{id, nombre}
+                else Miembros (prof o alum)
+                    Handler->>Repo: class_members(pool, class_id, role)
+                    activate Repo
+                    Repo->>Repo: SELECT miembros del rol
+                    Repo-->>Handler: Ok(Vec<ClassMemberRecord>) / Err
+                    deactivate Repo
+                    alt Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else
+                        Handler-->>Client: 200 Json<Vec<ClassMemberResponse>><br/>[{id, username}]
+                    end
+                end
+            end
+        else Administrar (crear, renombrar, eliminar, altas/bajas de miembros)
+            Handler->>AuthAccess: require_admin(actor_id)
+            activate AuthAccess
+            AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+            deactivate AuthAccess
+            alt No es administrador
+                Handler-->>Client: 403 Forbidden
+            else Error de consulta
+                Handler-->>Client: 500 Internal Server Error
+            else Administrador
+                alt Crear clase
+                    Handler->>Handler: nombre = request.nombre.trim()
+                    alt nombre vacío
+                        Handler-->>Client: 400 Bad Request
+                    else
+                        Handler->>Repo: create_class(pool, nombre)
+                        activate Repo
+                        Repo->>Repo: INSERT Clase
+                        Repo-->>Handler: Ok(id) / Err
+                        deactivate Repo
+                        alt Duplicado
+                            Handler-->>Client: 409 Conflict
+                        else Error
+                            Handler-->>Client: 500 Internal Server Error
+                        else Creada
+                            Handler-->>Client: 201 Created + Json<ClassResponse>{id, nombre}
+                        end
+                    end
+                else Renombrar (PATCH/PUT)
+                    Handler->>Handler: nombre.trim() no vacío
+                    alt nombre vacío
+                        Handler-->>Client: 400 Bad Request
+                    else
+                        Handler->>Repo: rename_class(pool, id, nombre)
+                        activate Repo
+                        Repo->>Repo: UPDATE Clase SET nombre
+                        Repo-->>Handler: Ok(()) / Err
+                        deactivate Repo
+                        alt Clase inexistente
+                            Handler-->>Client: 404 Not Found
+                        else Duplicado
+                            Handler-->>Client: 409 Conflict
+                        else Error
+                            Handler-->>Client: 500 Internal Server Error
+                        else Renombrada
+                            Handler-->>Client: 204 No Content
+                        end
+                    end
+                else Eliminar clase
+                    Handler->>Repo: delete_class(pool, id)
+                    activate Repo
+                    Repo->>Repo: DELETE Clase (cascada de asociaciones)
+                    Repo-->>Handler: Ok(()) / Err
+                    deactivate Repo
+                    alt Clase inexistente
+                        Handler-->>Client: 404 Not Found
+                    else Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else Eliminada
+                        Handler-->>Client: 204 No Content
+                    end
+                else Altas/bajas en lote de profesores o alumnos
+                    Handler->>Repo: add_members_to_class / remove_members_from_class<br/>(pool, id, role, member_ids)
+                    activate Repo
+                    Repo->>Repo: Valida clase, usuarios y rol de cada miembro
+                    Repo->>Repo: Aplica altas/bajas en transacción
+                    Repo-->>Handler: Ok(()) / Err(ClassDbError)
+                    deactivate Repo
+                    alt Clase o miembro inexistente
+                        Handler-->>Client: 404 Not Found
+                    else Rol incorrecto
+                        Handler-->>Client: 422 Unprocessable Entity
+                    else Duplicado
+                        Handler-->>Client: 409 Conflict
+                    else Error de base de datos
+                        Handler-->>Client: 500 Internal Server Error
+                    else Correcto
+                        Handler-->>Client: 204 No Content
+                    end
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

@@ -1,26 +1,49 @@
 sequenceDiagram
-    title "HU-05: Madre adapta una actividad con texto y pictogramas"
+    title "HU-05: Familiar adapta una actividad con texto y pictogramas"
     actor M as Madre/Familiar
     participant TH as TutorHomeScreen
     participant AS as ActivitiesScreen
+    participant R as GoRouter
     participant AF as ActivityFormScreen
     participant AC as ApiClient
+    participant A as Activity
 
     M->>TH: entra en su inicio de tutor
     M->>TH: pulsa "Tareas" de su hijo
-    TH->>AS: /tutor/students/:id/activities
-    AS->>AC: getActivities(studentId)
+    TH->>R: go('/tutor/students/:id/activities', extra: username)
+    R-->>AS: ActivitiesScreen(studentId, studentName)
+    AS->>AC: getActivities + tareas de clase
     AC-->>AS: actividades del alumno
-    M->>AS: crea o edita una actividad
-    AS->>AF: abre el formulario
-    M->>AF: combina texto y pictogramas en título y descripción
-    M->>AF: modifica fecha y horario si hace falta
-    AF->>AC: createActivity / updateActivity
-    alt API devuelve error
+    alt Crear actividad
+        M->>AS: pulsa "Añadir"
+        AS->>R: push('/activities/form', extra: ActivityFormArgs(studentId))
+    else Editar actividad individual
+        M->>AS: pulsa el lápiz
+        AS->>R: push('/activities/form', extra: ActivityFormArgs(studentId, activity))
+    end
+    R-->>AF: ActivityFormScreen
+    M->>AF: escribe título/descripción y elige pictogramas (_PictoField/_PictoKeyboard)
+    M->>AF: modifica fecha y horas con _pickStartDate/_pickEndDate y _DigitalTimeField
+    M->>AF: pulsa guardar (_save)
+    AF->>AF: valida título y fechas/horas
+    AF->>A: Activity.encodeText(title, description)
+    A-->>AF: texto con título\n descripción
+    AF->>A: Activity.encodePictos(titleIds, descIds)
+    A-->>AF: ids con separador 0 entre título y descripción
+    alt Crear
+        AF->>AC: createActivity(studentId, pictogramas, description, start, end)
+    else Editar
+        AF->>AC: updateActivity(studentId, activity.id, pictogramas, description, start, end)
+    end
+    activate AC
+    alt Error (401, red, 4xx/5xx)
         AC-->>AF: ApiException
         AF-->>M: muestra el motivo
     else Guardada
-        AC-->>AF: 200/201
-        AF->>AS: pop(true) y recarga
-        AS-->>M: actividad adaptada
+        AC-->>AF: actividad creada/actualizada
+        AF->>R: context.pop(true)
+        R-->>AS: saved = true
+        AS->>AS: _load() recarga
+        AS-->>M: actividad adaptada con texto y pictogramas
     end
+    deactivate AC

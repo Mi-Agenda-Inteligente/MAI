@@ -7,7 +7,7 @@ sequenceDiagram
     participant DbUsers as "db::users"
 
     Client->>Handler: change_role(id, ChangeRoleRequest)
-    Note over Client,Handler: HU-44: el rol puede ser Admin, Alumno, Profesor o Familiar.
+    Note over Client,Handler: POST /users/{id}/role<br/>{role: Admin | Alumno | Profesor | Familiar}
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
@@ -15,7 +15,7 @@ sequenceDiagram
     else Token válido
         Handler->>DbAuth: has_role(actor_id, Admin)
         activate DbAuth
-        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err
         deactivate DbAuth
         alt Error al consultar el rol
             Handler-->>Client: 500 Internal Server Error
@@ -25,26 +25,34 @@ sequenceDiagram
             Handler->>DbUsers: update_role(id, role)
             activate DbUsers
             DbUsers->>DbUsers: Inicia transacción
-            DbUsers->>DbUsers: Comprueba usuario y administradores restantes
+            DbUsers->>DbUsers: Busca Usuario y su rol actual
             alt Usuario no encontrado
                 DbUsers-->>Handler: Err(UserNotFound)
                 Handler-->>Client: 404 Not Found
-            else Último administrador
+            else Deja de ser admin y es el último administrador
                 DbUsers-->>Handler: Err(LastAdministrator)
                 Handler-->>Client: 409 Conflict
             else Cambio válido
-                DbUsers->>DbUsers: Elimina relaciones del rol anterior
-                opt El rol anterior era Alumno
-                    DbUsers->>DbUsers: Elimina sus opciones de personalización
+                DbUsers->>DbUsers: DELETE Administrador, Profesor y Familiar
+                DbUsers->>DbUsers: DELETE Tutor (cascada de clases)
+                DbUsers->>DbUsers: DELETE Alumno_Tiene_Opciones_Personalizacion,<br/>Opciones_Personalizacion y Alumno (cascada de clases/tutorías)
+                alt Nuevo rol = Alumno
+                    DbUsers->>DbUsers: INSERT Alumno
+                    DbUsers->>DbUsers: Crea opciones de accesibilidad por defecto<br/>si no tenía
+                    DbUsers->>DbUsers: INSERT Opciones_Personalizacion y relación por defecto
+                else Nuevo rol = Admin, Profesor o Familiar
+                    DbUsers->>DbUsers: INSERT Tutor
+                    DbUsers->>DbUsers: INSERT Administrador / Profesor / Familiar
                 end
-                DbUsers->>DbUsers: Crea el nuevo rol sin asignar clase
-                opt El nuevo rol es Alumno
-                    DbUsers->>DbUsers: Crea opciones de accesibilidad y personalización por defecto
+                DbUsers->>DbUsers: Confirma transacción, sin asignar clases
+                alt Error de base de datos
+                    DbUsers-->>Handler: Err(Database)
+                    Handler-->>Client: 500 Internal Server Error
+                else Rol actualizado
+                    DbUsers-->>Handler: Ok(())
+                    deactivate DbUsers
+                    Handler-->>Client: 204 No Content
                 end
-                DbUsers->>DbUsers: Confirma transacción
-                DbUsers-->>Handler: Ok(())
-                deactivate DbUsers
-                Handler-->>Client: 204 No Content
             end
         end
     end

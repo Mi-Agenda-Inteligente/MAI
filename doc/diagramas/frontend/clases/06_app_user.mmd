@@ -1,13 +1,20 @@
+---
+config:
+  layout: elk
+---
 classDiagram
     direction LR
+
     class AppUser {
         +id
         +username
         +role
-        +className
+        +classes
+        +AppUser()
+        +fromJson()
+        -_parseClasses()
         +roleLabel
         +filterKeys
-        +fromJson()
     }
 
     class UserRole {
@@ -16,9 +23,10 @@ classDiagram
         +student
         +teacher
         +family
-        +isTutor
+        +apiName
+        +label
         +fromApi()
+        +isTutor
     }
 
     AppUser --> UserRole : role
-

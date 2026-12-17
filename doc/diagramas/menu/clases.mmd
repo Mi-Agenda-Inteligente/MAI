@@ -1,0 +1,90 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    namespace activities.menu.delivered.dto {
+        class StudentDeliveredMenuResponse {
+            +String id_alum
+            +Option~bool~ entregado
+            +String alias
+        }
+
+        class DeliveredMenuQuery {
+            +Option~i64~ clase
+        }
+
+        class SetDeliveredMenuRequest {
+            +bool entregado
+        }
+    }
+
+    namespace activities.menu.delivered.handlers {
+        class DeliveredMenuHandlers {
+            <<module>>
+            +list_delivered_menus(&AppState, DeliveredMenuQuery) Result
+            +set_delivered_menu(&AppState, String, SetDeliveredMenuRequest) Result
+            -map_db_error(DeliveredMenuDbError) StatusCode
+        }
+    }
+
+    namespace activities.menu.access {
+        class MenuAccess {
+            <<module>>
+            +ensure_menu_access(&AppState, &str) Result
+        }
+    }
+
+    namespace db.menu.delivered {
+        class DeliveredMenuDbModule {
+            <<module>>
+            +list_delivered_menus(&SqlitePool, Option~i64~) Result~Vec~DeliveredMenuRecord~~
+            +set_delivered_menu(&SqlitePool, &str, bool) Result
+        }
+
+        class DeliveredMenuRecord {
+            +String id_alum
+            +Option~bool~ entregado
+            +String alias
+        }
+
+        class DeliveredMenuDbError {
+            <<enumeration>>
+            StudentNotFound
+            Database
+        }
+    }
+
+    namespace db.activity {
+        class ActivityDbModule {
+            <<module>>
+            +student_has_activity_type(&SqlitePool, &str, &str) Result~bool~
+        }
+    }
+
+    class AppState {
+        +SqlitePool pool
+        +EncryptionKey encryption_key
+    }
+
+    class AuthAccess {
+        <<module>>
+        +has_role(&AppState, &str, UserRole) Result~bool~
+    }
+
+    DeliveredMenuHandlers --> AppState
+    DeliveredMenuHandlers --> MenuAccess
+    DeliveredMenuHandlers --> DeliveredMenuDbModule
+    DeliveredMenuHandlers ..> DeliveredMenuQuery
+    DeliveredMenuHandlers ..> SetDeliveredMenuRequest
+    DeliveredMenuHandlers ..> StudentDeliveredMenuResponse
+    DeliveredMenuHandlers ..> DeliveredMenuDbError
+
+    MenuAccess --> AppState
+    MenuAccess --> AuthAccess
+    MenuAccess --> ActivityDbModule
+
+    DeliveredMenuDbModule --> DeliveredMenuRecord
+    DeliveredMenuDbModule ..> DeliveredMenuDbError

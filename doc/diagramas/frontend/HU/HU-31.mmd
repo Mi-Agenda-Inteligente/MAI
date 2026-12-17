@@ -7,60 +7,53 @@ sequenceDiagram
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    activate TH
+    P->>TH: inicia sesión y entra en /tutor
     TH->>TH: _load()
     TH->>AC: getStudents()
-    activate AC
     AC-->>TH: alumnos del tutor
-    deactivate AC
-    TH-->>P: Tarjetas de alumnos
-    deactivate TH
-    TH->>R: irAAcividadesDelAlumno(id, nombre)
-    activate TH
-    activate R
+    TH->>TH: esTeacher: getClasses() + getClassStudents(id) para sus clases
+    TH-->>P: tarjetas de alumnos (con "Opciones") y tarjetas de clases
+    P->>TH: pulsa "Tareas" en un alumno
+    TH->>R: go('/tutor/students/:id/activities', extra: username)
     R-->>AS: ActivitiesScreen(studentId, studentName)
-    activate AS
-    deactivate R
-    deactivate TH
+    AS->>AS: _load()
     AS->>AC: getActivities(studentId)
-    activate AC
-    AC-->>AS: actividades
-    deactivate AC
-    AS->>AS: Activity.fromJson y sort() por fecha y hora
-    AS-->>P: Lista de actividades
-    deactivate AS
-    AS->>R: abrirFormularioActividad(studentId)
-    activate AS
-    activate R
-    R->>R: redirect: extra es ActivityFormArgs?
-    alt Se perdió el extra (recarga web)
-        R-->>P: Vuelve a inicio del tutor
-    else Hay extra
-        R-->>AF: ActivityFormScreen(studentId, activity: null)
-        deactivate R
-        activate AF
-        AF->>AF: initState: fecha = hoy
-        AF->>AF: _save()
-        AF->>AC: createActivity(studentId, fecha, inicio, fin, descripcion)
-        activate AC
-        alt Falta día u hora
-            AC-->>AF: "Elige el día y las dos horas."
-        else fin menor o igual que inicio
-            AC-->>AF: "La hora de fin tiene que ser después de la de inicio."
-        else Datos válidos
-            AC-->>AF: actividad creada
-            AF->>R: pop(true)
-            activate R
-            R-->>AS: saved = true
-            activate AS
-            deactivate R
-            AS->>AC: _load()
-            activate AC
-            AC-->>AS: actividades actualizadas
-            deactivate AC
-            AS-->>P: Lista con la nueva actividad
-        end
-        deactivate AC
+    AC-->>AS: actividades individuales
+    AS->>AC: getUser(id).classes -> getClasses() -> getClassActivities()
+    AS->>AS: mezcla por id, copyWith(classId:) y ordena (..sort())
+    AS-->>P: lista de actividades del alumno (vista staff: texto, sin pictogramas)
+    alt Crear actividad
+        P->>AS: pulsa "Añadir"
+        AS->>R: push('/activities/form', extra: ActivityFormArgs(studentId))
+        R->>R: redirect: si extra no es ActivityFormArgs (recarga web) vuelve al inicio del rol
+        R-->>AF: ActivityFormScreen(studentId)
+    else Editar actividad individual (classId == null y no es tarea del centro)
+        P->>AS: pulsa el lápiz
+        AS->>R: push('/activities/form', extra: ActivityFormArgs(studentId, activity))
+        R-->>AF: ActivityFormScreen(studentId, activity)
     end
-    deactivate AF
-    deactivate AS
+    P->>AF: rellena/edita título, descripción, pictogramas, día y horas
+    P->>AF: pulsa guardar
+    AF->>AF: _save(): valida título y fechas/horas
+    alt Crear
+        AF->>AC: createActivity(studentId, ...)
+    else Editar
+        AF->>AC: updateActivity(studentId, activity.id, ...)
+    end
+    activate AC
+    alt Error
+        AC-->>AF: ApiException
+        AF-->>P: muestra el motivo
+    else 2xx
+        AC-->>AF: actividad creada/actualizada
+        AF->>R: context.pop(true)
+        R-->>AS: saved = true
+        AS->>AS: _load()
+        AS-->>P: lista actualizada con la nueva/actualizada actividad
+    end
+    deactivate AC
+    opt Marcar o eliminar desde la tarjeta (vista staff)
+        P->>AS: check o X
+        AS->>AC: setActivityCompletion(done: true) o deleteActivity/deleteClassActivity
+        AS-->>P: SnackBar "¡Bien hecho!" / "Actividad eliminada" y recarga o quita la tarjeta
+    end

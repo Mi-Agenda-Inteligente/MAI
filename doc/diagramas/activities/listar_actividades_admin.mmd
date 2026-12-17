@@ -1,0 +1,42 @@
+sequenceDiagram
+    title "Listar todas las actividades (administración)"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "activities::handlers"
+    participant AuthAccess as "auth::access"
+    participant DbActivity as "db::activity"
+
+    Client->>Handler: list_admin_activities(AdminActivityQuery)
+    Note over Client,Handler: GET /act?tipo=...
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>AuthAccess: require_admin(actor_id)
+        activate AuthAccess
+        AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+        deactivate AuthAccess
+        alt No es administrador
+            Handler-->>Client: 403 Forbidden
+        else Error de base de datos
+            Handler-->>Client: 500 Internal Server Error
+        else Administrador
+            Handler->>DbActivity: list_all(pool, filter.tipo)
+            activate DbActivity
+            DbActivity->>DbActivity: SELECT Actividad LEFT JOIN Tipo_Actividad<br/>y pictogramas ORDER BY Orden
+            opt filtro tipo presente
+                DbActivity->>DbActivity: Filtra por tipo
+            end
+            alt Fecha inválida o error de base de datos
+                DbActivity-->>Handler: Err(InvalidDateTime / Database)
+                Handler-->>Client: 500 Internal Server Error
+            else Actividades consultadas
+                DbActivity-->>Handler: Ok(Vec<AdminActivityResponse>)
+                Handler-->>Client: 200 Json<Vec<AdminActivityResponse>><br/>{id, tipo, fecha_inicio, fecha_fin,<br/>descripcion, planb_id, pictogramas}
+            end
+            deactivate DbActivity
+        end
+    end
+    deactivate Handler
+    deactivate Client

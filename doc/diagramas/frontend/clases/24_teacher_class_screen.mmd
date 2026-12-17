@@ -1,0 +1,131 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class TeacherClassScreen {
+        +schoolClass
+        +createState()
+    }
+
+    class _TeacherClassScreenState {
+        -_classStudents
+        -_tutoredIds
+        -_activities
+        -_loading
+        -_error
+        +_className
+        +initState()
+        +_load()
+        +_addClassActivity()
+        +_editClassActivity(activity)
+        +_deleteClassActivity(activity)
+        +build()
+        +_buildBody(text)
+    }
+
+    class _ClassStudentTile {
+        +student
+        +isTutored
+        +scheme
+        +text
+        +onTap
+        +build()
+    }
+
+    class SchoolClass {
+        +id
+        +name
+        +students
+        +teachers
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+        +classes
+    }
+
+    class Activity {
+        +id
+        +title
+        +titlePictos
+        +description
+        +descriptionPictos
+        +startDate
+        +endDate
+        +start
+        +end
+        +classId
+        +isCenterTask
+        +displayTitle
+        +dateLabel
+        +timeRange
+        +compareTo()
+        +fromJson()
+    }
+
+    class ActivityCard {
+        +activity
+        +onEdit
+        +build()
+    }
+
+    class ActivityFormArgs {
+        +studentId
+        +classId
+        +activity
+        +slot
+        +simple
+        +tutor
+    }
+
+    class ActivityFormScreen {
+        +createState()
+    }
+
+    class ActivitiesScreen {
+        +studentId
+        +studentName
+        +createState()
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +getClassStudents(classId)
+        +getClassActivities(classId)
+        +deleteClassActivity(classId, activityId)
+    }
+
+    class class_utils <<module>> {
+        +loadAllStudents(session)
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    TeacherClassScreen --> SchoolClass : schoolClass
+    TeacherClassScreen ..> _TeacherClassScreenState : createState
+    _TeacherClassScreenState o-- AppUser : _classStudents
+    _TeacherClassScreenState o-- Activity : _activities
+    _TeacherClassScreenState *-- _ClassStudentTile : alumnos de la clase
+    _TeacherClassScreenState *-- ActivityCard : tareas de la clase
+    _TeacherClassScreenState ..> Session : api / logout
+    _TeacherClassScreenState ..> ApiClient : getClassStudents / getClassActivities / deleteClassActivity
+    _TeacherClassScreenState ..> class_utils : loadAllStudents
+    _TeacherClassScreenState ..> ActivityFormArgs : _addClassActivity / _editClassActivity
+    _TeacherClassScreenState ..> ActivityFormScreen : /activities/form
+    _TeacherClassScreenState ..> ActivitiesScreen : /tutor/students/{id}/activities
+    _TeacherClassScreenState *-- AppBackButton : volver a /tutor
+    _ClassStudentTile --> AppUser : student
+    _ClassStudentTile ..> ActivitiesScreen : onTap si es tutorado
+    ActivityCard --> Activity : activity

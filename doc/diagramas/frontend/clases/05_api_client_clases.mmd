@@ -1,29 +1,9 @@
+---
+config:
+  layout: elk
+---
 classDiagram
     direction LR
-    class ApiClient {
-        +baseUrl
-        -_token
-        +hasToken
-        +login()
-        +me()
-        +logout()
-        +clearToken()
-        +getUsers()
-        +getUser()
-        +createUser(username, password, role, foto?, accessibilityOptions?)
-        +changeRole()
-        +updateUser(id, username?, className?, foto?, accessibilityOptions?)
-        +changePassword()
-        +getStudents()
-        +assignStudent()
-        +getActivities(studentId)
-        +getActivity()
-        +createActivity()
-        +updateActivity()
-        +deleteActivity()
-        +formatDate()
-        +formatTime()
-    }
 
     class ApiException {
         +message
@@ -32,5 +12,59 @@ classDiagram
         +toString()
     }
 
-    ApiClient ..> ApiException : lanza errores
+    class ApiClient {
+        +baseUrl
+        -_token
+        +hasToken
+        -_headers
+        +login(username, password)
+        +me()
+        +logout()
+        +clearToken()
+        +getUsers(username?, role?)
+        +getUser(id)
+        +createUser(username, password, role, foto?, accessibilityOptions?)
+        +changeRole(id, role)
+        +updateUser(id, username?, foto?, accessibilityOptions?)
+        +deleteUser(id)
+        +changePassword(id, newPassword, currentPassword?)
+        +getClasses()
+        +getClassStudents(classId)
+        +getClassProfessors(classId)
+        +createClass(nombre)
+        +addUserToClass(userId, classId)
+        +removeUserFromClass(userId, classId)
+        -_checkClassMembership(res)
+        +getStudents()
+        +assignStudent(studentId, tutorId)
+        +formatApiDateTime(date, hour, minute)
+        +formatDate(date)
+        +formatTime(hour, minute)
+        +getActivities(studentId)
+        +getActivity(studentId, activityId)
+        +createActivity(studentId, pictogramas, start, end, description?)
+        +updateActivity(studentId, activityId, pictogramas, start, end, description?)
+        +setActivityCompletion(studentId, activityId, done)
+        +deleteActivity(studentId, activityId)
+        -_activityBody(pictogramas, start, end, description)
+        +getClassActivities(classId)
+        +createClassActivity(classId, pictogramas, start, end, description?)
+        +updateClassActivity(classId, activityId, pictogramas, start, end, description?)
+        +deleteClassActivity(classId, activityId)
+        +getMenuTypes()
+        +createMenuType(id)
+        +renameMenuType(oldId, newId)
+        +deleteMenuType(id)
+        -_optionsFields(options)
+        -_getJson(path)
+        -_check(res)
+        -_genericError(res)
+        -_send(request)
+    }
 
+    class accessibility_personalization_options <<module>> {
+        +splitOptionsForApi(options)
+    }
+
+    ApiClient ..> ApiException : lanza errores
+    ApiClient ..> accessibility_personalization_options : splitOptionsForApi

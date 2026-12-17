@@ -5,25 +5,52 @@ skinparam componentStyle uml2
 
 package "API MAI" as Api {
     component "api\n(lib + main)" as Crate
+    component "AppState\n{pool, encryption_key}" as AppState
 
     package "auth" {
         component "auth::handlers" as AuthHandlers
         component "auth::backend" as AuthBackend
+        component "auth::entity\n(User, UserRole)" as AuthEntity
+        component "auth::dto" as AuthDto
+        component "auth::password" as AuthPassword
+        component "auth::access\n(has_role, require_role,\nrequire_admin, require_tutor)" as AuthAccess
     }
 
     package "users" {
         component "users::handlers" as UsersHandlers
         component "users::dto" as UsersDto
-        component "opciones_accesibilidad" as AccessibilityOptions
-        component "opciones_personalizacion" as PersonalizationOptions
     }
 
     package "alum" {
         component "alum::handlers" as AlumHandlers
-        component "alum::access" as Access
-        component "alum::activities" as Activities
         component "alum::dto" as AlumDto
-        component "pictogramas" as Pictograms
+        component "alum::access" as AlumAccess
+        component "alum::activities::handlers" as AlumActivitiesHandlers
+        component "alum::activities::support" as AlumActivitiesSupport
+        component "alum::activities::dto" as AlumActivitiesDto
+        component "alum::activities::date_time" as AlumActivitiesDateTime
+    }
+
+    package "activities" {
+        component "activities::handlers" as AdminActivitiesHandlers
+        component "activities::dto" as AdminActivitiesDto
+        component "activities::types::handlers" as ActivityTypesHandlers
+        component "activities::types::dto" as ActivityTypesDto
+        component "activities::planb" as PlanBHandlers
+        component "activities::comedor::handlers" as ComedorHandlers
+        component "activities::comedor::dto" as ComedorDto
+        component "activities::comedor::access" as ComedorAccess
+        component "activities::comedor::types::handlers" as MenuTypesHandlers
+        component "activities::comedor::types::dto" as MenuTypesDto
+        component "activities::menu::delivered::handlers" as DeliveredMenuHandlers
+        component "activities::menu::delivered::dto" as DeliveredMenuDto
+        component "activities::menu::access" as MenuAccess
+    }
+
+    package "classes" {
+        component "classes::handlers" as ClassesHandlers
+        component "classes::dto" as ClassesDto
+        component "classes::activities" as ClassActivitiesHandlers
     }
 
     package "db" {
@@ -31,6 +58,12 @@ package "API MAI" as Api {
         component "db::users" as DbUsers
         component "db::alum" as DbAlum
         component "db::activity" as DbActivity
+        component "db::activity::types" as DbActivityTypes
+        component "db::planb" as DbPlanB
+        component "db::classes" as DbClasses
+        component "db::comedor" as DbComedor
+        component "db::comedor::types" as DbMenuTypes
+        component "db::menu::delivered" as DbDeliveredMenu
     }
 
     component "crypto" as Crypto
@@ -50,46 +83,115 @@ actor "Cliente" as Client
 Client --> AuthHandlers
 Client --> UsersHandlers
 Client --> AlumHandlers
+Client --> AlumActivitiesHandlers
+Client --> AdminActivitiesHandlers
+Client --> ActivityTypesHandlers
+Client --> PlanBHandlers
+Client --> ComedorHandlers
+Client --> MenuTypesHandlers
+Client --> DeliveredMenuHandlers
+Client --> ClassesHandlers
+Client --> ClassActivitiesHandlers
 Client --> Docs
 Client --> Health
 
+Crate --> AppState
 Crate --> AuthHandlers
 Crate --> UsersHandlers
 Crate --> AlumHandlers
+Crate --> AlumActivitiesHandlers
+Crate --> AdminActivitiesHandlers
+Crate --> ActivityTypesHandlers
+Crate --> PlanBHandlers
+Crate --> ComedorHandlers
+Crate --> MenuTypesHandlers
+Crate --> DeliveredMenuHandlers
+Crate --> ClassesHandlers
+Crate --> ClassActivitiesHandlers
 Crate --> Cors
 Crate --> Crypto
 Crate --> Startup
 Crate --> Docs
+AppState --> Database
 
 AuthHandlers --> AuthBackend
 AuthHandlers --> DbAuth
+AuthHandlers ..> AuthDto
+AuthHandlers ..> AuthEntity
 AuthBackend --> DbAuth
+AuthBackend --> AuthPassword
 
+UsersHandlers --> AuthAccess
 UsersHandlers --> DbAuth
 UsersHandlers --> DbUsers
 UsersHandlers --> DbAlum
+UsersHandlers --> DbClasses
 UsersHandlers --> Crypto
 UsersHandlers ..> UsersDto
 UsersHandlers ..> AlumDto
-UsersHandlers ..> AccessibilityOptions
-UsersHandlers ..> PersonalizationOptions
+UsersHandlers ..> AuthEntity
 
-AlumHandlers --> DbAuth
+AlumHandlers --> AuthAccess
 AlumHandlers --> DbAlum
-AlumHandlers --> Access
-AlumHandlers --> Activities
+AlumHandlers --> AlumAccess
+AlumHandlers ..> AlumDto
 AlumHandlers ..> UsersDto
 
-Activities --> Access
-Activities --> DbAlum
-Activities --> DbActivity
-Activities ..> Pictograms
-Access --> DbAlum
+AlumActivitiesHandlers --> AuthAccess
+AlumActivitiesHandlers --> AlumAccess
+AlumActivitiesHandlers --> DbActivity
+AlumActivitiesHandlers --> AlumActivitiesSupport
+AlumActivitiesHandlers ..> AlumActivitiesDto
+AlumActivitiesSupport --> AlumActivitiesDateTime
+AlumActivitiesSupport ..> DbActivity
+
+AdminActivitiesHandlers --> AuthAccess
+AdminActivitiesHandlers --> DbActivity
+AdminActivitiesHandlers ..> AdminActivitiesDto
+AdminActivitiesHandlers ..> AlumActivitiesSupport
+
+ActivityTypesHandlers --> AuthAccess
+ActivityTypesHandlers --> DbActivityTypes
+ActivityTypesHandlers ..> ActivityTypesDto
+
+PlanBHandlers --> AuthAccess
+PlanBHandlers --> DbPlanB
+
+ComedorHandlers --> ComedorAccess
+ComedorHandlers --> DbComedor
+ComedorHandlers ..> ComedorDto
+ComedorAccess --> AuthAccess
+ComedorAccess --> DbActivity
+
+MenuTypesHandlers --> AuthAccess
+MenuTypesHandlers --> DbMenuTypes
+MenuTypesHandlers ..> MenuTypesDto
+
+DeliveredMenuHandlers --> MenuAccess
+DeliveredMenuHandlers --> DbDeliveredMenu
+DeliveredMenuHandlers ..> DeliveredMenuDto
+MenuAccess --> AuthAccess
+MenuAccess --> DbActivity
+
+ClassesHandlers --> AuthAccess
+ClassesHandlers --> DbClasses
+ClassesHandlers ..> ClassesDto
+
+ClassActivitiesHandlers --> AuthAccess
+ClassActivitiesHandlers --> DbActivity
+ClassActivitiesHandlers --> DbClasses
+ClassActivitiesHandlers ..> AlumActivitiesSupport
+ClassActivitiesHandlers ..> AlumActivitiesDto
 
 DbAuth --> Database
 DbUsers --> Database
 DbAlum --> Database
 DbActivity --> Database
-
+DbActivityTypes --> Database
+DbPlanB --> Database
+DbClasses --> Database
+DbComedor --> Database
+DbMenuTypes --> Database
+DbDeliveredMenu --> Database
 
 @enduml

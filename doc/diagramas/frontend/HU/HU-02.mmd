@@ -1,39 +1,38 @@
 sequenceDiagram
-    title "HU-02: Eliminar una actividad"
+    title "HU-02: Eliminar una actividad (vista de familiar/tutor)"
     actor M as Madre (Familiar)
     participant TH as TutorHomeScreen
     participant AS as ActivitiesScreen
     participant D as AlertDialog
     participant AC as ApiClient
 
-    TH->>R: irAAcividadesDelAlumno(id, nombre)
-    activate TH
-    activate R
-    R-->>AS: ActivitiesScreen(studentId, studentName)
-    activate AS
-    deactivate R
-    AS->>AC: getActivities(id)
-    activate AC
-    AC-->>AS: actividades
-    deactivate AC
-    AS->>D: _confirmDelete(): muestra el título de la actividad
-    activate D
-    alt Cancelar
-        D-->>AS: false
-    else Eliminar
+    M->>TH: pulsa "Tareas" en la tarjeta de su hijo
+    TH->>AS: context.go('/tutor/students/:id/activities', extra: username)
+    AS->>AC: getActivities(studentId) + getUser(id).classes/getClasses/getClassActivities
+    AC-->>AS: actividades del alumno y de sus clases
+    AS-->>M: lista de actividades con botones (vista de personal: staffView)
+    M->>AS: pulsa la X de una actividad
+    AS->>AS: _confirmDelete(activity)
+    Note over AS: staffView (studentName != null): usa AlertDialog, no los avisos grandes del alumno
+    AS->>D: showDialog "¿Seguro que quieres eliminar esta actividad?" con Cancelar / Eliminar
+    alt Cancela o cierra
+        D-->>AS: false / null
+        AS-->>M: no se borra nada
+    else Pulsa "Eliminar"
         D-->>AS: true
         AS->>AC: deleteActivity(studentId, activity.id)
         activate AC
-        alt Éxito
-            AC-->>AS: 204
-            AS->>AS: setState: removeWhere(id)
-            AS-->>M: La agenda se adapta, la actividad ya no aparece
-        else Fallo
-            AC-->>AS: ApiException(message)
-            AS-->>M: Snackbar con el mensaje
+        alt 2xx (204)
+            AC-->>AS: borrada
+            AS->>AS: _activities.removeWhere(a => a.id == activity.id)
+            AS-->>M: SnackBar "Actividad eliminada"
+        else 401
+            AC-->>AS: ApiException(statusCode: 401)
+            AS->>AS: _showError -> session.logout()
+        else otro error / red
+            AC-->>AS: ApiException
+            AS->>AS: _actionError = e.message (aviso fijo con "Entendido")
+            AS-->>M: la actividad permanece y se explica el motivo
         end
         deactivate AC
     end
-    deactivate D
-    deactivate AS
-    deactivate TH

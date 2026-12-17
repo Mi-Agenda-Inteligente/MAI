@@ -1,0 +1,25 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class discard_activity_dialogs <<module>> {
+        +askStudentToDiscard(context)
+    }
+
+    class _DialogButton {
+        +label
+        +value
+        +dark
+    }
+
+    class _BigDialog {
+        +title
+        +buttons
+        +build()
+    }
+
+    discard_activity_dialogs ..> _BigDialog : muestra dos veces
+    _BigDialog *-- _DialogButton : buttons

@@ -1,3 +1,7 @@
+---
+config:
+  layout: elk
+---
 classDiagram
     direction LR
 
@@ -11,6 +15,9 @@ classDiagram
         -_session
         -_theme
         -_router
+        +initState()
+        +dispose()
+        +_applyUserTheme()
         +build()
     }
 
@@ -18,13 +25,24 @@ classDiagram
         +api
         -_user
         -_personalization
+        -_capable
+        -_lessStimuli
+        -_highContrast
+        -_showPictograms
+        -_showText
         +loggedIn
+        +largeText
+        +reminders
+        +themeId
+        +isCapable
+        +lessStimuli
+        +highContrast
+        +showPictograms
+        +showText
         +isAdmin
         +isTutor
         +isTeacher
         +isStaff
-        +largeText
-        +themeId
         +displayName
         +user
         +login()
@@ -33,22 +51,29 @@ classDiagram
 
     class ThemeController {
         -_seed
+        -_scheme
         -_textScale
         -_animations
+        -_highContrast
         +seed
+        +scheme
         +textScale
         +animations
-        +theme
+        +highContrast
         +setSeed()
+        +setScheme()
         +setTextScale()
         +setAnimations()
+        +setHighContrast()
+        +_buildTextTheme()
+        +theme
     }
 
     class ApiClient {
         +baseUrl
         -_token
         +hasToken
-        +_headers
+        -_headers
         +login()
         +me()
         +logout()
@@ -58,25 +83,50 @@ classDiagram
         +createUser()
         +changeRole()
         +updateUser()
+        +deleteUser()
         +changePassword()
+        +getClasses()
+        +getClassStudents()
+        +getClassProfessors()
+        +createClass()
+        +addUserToClass()
+        +removeUserFromClass()
         +getStudents()
         +assignStudent()
         +getActivities()
         +getActivity()
         +createActivity()
         +updateActivity()
+        +setActivityCompletion()
         +deleteActivity()
+        +getClassActivities()
+        +createClassActivity()
+        +updateClassActivity()
+        +deleteClassActivity()
+        +getMenuTypes()
+        +createMenuType()
+        +renameMenuType()
+        +deleteMenuType()
+        +formatApiDateTime()
         +formatDate()
+        +formatTime()
+    }
+
+    class ApiException {
+        +message
+        +statusCode
+        +isUnauthorized
+        +toString()
     }
 
     class AppUser {
         +id
         +username
         +role
-        +className
+        +classes
+        +fromJson()
         +roleLabel
         +filterKeys
-        +fromJson()
     }
 
     class UserRole {
@@ -85,30 +135,79 @@ classDiagram
         +student
         +teacher
         +family
-        +isTutor
+        +apiName
+        +label
         +fromApi()
+        +isTutor
     }
 
     class Activity {
+        +pictoSeparator
+        +centerTaskPrefix
         +id
-        +date
+        +title
+        +titlePictos
+        +description
+        +descriptionPictos
+        +startDate
+        +endDate
         +start
         +end
-        +description
         +done
-        +title
+        +classId
+        +isCenterTask
+        +isClassTask
+        +isDiningRoomTask
+        +displayTitle
+        +isSingleDay
         +dateLabel
+        +occursOn()
         +timeRange
         +fromJson()
-        +copyWith()
+        +encodeText()
+        +encodePictos()
         +compareTo()
+        +copyWith()
+    }
+
+    class SchoolClass {
+        +id
+        +name
+        +students
+        +teachers
+    }
+
+    class AccessibilityValue {
+        <<enumeration>>
+        +empty
+        +yes
+        +no
+        +labelFor()
+        +apiValue
+        +fromApi()
+    }
+
+    class AppThemeOption {
+        +id
+        +label
+        +seed
+        +scheme
+        +highContrastOnly
     }
 
     MaiApp ..> _MaiAppState : createState
     _MaiAppState *-- ApiClient
     _MaiAppState *-- Session
     _MaiAppState *-- ThemeController
-    Session --> ApiClient : api
-    AppUser --> UserRole : role
-    Activity ..> ApiClient : formatDate
+    _MaiAppState ..> router : buildRouter
+    _MaiAppState ..> ThemeController : _applyUserTheme
 
+    Session --> ApiClient : api
+    Session o-- AppUser : _user
+    Session ..> AccessibilityValue : lee opciones
+    Session ..> AppThemeOption : themeId
+
+    AppUser --> UserRole : role
+    ApiClient ..> ApiException : lanza
+    Activity ..> ApiClient : formatDate
+    SchoolClass o-- AppUser : students/teachers

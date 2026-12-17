@@ -1,5 +1,5 @@
 sequenceDiagram
-    title "Consulta de un usuario"
+    title "Consulta de usuario"
     autonumber
     actor Client as Cliente
     participant Handler as "users::handlers"
@@ -9,49 +9,53 @@ sequenceDiagram
     participant Crypto as "crypto"
 
     Client->>Handler: get_user(id)
+    Note over Client,Handler: GET /users/{id}
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
         Handler-->>Client: 401 Unauthorized
-    else Token válido
+    else Usuario autenticado
         Handler->>DbAuth: has_role(actor_id, Admin)
         activate DbAuth
-        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err
         deactivate DbAuth
-        alt Error al consultar el rol
+        alt Error de base de datos
             Handler-->>Client: 500 Internal Server Error
-        else No es administrador y el usuario es ajeno
+        else Actor no admin y no es el propio usuario
             Handler->>DbAlum: is_tutor_of(actor_id, id)
             activate DbAlum
-            DbAlum-->>Handler: Ok(true) / Ok(false) / Err(Database)
+            DbAlum-->>Handler: Ok(true) / Ok(false) / Err
             deactivate DbAlum
-            alt No es tutor del usuario
+            alt Error de base de datos
+                Handler-->>Client: 500 Internal Server Error
+            else No es tutor del alumno
                 Handler-->>Client: 403 Forbidden
             else Es tutor del alumno
-                Note over Handler: Acceso permitido
+                Handler->>DbUsers: get_user(id)
+                activate DbUsers
             end
-        else Es administrador o consulta su propio perfil
-            Note over Handler: Acceso permitido
-        end
-        opt Acceso permitido
+        else Administrador o propio usuario
             Handler->>DbUsers: get_user(id)
             activate DbUsers
-            DbUsers-->>Handler: Ok(Some(UserDetailRecord)) / Ok(None) / Err
-            deactivate DbUsers
-            alt Usuario no encontrado
-                Handler-->>Client: 404 Not Found
-            else Error de base de datos o rol desconocido
-                Handler-->>Client: 500 Internal Server Error
-            else Usuario encontrado
-                Handler->>Crypto: decrypt(foto) si existe
+        end
+        DbUsers->>DbUsers: SELECT Usuario + rol + clases + opciones
+        DbUsers-->>Handler: Ok(Some(UserDetailRecord)) / Ok(None) / Err
+        deactivate DbUsers
+        alt Fila inexistente
+            Handler-->>Client: 404 Not Found
+        else Error de base de datos
+            Handler-->>Client: 500 Internal Server Error
+        else Usuario encontrado
+            opt foto presente
+                Handler->>Crypto: decrypt(foto, encryption_key)
                 activate Crypto
-                Crypto-->>Handler: Vec<u8> / Err
+                Crypto-->>Handler: foto descifrada / Err
                 deactivate Crypto
-                alt Error al descifrar la foto
-                    Handler-->>Client: 500 Internal Server Error
-                else Datos descifrados
-                    Handler-->>Client: 200 Json<GetUserResponse con opciones>
-                end
+            end
+            alt Error al descifrar
+                Handler-->>Client: 500 Internal Server Error
+            else
+                Handler-->>Client: 200 Json<GetUserResponse><br/>{id, username, role, classes, foto,<br/>opciones_accesibilidad, opciones_personalizacion}
             end
         end
     end

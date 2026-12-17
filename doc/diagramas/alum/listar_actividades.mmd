@@ -8,7 +8,7 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: get_activities(id, ActivityDateQuery)
-    Note over Client,Handler: HU-04/HU-18: agenda diaria o secuencia completada.<br/>Query opcional: ?fechaInicio=...&fechaFin=...<br/>Ambos límites son inclusivos y se aplican solo si se envían
+    Note over Client,Handler: GET /alum/{id}/act<br/>Query opcional: ?fechaInicio=...&fechaFin=...<br/>Límites inclusivos, fechas ISO locales (AAAA-MM-DDTHH:MM:SS)
     activate Client
     activate Handler
     alt Query de fechas inválido
@@ -18,17 +18,24 @@ sequenceDiagram
     else Usuario autenticado
         Handler->>Access: ensure_can_access_student(actor_id, id)
         activate Access
-        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
-        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        Access->>DbAlum: comprueba existencia e is_tutor_of(actor_id, id)
+        activate DbAlum
+        DbAlum-->>Access: Ok(bool) / Err
+        deactivate DbAlum
+        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found) / Err(500)
         deactivate Access
         alt Err(403 Forbidden)
             Handler-->>Client: 403 Forbidden
         else Err(404 Not Found)
             Handler-->>Client: 404 Not Found
+        else Err(500)
+            Handler-->>Client: 500 Internal Server Error
         else Ok(())
             Handler->>DbActivity: list(pool, id, fecha_inicio?, fecha_fin?)
             activate DbActivity
-            Note right of DbActivity: Filtra FechaInicio >= fechaInicio<br/>y FechaFin <= fechaFin<br/>Ordena por FechaInicio e idActividad
+            Note right of DbActivity: Si se envía fecha_inicio: FechaInicio >=<br/>Si se envía fecha_fin: FechaFin <=<br/>Ordena por FechaInicio e idActividad
+            DbActivity->>DbActivity: SELECT Actividad JOIN Alumno_Completa_Actividad
+            DbActivity->>DbActivity: Lee pictogramas ORDER BY Orden
             alt Fecha almacenada inválida
                 DbActivity-->>Handler: Err(InvalidDateTime)
                 Handler-->>Client: 500 Internal Server Error
@@ -36,9 +43,8 @@ sequenceDiagram
                 DbActivity-->>Handler: Err(Database)
                 Handler-->>Client: 500 Internal Server Error
             else Actividades consultadas
-                DbActivity->>DbActivity: Para cada actividad, lee pictogramas ORDER BY Orden
                 DbActivity-->>Handler: Ok(Vec<ActivityResponse>)
-                Handler-->>Client: 200 Json<Vec<ActivityResponse>>
+                Handler-->>Client: 200 Json<Vec<ActivityResponse>><br/>{id, tipo, fecha_inicio, fecha_fin, descripcion,<br/>planb_id, completa, pictogramas}
             end
             deactivate DbActivity
         end

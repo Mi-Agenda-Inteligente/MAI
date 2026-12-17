@@ -8,9 +8,9 @@ classDiagram
     class AccessibilityArgs {
         +username
         +confirmLabel
+        +onConfirm()
         +initialValues
         +initialPersonalization
-        +onConfirm()
     }
 
     class StudentAccessibilityScreen {
@@ -19,22 +19,59 @@ classDiagram
     }
 
     class _StudentAccessibilityScreenState {
+        -_formKey
         -_values
-        -_saving
-        -_error
-        +initState()
-        +_continue()
-        +_buildButtons()
+        +_next()
         +build()
+        +_buildOption(option)
+        +_buildButtons()
+    }
+
+    class AccessibilityKind {
+        <<enumeration>>
+        +ability
+        +yesNo
+        +yesLabel
+        +noLabel
     }
 
     class AccessibilityValue {
         <<enumeration>>
-        empty
-        yes
-        no
+        +empty
+        +yes
+        +no
+        +labelFor(kind)
+        +apiValue
+        +fromApi(value)
+    }
+
+    class AccessibilityOption {
+        +key
+        +label
+        +description
+        +inApi
+        +kind
+    }
+
+    class PersonalizationArgs {
+        +username
+        +confirmLabel
+        +onConfirm()
+        +initialPersonalization
+        +lessStimuli
+        +highContrast
+    }
+
+    class accessibility_personalization_options <<module>> {
+        +accessibilityOptions
+        +accessibilityToApi()
     }
 
     StudentAccessibilityScreen ..> _StudentAccessibilityScreenState : createState
     _StudentAccessibilityScreenState --> AccessibilityArgs : args
-    _StudentAccessibilityScreenState o-- AccessibilityValue : opciones
+    _StudentAccessibilityScreenState o-- AccessibilityValue : _values
+    _StudentAccessibilityScreenState ..> AccessibilityOption : accessibilityOptions
+    _StudentAccessibilityScreenState ..> accessibility_personalization_options : accessibilityToApi
+    _StudentAccessibilityScreenState ..> PersonalizationArgs : crea al continuar
+    AccessibilityOption --> AccessibilityKind : kind
+    _values --> AccessibilityValue : opciones

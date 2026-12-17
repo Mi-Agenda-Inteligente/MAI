@@ -1,20 +1,27 @@
 sequenceDiagram
     title "HU-20: Combinar texto y pictogramas en una tarea"
-    actor U as Usuario
+    actor U as Usuario autorizado (alumno, tutor o admin)
     participant AF as ActivityFormScreen
-    participant P as Pictogramas
+    participant P as _PictoField / _PictoKeyboard
     participant M as Activity
     participant AC as ApiClient
 
-    U->>AF: abre una actividad
-    U->>AF: escribe título y descripción
-    U->>P: selecciona pictogramas del título
-    U->>P: selecciona pictogramas de la descripción
-    AF->>M: encodeText(título, descripción)
-    AF->>M: encodePictos(título, descripción)
-    M->>M: une texto con salto de línea y pictogramas con separador 0
-    M->>AC: createActivity / updateActivity
+    U->>AF: abre una actividad (crear o editar)
+    U->>AF: escribe título y descripción (_title, _description)
+    U->>P: pulsa el campo de pictogramas del título
+    P->>P: _PictoKeyboard._add(TaskPicto): resolveId() y límite maxPictos
+    P-->>AF: _titlePictos actualizado
+    opt Añade pictogramas a la descripción (solo si no es formulario simple)
+        U->>P: pulsa el campo de pictogramas de la descripción
+        P-->>AF: _descriptionPictos actualizado
+    end
+    U->>AF: pulsa guardar
+    AF->>AF: _save(): valida título (texto o pictogramas) y horario
+    AF->>M: Activity.encodeText(title, description, isCenterTask: false)
+    M-->>AF: título + "\n" + descripción (si la hay)
+    AF->>M: Activity.encodePictos(titleIds, descIds)
+    M-->>AF: ids de título + 0 + ids de descripción (si hay descripción)
+    AF->>AC: createActivity / updateActivity (o createClassActivity / updateClassActivity)
     AC-->>AF: actividad guardada
-    AF->>M: fromJson al recargar
-    M->>M: separa primera línea y pictogramas por el id 0
-    M-->>U: enseña título, descripción y pictogramas juntos
+    AF-->>U: pop(true) y la pantalla anterior recarga
+    Note over U,M: Al leerla, Activity.fromJson separa por el primer salto de línea<br/>y por el id 0: título, descripción, pictogramas de título y de descripción.

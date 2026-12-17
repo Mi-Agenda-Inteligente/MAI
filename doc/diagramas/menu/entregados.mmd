@@ -1,0 +1,80 @@
+sequenceDiagram
+    title "Menús entregados a alumnos"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "activities::menu::delivered::handlers"
+    participant Access as "activities::menu::access"
+    participant AuthAccess as "auth::access"
+    participant DbActivity as "db::activity"
+    participant Repo as "db::menu::delivered"
+
+    alt Listar entregados
+        Client->>Handler: list_delivered_menus(DeliveredMenuQuery)
+        Note over Client,Handler: GET /act/menu?clase=...
+    else Registrar entrega
+        Client->>Handler: set_delivered_menu(id_alum, SetDeliveredMenuRequest)
+        Note over Client,Handler: POST /act/menu/{id_alum}<br/>{entregado: bool}. Cuerpo inválido o incompleto → 422
+    end
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>Access: ensure_menu_access(actor_id)
+        activate Access
+        Access->>AuthAccess: has_role(actor_id, Admin)
+        activate AuthAccess
+        AuthAccess-->>Access: Ok(bool) / Err
+        deactivate AuthAccess
+        alt Es administrador
+            Access-->>Handler: Ok(())
+        else No es administrador
+            Access->>DbActivity: student_has_activity_type(pool, actor_id, "menu")
+            activate DbActivity
+            DbActivity-->>Access: Ok(bool) / Err
+            deactivate DbActivity
+            alt Tiene actividad tipo menu
+                Access-->>Handler: Ok(())
+            else Error de base de datos
+                Access-->>Handler: Err(500)
+            else No tiene permiso
+                Access-->>Handler: Err(403)
+            end
+        end
+        deactivate Access
+        alt Sin permiso
+            Handler-->>Client: 403 Forbidden
+        else Error de acceso
+            Handler-->>Client: 500 Internal Server Error
+        else Acceso permitido
+            alt Listar entregados
+                Handler->>Repo: list_delivered_menus(pool, filter.clase)
+                activate Repo
+                Repo->>Repo: SELECT Alumno + Menu_entregado + alias/username<br/>opcionalmente filtrado por clase
+                Repo-->>Handler: Ok(Vec<DeliveredMenuRecord>) / Err
+                deactivate Repo
+                alt Error de base de datos
+                    Handler-->>Client: 500 Internal Server Error
+                else
+                    Handler-->>Client: 200 Json<Vec<StudentDeliveredMenuResponse>><br/>{id_alum, entregado?, alias}
+                end
+            else Registrar entrega
+                Handler->>Repo: set_delivered_menu(pool, id_alum, request.entregado)
+                activate Repo
+                Repo->>Repo: Inicia transacción, comprueba Alumno
+                Repo->>Repo: INSERT INTO Menu_entregado ... ON CONFLICT UPDATE
+                Repo->>Repo: Confirma transacción
+                Repo-->>Handler: Ok(()) / Err(DeliveredMenuDbError)
+                deactivate Repo
+                alt Alumno inexistente
+                    Handler-->>Client: 404 Not Found
+                else Error de base de datos
+                    Handler-->>Client: 500 Internal Server Error
+                else Guardado
+                    Handler-->>Client: 204 No Content
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

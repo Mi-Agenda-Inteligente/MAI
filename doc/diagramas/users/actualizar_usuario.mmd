@@ -4,76 +4,81 @@ sequenceDiagram
     actor Client as Cliente
     participant Handler as "users::handlers"
     participant DbAuth as "db::auth"
-    participant DbAlum as "db::alum"
     participant DbUsers as "db::users"
+    participant DbAlum as "db::alum"
     participant Crypto as "crypto"
 
     Client->>Handler: update_user(id, UpdateUserRequest)
-    Note over Client,Handler: HU-44/HU-47: campos opcionales para usuario, foto y opciones de alumno.
+    Note over Client,Handler: POST /users/{id}<br/>{username?, foto?, opciones_accesibilidad?,<br/>opciones_personalizacion?} con deny_unknown_fields
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
         Handler-->>Client: 401 Unauthorized
-    else Token válido
+    else Usuario autenticado
         Handler->>DbUsers: get_user(id)
         activate DbUsers
         DbUsers-->>Handler: Ok(Some(UserDetailRecord)) / Ok(None) / Err
         deactivate DbUsers
         alt Usuario no encontrado
             Handler-->>Client: 404 Not Found
-        else Error de base de datos o rol desconocido
+        else Error de base de datos
             Handler-->>Client: 500 Internal Server Error
         else Usuario encontrado
             Handler->>DbAuth: has_role(actor_id, Admin)
             activate DbAuth
-            DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+            DbAuth-->>Handler: Ok(true) / Ok(false) / Err
             deactivate DbAuth
             Handler->>DbAlum: is_tutor_of(actor_id, id)
             activate DbAlum
-            DbAlum-->>Handler: Ok(true) / Ok(false) / Err(Database)
+            DbAlum-->>Handler: Ok(true) / Ok(false) / Err
             deactivate DbAlum
-            Handler->>Handler: Calcula si puede editar
-            Note over Handler: Admin: cualquier usuario.<br/>Usuario no alumno: su propio perfil.<br/>Tutor: sus alumnos.<br/>Alumno: solo sus opciones de personalización.
-            alt Sin permiso
-                Handler-->>Client: 403 Forbidden
-            else Permitido
-                alt username presente pero vacío
-                    Handler-->>Client: 400 Bad Request
-                else
-                    Handler->>Crypto: encrypt(foto) si se envía
-                    activate Crypto
-                    Crypto-->>Handler: Vec<u8> cifrado / Err
-                    deactivate Crypto
-                    alt Error al cifrar la foto
-                        Handler-->>Client: 500 Internal Server Error
+            alt Error de base de datos
+                Handler-->>Client: 500 Internal Server Error
+            else Permisos calculados
+                Handler->>Handler: can_edit = admin<br/>o propio usuario no alumno<br/>o tutor de alumno<br/>o alumno con solo opciones_personalizacion
+                alt Sin permiso
+                    Handler-->>Client: 403 Forbidden
+                else Permitido
+                    alt username presente pero vacío
+                        Handler-->>Client: 400 Bad Request
                     else
-                        Handler->>DbUsers: update_user_with_options(id, username?, foto?, class?,<br/>opciones_accesibilidad?, opciones_personalizacion?, role)
-                        activate DbUsers
-                        DbUsers->>DbUsers: Inicia transacción
-                        opt Hay username o foto
-                            DbUsers->>DbUsers: UPDATE Usuario
+                        opt foto presente
+                            Handler->>Crypto: encrypt(foto, encryption_key)
+                            activate Crypto
+                            Crypto-->>Handler: encrypted_photo / Err
+                            deactivate Crypto
                         end
-                        opt Usuario Alumno y hay opciones
-                            DbUsers->>DbUsers: Actualiza o crea Opciones_Accesibilidad y Personalizacion
-                        end
-                        opt Hay clase
-                            DbUsers->>DbUsers: Sustituye Clase_Tiene_Alumno o Clase_Tiene_Profesor
-                        end
-                        opt Hay username
-                            DbUsers->>DbUsers: Actualiza Usuario en Tutor y Alumno
-                        end
-                        DbUsers->>DbUsers: Confirma transacción
-                        alt Nombre de usuario duplicado
-                            DbUsers-->>Handler: Err(Database unique violation)
-                            Handler-->>Client: 409 Conflict
-                        else Error de base de datos
-                            DbUsers-->>Handler: Err(Database)
+                        alt Error al cifrar la foto
                             Handler-->>Client: 500 Internal Server Error
-                        else Datos actualizados
-                            DbUsers-->>Handler: Ok(())
-                            Handler-->>Client: 204 No Content
+                        else
+                            Handler->>DbUsers: update_user_with_options(id, username?, encrypted_photo?,<br/>opciones_accesibilidad?, opciones_personalizacion?, target.role)
+                            activate DbUsers
+                            DbUsers->>DbUsers: Inicia transacción
+                            opt Hay username o foto
+                                DbUsers->>DbUsers: UPDATE Usuario
+                            end
+                            opt Usuario Alumno y hay opciones de accesibilidad
+                                DbUsers->>DbUsers: UPDATE o INSERT Opciones_Accesibilidad
+                            end
+                            opt Usuario Alumno y hay opciones de personalización
+                                DbUsers->>DbUsers: UPDATE o INSERT Opciones_Personalizacion
+                            end
+                            opt Hay username
+                                DbUsers->>DbUsers: UPDATE Tutor y Alumno
+                            end
+                            DbUsers->>DbUsers: Confirma transacción
+                            alt Nombre de usuario duplicado
+                                DbUsers-->>Handler: Err(unique violation)
+                                Handler-->>Client: 409 Conflict
+                            else Error de base de datos
+                                DbUsers-->>Handler: Err(Database / Classes / UnknownRole)
+                                Handler-->>Client: 500 Internal Server Error
+                            else Datos actualizados
+                                DbUsers-->>Handler: Ok(())
+                                Handler-->>Client: 204 No Content
+                            end
+                            deactivate DbUsers
                         end
-                        deactivate DbUsers
                     end
                 end
             end

@@ -3,48 +3,67 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "users::handlers"
-    participant DbAuth as "db::auth"
+    participant AuthDb as "db::auth"
+    participant AuthPwd as "auth::password"
     participant DbUsers as "db::users"
 
     Client->>Handler: change_password(id, ChangePasswordRequest)
-    Note over Client,Handler: HU-54. Endpoint implementado para la nueva contraseña y opcionalmente la contraseña actual.<br/>La app aún no tiene una pantalla asociada.
+    Note over Client,Handler: POST /users/{id}/password<br/>{current_password?, new_password}
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
         Handler-->>Client: 401 Unauthorized
     else Token válido
-        Handler->>DbAuth: find_by_id(id)
-        activate DbAuth
-        DbAuth-->>Handler: Ok(Some(User)) / Ok(None) / Err
-        deactivate DbAuth
+        Handler->>AuthDb: find_by_id(id)
+        activate AuthDb
+        AuthDb-->>Handler: Ok(Some(User)) / Ok(None) / Err
+        deactivate AuthDb
         alt Usuario no encontrado
             Handler-->>Client: 404 Not Found
         else Error de base de datos
             Handler-->>Client: 500 Internal Server Error
         else Usuario encontrado
-            Handler->>DbAuth: has_role(actor_id, Admin)
-            activate DbAuth
-            DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
-            deactivate DbAuth
-            alt Usuario ajeno y actor no administrador
+            Handler->>AuthDb: has_role(actor_id, Admin)
+            activate AuthDb
+            AuthDb-->>Handler: Ok(true) / Ok(false) / Err
+            deactivate AuthDb
+            alt Error de base de datos
+                Handler-->>Client: 500 Internal Server Error
+            else Actor ajeno y no administrador
                 Handler-->>Client: 403 Forbidden
             else Administrador o el propio usuario
                 alt new_password vacía
                     Handler-->>Client: 400 Bad Request
-                else Usuario no administrador sin contraseña actual<br/>o contraseña actual incorrecta
-                    Handler-->>Client: 400 Bad Request
-                else Contraseña válida o actor administrador
-                    Handler->>Handler: hash_password(new_password)
-                    Handler->>DbUsers: update_password(id, password_hash)
-                    activate DbUsers
-                    alt Error de base de datos
-                        DbUsers-->>Handler: Err(Database)
-                        Handler-->>Client: 500 Internal Server Error
-                    else Contraseña actualizada
-                        DbUsers-->>Handler: Ok(())
-                        Handler-->>Client: 204 No Content
+                else new_password presente
+                    opt Actor no administrador
+                        Handler->>Handler: current_password debe estar presente
+                        Handler->>AuthPwd: verify_password(current_password, target.password_hash)
+                        activate AuthPwd
+                        AuthPwd-->>Handler: true / false
+                        deactivate AuthPwd
+                        alt Falta o no coincide la contraseña actual
+                            Handler-->>Client: 400 Bad Request
+                        end
                     end
-                    deactivate DbUsers
+                    Handler->>AuthPwd: hash_password(new_password)
+                    activate AuthPwd
+                    AuthPwd-->>Handler: password_hash / Err
+                    deactivate AuthPwd
+                    alt Error al cifrar
+                        Handler-->>Client: 400 Bad Request
+                    else Contraseña cifrada
+                        Handler->>DbUsers: update_password(id, password_hash)
+                        activate DbUsers
+                        DbUsers->>DbUsers: UPDATE Usuario SET Contrasena
+                        alt Error de base de datos
+                            DbUsers-->>Handler: Err(Database)
+                            Handler-->>Client: 500 Internal Server Error
+                        else Contraseña actualizada
+                            DbUsers-->>Handler: Ok(())
+                            Handler-->>Client: 204 No Content
+                        end
+                        deactivate DbUsers
+                    end
                 end
             end
         end

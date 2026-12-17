@@ -1,0 +1,57 @@
+sequenceDiagram
+    title "Crear actividad sin asignar (administración)"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "activities::handlers"
+    participant AuthAccess as "auth::access"
+    participant DbActivity as "db::activity"
+
+    Client->>Handler: create_admin_activity(AdminActivityRequest)
+    Note over Client,Handler: POST /act<br/>{tipo, fecha_inicio, fecha_fin, descripcion?, planb_id?, pictogramas}
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>AuthAccess: require_admin(actor_id)
+        activate AuthAccess
+        AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+        deactivate AuthAccess
+        alt No es administrador
+            Handler-->>Client: 403 Forbidden
+        else Error de base de datos
+            Handler-->>Client: 500 Internal Server Error
+        else Administrador
+            Handler->>Handler: request.tipo = request.tipo.trim()
+            alt tipo vacío
+                Handler-->>Client: 400 Bad Request
+            else tipo presente
+                Handler->>DbActivity: create_unassigned(pool, &request)
+                activate DbActivity
+                DbActivity->>DbActivity: Inicia transacción
+                DbActivity->>DbActivity: Comprueba Tipo_Actividad[tipo]
+                opt planb_id presente
+                    DbActivity->>DbActivity: Comprueba PlanB[planb_id]
+                end
+                DbActivity->>DbActivity: INSERT Actividad (sin Alumno ni clase)
+                DbActivity->>DbActivity: INSERT Actividad_Tiene_Picto con Orden
+                DbActivity->>DbActivity: Confirma transacción
+                alt Tipo inexistente
+                    DbActivity-->>Handler: Err(ActivityTypeNotFound)
+                    Handler-->>Client: 422 Unprocessable Entity
+                else Plan B inexistente
+                    DbActivity-->>Handler: Err(PlanBNotFound)
+                    Handler-->>Client: 422 Unprocessable Entity
+                else Error de base de datos
+                    DbActivity-->>Handler: Err(Database)
+                    Handler-->>Client: 500 Internal Server Error
+                else Actividad creada
+                    DbActivity-->>Handler: Ok(AdminActivityResponse)
+                    Handler-->>Client: 201 Created + Json<AdminActivityResponse>
+                end
+                deactivate DbActivity
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

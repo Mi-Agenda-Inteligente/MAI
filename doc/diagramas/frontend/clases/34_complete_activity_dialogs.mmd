@@ -1,0 +1,83 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class complete_activity_dialogs <<module>> {
+        +completedGreen
+        +askStudentToComplete(context)
+        +showCelebration(context, confetti?)
+        -_fadeDuration(context)
+        -_fade(context, animation, secondary, child)
+    }
+
+    class CompletedBadge {
+        +build()
+    }
+
+    class _BigPanel {
+        +child
+        +build()
+    }
+
+    class _AskPanel {
+        +build()
+    }
+
+    class _CelebrationPanel {
+        +confetti
+        +createState()
+    }
+
+    class _CelebrationPanelState {
+        -_timer
+        +initState()
+        +dispose()
+        +build()
+    }
+
+    class _Piece {
+        +x
+        +delay
+        +speed
+        +sway
+        +phase
+        +size
+        +spin
+        +color
+        +round
+    }
+
+    class _Confetti {
+        +createState()
+    }
+
+    class _ConfettiState {
+        -_controller
+        -_colors
+        -_pieces
+        +_makePieces()
+        +dispose()
+        +build()
+    }
+
+    class _ConfettiPainter {
+        +pieces
+        +progress
+        +paint(canvas, size)
+        +shouldRepaint(old)
+    }
+
+    complete_activity_dialogs ..> CompletedBadge : exporta
+    complete_activity_dialogs ..> _AskPanel : showGeneralDialog
+    complete_activity_dialogs ..> _CelebrationPanel : showGeneralDialog
+    _AskPanel *-- _BigPanel : contenido
+    _CelebrationPanel *-- _BigPanel : contenido
+    _CelebrationPanel ..> _CelebrationPanelState : createState
+    _CelebrationPanelState *-- _Confetti : confeti activo
+    _Confetti ..> _ConfettiState : createState
+    _ConfettiState o-- _Piece : piezas
+    _ConfettiState ..> _ConfettiPainter : CustomPaint
+    _ConfettiPainter o-- _Piece : dibuja

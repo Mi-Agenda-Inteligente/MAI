@@ -7,45 +7,39 @@ sequenceDiagram
     participant SH as _AddTutorSheet
     participant AC as ApiClient
 
-    UL->>R: context.go('/admin/users/id/tutors', extra: username)
-    activate UL
-    activate R
+    Adm->>UL: pulsa el icono de persona en la tarjeta de un alumno
+    UL->>R: context.go('/admin/users/:id/tutors', extra: username)
     R-->>ST: StudentTutorsScreen(studentName)
-    activate ST
-    deactivate R
-    Adm->>ST: Pulsa añadir tutor
-    ST->>ST: _openAddSheet()
-    ST->>ST: _busy = true
+    Note over ST: La API aún no lista los tutores ya asignados:<br/>la pantalla solo muestra los añadidos en esta visita.
+    Adm->>ST: pulsa "Añadir tutor"
+    ST->>ST: _openAddSheet(): studentId = pathParameters['id'], _busy = true
     ST->>AC: getUsers(role: 'Profesor')
-    activate AC
     AC-->>ST: profesores
-    deactivate AC
     ST->>AC: getUsers(role: 'Familiar')
-    activate AC
     AC-->>ST: familiares
-    deactivate AC
-    ST->>ST: Quita los ya añadidos en esta visita (candidates)
-    ST->>SH: showModalBottomSheet(candidates)
-    activate SH
-    SH-->>Adm: Lista con buscador
-    Adm->>SH: Elige un tutor
-    SH-->>ST: Navigator.pop(AppUser)
-    deactivate SH
+    ST->>ST: _loadTutors los une y quita los ya añadidos en _tutors (candidates)
+    ST->>SH: showModalBottomSheet(_AddTutorSheet(candidates))
+    SH-->>Adm: lista con buscador (_filtered por username)
+    Adm->>SH: elige un tutor
+    SH->>ST: Navigator.pop(context, tutor)
     alt No elige a nadie
-        ST->>ST: return
+        ST->>ST: return (finally _busy = false)
     else Elige tutor
-        ST->>AC: assignStudent(studentId, tutorId)
+        ST->>AC: assignStudent(studentId: studentId, tutorId: chosen.id)
         activate AC
-        AC-->>ST: OK
-        deactivate AC
-        alt 404 no existe alumno o tutor
-            ST-->>Adm: Snackbar "No se ha encontrado al alumno o al tutor."
-        else 403 o error
-            ST-->>Adm: Snackbar con el mensaje
-        else 2xx
+        alt 2xx
+            AC-->>ST: 200/201
             ST->>ST: _tutors.add(chosen)
-            ST-->>Adm: Tarjeta del tutor y snackbar "... ya es tutor."
+            ST-->>Adm: tarjeta _TutorCard y SnackBar "${username} ya es tutor."
+        else 404
+            AC-->>ST: ApiException(404)
+            ST-->>Adm: "No se ha encontrado al alumno o al tutor."
+        else 401
+            AC-->>ST: ApiException(401)
+            ST->>ST: session.logout()
+        else otro error
+            AC-->>ST: ApiException
+            ST-->>Adm: SnackBar con el mensaje
         end
+        deactivate AC
     end
-    deactivate ST
-    ST->>ST: finally _busy = false

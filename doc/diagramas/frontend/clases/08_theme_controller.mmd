@@ -1,15 +1,47 @@
+---
+config:
+  layout: elk
+---
 classDiagram
     direction LR
+
     class ThemeController {
         -_seed
+        -_scheme
         -_textScale
         -_animations
+        -_highContrast
         +seed
+        +scheme
         +textScale
         +animations
+        +highContrast
+        +setSeed(value)
+        +setScheme(value)
+        +setTextScale(value)
+        +setAnimations(value)
+        +setHighContrast(value)
+        +_buildTextTheme(colorScheme)
         +theme
-        +setSeed()
-        +setTextScale()
-        +setAnimations()
     }
 
+    class AppThemeOption {
+        +id
+        +label
+        +seed
+        +scheme
+        +highContrastOnly
+    }
+
+    class app_themes <<module>> {
+        +appThemes
+        +highContrastThemes
+        +defaultAppTheme
+        +themesForMode(highContrast)
+        +schemeForTheme(option, highContrast)
+        +defaultThemeForMode(highContrast)
+        +themeById(id, highContrast?)
+    }
+
+    ThemeController ..> app_themes : tema por defecto
+    ThemeController ..> AppThemeOption : opciones de tema

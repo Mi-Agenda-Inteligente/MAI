@@ -1,0 +1,200 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    namespace activities.dto {
+        class AdminActivityRequest {
+            +String tipo
+            +PlainDateTime fecha_inicio
+            +PlainDateTime fecha_fin
+            +Option~String~ descripcion
+            +Option~i64~ planb_id
+            +Vec~u32~ pictogramas
+        }
+
+        class AdminActivityResponse {
+            +i64 id
+            +Option~String~ tipo
+            +PlainDateTime fecha_inicio
+            +PlainDateTime fecha_fin
+            +Option~String~ descripcion
+            +Option~i64~ planb_id
+            +Vec~u32~ pictogramas
+        }
+
+        class AdminActivityQuery {
+            +Option~String~ tipo
+        }
+    }
+
+    namespace activities.handlers {
+        class AdminActivityHandlers {
+            <<module>>
+            +list_admin_activities(&AppState, AdminActivityQuery) Result
+            +create_admin_activity(&AppState, AdminActivityRequest) Result
+        }
+    }
+
+    namespace activities.support {
+        class Support {
+            <<module>>
+            +map_activity_error(ActivityDbError) StatusCode
+        }
+    }
+
+    namespace activities.planb {
+        class PlanBRequest {
+            +String nombre
+            +String descripcion
+            +Vec~u32~ pictogramas
+        }
+
+        class PlanBResponse {
+            +i64 id
+            +String nombre
+            +String descripcion
+            +Vec~u32~ pictogramas
+        }
+
+        class PlanBHandlers {
+            <<module>>
+            +list_plan_b(&AppState) Result
+            +create_plan_b(&AppState, PlanBRequest) Result
+            +get_plan_b(&AppState, i64) Result
+            +update_plan_b(&AppState, i64, PlanBRequest) Result
+            +delete_plan_b(&AppState, i64) Result
+            -validate_request(PlanBRequest) Result~PlanBRequest~
+            -map_plan_b_error(PlanBDbError) StatusCode
+        }
+    }
+
+    namespace activities.types.dto {
+        class ActivityTypeRequest {
+            +String id
+        }
+
+        class ActivityTypeResponse {
+            +String id
+        }
+    }
+
+    namespace activities.types.handlers {
+        class ActivityTypeHandlers {
+            <<module>>
+            +list_activity_types(&AppState) Result
+            +create_activity_type(&AppState, ActivityTypeRequest) Result
+            +get_activity_type(&AppState, String) Result
+            +update_activity_type(&AppState, String, ActivityTypeRequest) Result
+            +delete_activity_type(&AppState, String) Result
+            -map_db_error(ActivityTypeDbError) StatusCode
+        }
+    }
+
+    namespace db.activity {
+        class ActivityDbModule {
+            <<module>>
+            +list_all(&SqlitePool, Option~&str~) Result~Vec~AdminActivityResponse~~
+            +create_unassigned(&SqlitePool, &AdminActivityRequest) Result~AdminActivityResponse~
+        }
+
+        class ActivityDbError {
+            <<enumeration>>
+            Database
+            InvalidDateTime
+            StudentNotFound
+            ClassNotFound
+            ActivityNotFound
+            ActivityTypeNotFound
+            PlanBNotFound
+        }
+    }
+
+    namespace db.activity.types {
+        class ActivityTypeDbModule {
+            <<module>>
+            +list_activity_types(&SqlitePool) Result~Vec~ActivityTypeRecord~~
+            +get_activity_type(&SqlitePool, String) Result~Option~ActivityTypeRecord~~
+            +create_activity_type(&SqlitePool, String) Result~ActivityTypeRecord~
+            +rename_activity_type(&SqlitePool, String, String) Result
+            +delete_activity_type(&SqlitePool, String) Result
+        }
+
+        class ActivityTypeDbError {
+            <<enumeration>>
+            NotFound
+            AlreadyExists
+            InUse
+            Database
+        }
+    }
+
+    namespace db.planb {
+        class PlanBDbModule {
+            <<module>>
+            +list(&SqlitePool, String) Result~Vec~PlanBResponse~~
+            +get(&SqlitePool, String, i64) Result~PlanBResponse~
+            +get_by_id(&SqlitePool, i64) Result~PlanBResponse~
+            +create(&SqlitePool, String, &PlanBRequest) Result~PlanBResponse~
+            +update(&SqlitePool, String, i64, &PlanBRequest) Result~PlanBResponse~
+            +delete(&SqlitePool, String, i64) Result
+        }
+
+        class PlanBDbError {
+            <<enumeration>>
+            Database
+            NotFound
+            TutorNotFound
+        }
+    }
+
+    namespace auth.entity {
+        class UserRole {
+            <<enumeration>>
+            Admin
+        }
+    }
+
+    class AppState {
+        +SqlitePool pool
+        +EncryptionKey encryption_key
+    }
+
+    class AuthAccess {
+        <<module>>
+        +require_admin(&AppState, String) Result
+        +require_tutor(&AppState, String) Result
+    }
+
+    AdminActivityHandlers --> AppState
+    AdminActivityHandlers --> AuthAccess
+    AdminActivityHandlers --> ActivityDbModule
+    AdminActivityHandlers ..> AdminActivityRequest
+    AdminActivityHandlers ..> AdminActivityResponse
+    AdminActivityHandlers ..> AdminActivityQuery
+    AdminActivityHandlers --> Support
+
+    PlanBHandlers --> AppState
+    PlanBHandlers --> AuthAccess
+    PlanBHandlers --> PlanBDbModule
+    PlanBHandlers ..> PlanBRequest
+    PlanBHandlers ..> PlanBResponse
+    PlanBHandlers ..> PlanBDbError
+    PlanBRequest --> PlanBResponse : create/update
+
+    ActivityTypeHandlers --> AppState
+    ActivityTypeHandlers --> AuthAccess
+    ActivityTypeHandlers --> ActivityTypeDbModule
+    ActivityTypeHandlers ..> ActivityTypeRequest
+    ActivityTypeHandlers ..> ActivityTypeResponse
+    ActivityTypeHandlers ..> ActivityTypeDbError
+
+    ActivityDbModule ..> ActivityDbError
+    ActivityDbModule ..> AdminActivityRequest
+    ActivityDbModule ..> AdminActivityResponse
+    ActivityDbModule ..> ActivityTypeDbModule
+    ActivityDbModule ..> PlanBDbModule
+    ActivityTypeDbModule ..> ActivityTypeDbError
+    PlanBDbModule ..> PlanBDbError

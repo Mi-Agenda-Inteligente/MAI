@@ -1,0 +1,111 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class CenterTaskType {
+        <<enumeration>>
+        +reprography
+        +diningRoom
+        +monthlyMenu
+        +visitGuide
+        +title
+        +pictoKeyword
+        +description
+        +icon
+    }
+
+    class _CenterTaskAssignment {
+        +student
+        +activity
+    }
+
+    class CenterTasksScreen {
+        +createState()
+    }
+
+    class _CenterTasksScreenState {
+        -_expandedTasks
+        -_loadingTasks
+        -_errorsByTask
+        -_assignmentsByTask
+        +_onAssign(task)
+        +_toggleAssignments(task)
+        +_hideAssignments(task)
+        +_loadAssignments(task)
+        +_deleteAssignment(task, item)
+        +_onOpenDiningAnnotations()
+        +_onOpenMenuDelivery()
+        +build()
+    }
+
+    class _CenterTaskCard {
+        +task
+        +isExpanded
+        +isLoading
+        +error
+        +assignments
+        +onAssign
+        +onToggleAssignments
+        +onHideAssignments
+        +onRetryLoad
+        +onDeleteAssignment
+        +build()
+        +_buildAssignmentsSection(context)
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+        +classes
+    }
+
+    class Activity {
+        +id
+        +title
+        +done
+        +isCenterTask
+        +dateLabel
+        +timeRange
+        +compareTo()
+        +fromJson()
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +getUsers(role?)
+        +getActivities(studentId)
+        +deleteActivity(studentId, activityId)
+    }
+
+    class AssignCenterTaskStudentsScreen {
+        +task
+        +createState()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    CenterTasksScreen ..> _CenterTasksScreenState : createState
+    _CenterTasksScreenState o-- CenterTaskType : claves de mapas
+    _CenterTasksScreenState o-- _CenterTaskAssignment : _assignmentsByTask
+    _CenterTasksScreenState *-- _CenterTaskCard : cada tarea del centro
+    _CenterTasksScreenState ..> Session : api / logout
+    _CenterTasksScreenState ..> ApiClient : getUsers / getActivities / deleteActivity
+    _CenterTasksScreenState ..> AssignCenterTaskStudentsScreen : _onAssign
+    _CenterTasksScreenState *-- AppBackButton
+    _CenterTaskAssignment --> AppUser : student
+    _CenterTaskAssignment --> Activity : activity
+    _CenterTaskCard --> CenterTaskType : task
+    _CenterTaskCard o-- _CenterTaskAssignment : assignments
+    _CenterTaskCard ..> AssignCenterTaskStudentsScreen : onAssign
+    CenterTaskType --> CenterTaskTypeConstants : campos

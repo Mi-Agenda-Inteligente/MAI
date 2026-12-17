@@ -4,11 +4,13 @@ sequenceDiagram
     actor Client as Cliente
     participant Handler as "alum::activities::handlers"
     participant Access as "alum::access"
+    participant Support as "alum::activities::support"
+    participant AuthAccess as "auth::access"
     participant DbAlum as "db::alum"
     participant DbActivity as "db::activity"
 
     Client->>Handler: create_activity(id, ActivityRequest)
-    Note over Client,Handler: HU-20/HU-32/HU-50/HU-55: texto, fechas y pictogramas.<br/>Fechas ISO 8601 locales (AAAA-MM-DDTHH:MM:SS)
+    Note over Client,Handler: POST /alum/{id}/act<br/>{tipo?, fecha_inicio, fecha_fin, descripcion?, planb_id?, pictogramas}
     activate Client
     activate Handler
     alt Sesión sin usuario
@@ -16,18 +18,17 @@ sequenceDiagram
     else Usuario autenticado
         Handler->>Access: ensure_can_access_student(actor_id, id)
         activate Access
-        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
-        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        Access->>DbAlum: comprueba existencia e is_tutor_of(actor_id, id)
+        DbAlum-->>Access: Ok(bool) / Err
+        Access-->>Handler: Ok(()) / Err(403) / Err(404) / Err(500)
         deactivate Access
-        alt Err(403 Forbidden)
-            Handler-->>Client: 403 Forbidden
-        else Err(404 Not Found)
-            Handler-->>Client: 404 Not Found
+        alt Acceso denegado
+            Handler-->>Client: 403 Forbidden / 404 Not Found / 500
         else Ok(())
             opt Actor es el propio alumno
                 Handler->>DbAlum: has_independence(id)
                 activate DbAlum
-                DbAlum-->>Handler: Ok(true) / Ok(false) / Err(Database)
+                DbAlum-->>Handler: Ok(true) / Ok(false) / Err
                 deactivate DbAlum
                 alt Sin independencia
                     Handler-->>Client: 403 Forbidden
@@ -35,22 +36,51 @@ sequenceDiagram
                     Handler-->>Client: 500 Internal Server Error
                 end
             end
-            Handler->>DbActivity: create(pool, id, &request)
-            activate DbActivity
-            DbActivity->>DbActivity: INSERT Actividad (FechaInicio, FechaFin, Descripcion)
-            DbActivity->>DbActivity: INSERT Alumno_Completa_Actividad (completa = FALSE)
-            DbActivity->>DbActivity: INSERT Actividad_Tiene_Picto con Orden (0, 1, 2...)
-            alt Alumno inexistente
-                DbActivity-->>Handler: Err(StudentNotFound)
-                Handler-->>Client: 404 Not Found
-            else Error de base de datos
-                DbActivity-->>Handler: Err(Database)
+            Handler->>AuthAccess: has_role(actor_id, Admin)
+            activate AuthAccess
+            AuthAccess-->>Handler: Ok(bool) / Err
+            deactivate AuthAccess
+            alt Error de rol
                 Handler-->>Client: 500 Internal Server Error
-            else Actividad creada
-                DbActivity-->>Handler: Ok(ActivityResponse con completa = false)
-                Handler-->>Client: 201 Created + Json<ActivityResponse>
+            else Rol consultado
+                Handler->>Support: resolve_create_type(request.tipo, is_admin)
+                activate Support
+                Support-->>Handler: Ok(Some(tipo)) / Err(400 vacío)
+                deactivate Support
+                alt Tipo inválido
+                    Handler-->>Client: 400 Bad Request
+                else Tipo resuelto (personal si no admin)
+                    Handler->>DbActivity: create(pool, id, &request)
+                    activate DbActivity
+                    DbActivity->>DbActivity: Inicia transacción
+                    DbActivity->>DbActivity: Comprueba Alumno[id]
+                    alt Alumno inexistente
+                        DbActivity-->>Handler: Err(StudentNotFound)
+                        Handler-->>Client: 404 Not Found
+                    else
+                        DbActivity->>DbActivity: ensure_activity_type_exists(tipo)
+                        DbActivity->>DbActivity: ensure_plan_b_exists(planb_id) si viene
+                        DbActivity->>DbActivity: INSERT Actividad (idTipo, FechaInicio, FechaFin, Descripcion, idPlan)
+                        DbActivity->>DbActivity: INSERT Alumno_Completa_Actividad (completa = FALSE)
+                        DbActivity->>DbActivity: INSERT Actividad_Tiene_Picto con Orden (0, 1, 2...)
+                        DbActivity->>DbActivity: Confirma transacción
+                        alt Tipo inexistente
+                            DbActivity-->>Handler: Err(ActivityTypeNotFound)
+                            Handler-->>Client: 422 Unprocessable Entity
+                        else Plan B inexistente
+                            DbActivity-->>Handler: Err(PlanBNotFound)
+                            Handler-->>Client: 422 Unprocessable Entity
+                        else Error de base de datos
+                            DbActivity-->>Handler: Err(Database)
+                            Handler-->>Client: 500 Internal Server Error
+                        else Actividad creada
+                            DbActivity-->>Handler: Ok(ActivityResponse con completa = false)
+                            Handler-->>Client: 201 Created + Json<ActivityResponse>
+                        end
+                    end
+                    deactivate DbActivity
+                end
             end
-            deactivate DbActivity
         end
     end
     deactivate Handler

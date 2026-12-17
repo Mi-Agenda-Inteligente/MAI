@@ -1,0 +1,73 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class class_utils <<module>> {
+        +classKey(name)
+        +inClass(user, name)
+        +groupClasses(students)
+        +buildClasses(data, students, teachers?)
+        -_sorted(classes)
+        +loadAllStudents(session)
+        +loadAllTeachers(session)
+        +runBatch(items, task, limit?)
+    }
+
+    class SchoolClass {
+        +id
+        +name
+        +students
+        +teachers
+    }
+
+    class BatchFailure {
+        +item
+        +error
+    }
+
+    class BatchResult {
+        +ok
+        +failed
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+        +classes
+    }
+
+    class UserRole {
+        <<enumeration>>
+        +admin
+        +student
+        +teacher
+        +family
+        +apiName
+        +label
+        +fromApi()
+        +isTutor
+    }
+
+    class Session {
+        +api
+        +isTutor
+    }
+
+    class ApiClient {
+        +getStudents()
+        +getUsers(username?, role?)
+    }
+
+    class_utils ..> SchoolClass : crea
+    class_utils ..> AppUser : agrupa / carga
+    class_utils ..> Session : consulta / filtro
+    class_utils ..> ApiClient : getStudents / getUsers
+    class_utils ..> BatchFailure : runBatch
+    class_utils ..> BatchResult : runBatch
+    SchoolClass o-- AppUser : students / teachers
+    AppUser --> UserRole : role
+    BatchResult o-- BatchFailure : failed

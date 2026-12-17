@@ -7,48 +7,56 @@ sequenceDiagram
     participant AC as ApiClient
 
     UL->>UL: _editUser(usuario)
-    activate UL
-    UL->>R: context.push('/admin/users/id/edit')
-    activate R
+    UL->>R: context.push('/admin/users/:id/edit')
     R-->>UE: UserEditScreen(userId)
-    activate UE
-    deactivate R
     UE->>UE: _load()
     UE->>AC: getUser(id)
-    activate AC
-    AC-->>UE: datos del usuario
-    deactivate AC
-    UE-->>Adm: Desplegable de rol con el rol actual
-    Note over UE: Si userId es el de la propia sesión, el desplegable se desactiva (isSelf)
-    Adm->>UE: Elige otro rol y pulsa guardar
-    UE->>UE: _save()
-    UE->>UE: validate() y calcula roleChanged / usernameChanged
-    alt Sin cambios
-        UE->>UL: pop() sin llamar a la API
-        activate UL
-    else Hay cambios
-        opt El rol ha cambiado
-            UE->>AC: changeRole(id, role.apiName)
-            activate AC
-            AC-->>UE: OK
-            deactivate AC
-            alt 409 último administrador
-                UE-->>Adm: "No se puede cambiar el rol del último administrador."
-            else 422 falta la clase
-                UE-->>Adm: "Ese rol necesita una clase, y de momento no se puede asignar desde aquí."
-            else 2xx
-                UE->>UE: _original = AppUser con el rol nuevo
+    AC-->>UE: id, username, role, classes, opciones_accesibilidad, opciones_personalizacion
+    UE->>UE: _original=AppUser.fromJson(data), _role, _username.text, guarda opciones originales
+    UE-->>Adm: formulario con Usuario y desplegable de Rol
+    Note over UE: Si userId == session.user.id, el desplegable se desactiva (isSelf).<br/>Si cambia el rol y tenía clases, avisa "Al cambiar el rol, se quitará a este usuario de sus clases."
+    alt Elige un rol distinto de Alumno y pulsa "Guardar"
+        Adm->>UE: _save(): valida y calcula roleChanged / usernameChanged
+        alt Sin cambios
+            UE->>UL: context.pop() sin llamar a la API
+        else Hay cambios
+            opt usernameChanged
+                UE->>AC: getUsers(username: username)
+                AC-->>UE: usuarios con ese nombre
+                alt Otro usuario lo tiene
+                    UE-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
+                end
+            end
+            opt roleChanged
+                UE->>AC: changeRole(id, role.apiName)
+                AC-->>UE: 2xx / 409 último administrador
+                opt 409
+                    UE-->>Adm: "No se puede cambiar el rol del último administrador."
+                end
+                UE->>UE: _original actualizado con el rol nuevo y classes vacías
+            end
+            opt usernameChanged
+                UE->>AC: updateUser(id, username: username)
+                AC-->>UE: 2xx
+            end
+            alt 2xx
+                UE->>R: context.pop(true)
+                R-->>UL: saved = true
+                UL->>UL: SnackBar "Cambios guardados" + _load()
+                UL-->>Adm: listado actualizado
+            else 401
+                UE->>UE: session.logout()
+            else Error
+                UE-->>Adm: muestra el mensaje de la API
             end
         end
-        opt El nombre ha cambiado
-            UE->>AC: updateUser(id, username)
-            activate AC
-            AC-->>UE: OK
-            deactivate AC
-            UE->>UL: pop(true)
-            activate UL
-            UL-->>Adm: Snackbar "Cambios guardados" y lista recargada
+    else Elige rol Alumno y pulsa "Siguiente"
+        Adm->>UE: _next(): valida y comprueba el nombre si cambió
+        alt Nombre repetido
+            UE-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
+        else Nombre libre
+            UE->>R: push('/admin/users/:id/edit/accessibility', extra: AccessibilityArgs(
+            Note over R: onConfirm: si no era alumno, changeRole(id,'Alumno') una sola vez,<br/>luego updateUser(id, username: usernameChanged ? username : null, accessibilityOptions: options)
+            R-->>UE: si vuelve true -> context.pop(true) -> UL recarga
         end
     end
-    deactivate UE
-    deactivate UL

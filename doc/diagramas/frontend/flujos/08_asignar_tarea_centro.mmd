@@ -1,0 +1,51 @@
+sequenceDiagram
+    title "Flujo 08: Elegir alumno para una tarea del centro (AssignCenterTaskStudentsScreen)"
+    actor Adm as Administradora
+    participant CT as CenterTasksScreen
+    participant AS as AssignCenterTaskStudentsScreen
+    participant AC as ApiClient
+    participant S as Session
+    participant MT as MenuTypesScreen
+    participant SC as AssignCenterTaskScheduleScreen
+
+    Adm->>CT: pulsa "Asignar" en una CenterTaskType
+    CT->>AS: Navigator.push(AssignCenterTaskStudentsScreen(task))
+    AS->>AS: initState() -> _load()
+    AS->>AC: getUsers(role: 'Alumno')
+    alt 401
+        AC-->>AS: ApiException(401)
+        AS->>S: logout() (router -> /login)
+    else Error de carga
+        AC-->>AS: ApiException / excepción
+        AS-->>Adm: _error y botón "Reintentar" (_load)
+    else Correcto
+        AC-->>AS: usuarios
+        AS->>AS: AppUser.fromJson, ordena por username -> _students
+        AS-->>Adm: buscador "Buscar alumno..." y lista de alumnos con "Asignar"
+    end
+
+    opt Buscar alumno
+        Adm->>AS: escribe en _search
+        AS->>AS: _filtered filtra username contains query
+        alt Sin coincidencias
+            AS-->>Adm: "No hay alumnos que coincidan."
+        else Con coincidencias
+            AS-->>Adm: tarjetas filtradas
+        end
+    end
+
+    opt Pulsar "Asignar" en un alumno
+        Adm->>AS: _openSchedule(student)
+        alt task == CenterTaskType.diningRoom
+            AS->>MT: Navigator.push(MenuTypesScreen(task, student))
+            MT-->>Adm: elegir/editar tipos de menú y "Continuar al horario"
+            MT->>SC: Navigator.push(AssignCenterTaskScheduleScreen(task, student))
+        else Reprografía, Repartir menú mensual o Guía de visita
+            AS->>SC: Navigator.push(AssignCenterTaskScheduleScreen(task, student))
+        end
+    end
+
+    opt Volver
+        Adm->>AS: AppBackButton
+        AS->>CT: Navigator.maybePop()
+    end

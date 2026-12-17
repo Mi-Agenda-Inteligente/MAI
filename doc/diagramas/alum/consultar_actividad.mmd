@@ -8,6 +8,7 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: get_activity(id, idAct)
+    Note over Client,Handler: GET /alum/{id}/act/{idAct}
     activate Client
     activate Handler
     alt Sesión sin usuario
@@ -15,16 +16,20 @@ sequenceDiagram
     else Usuario autenticado
         Handler->>Access: ensure_can_access_student(actor_id, id)
         activate Access
-        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
-        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        Access->>DbAlum: comprueba existencia e is_tutor_of(actor_id, id)
+        DbAlum-->>Access: Ok(bool) / Err
+        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found) / Err(500)
         deactivate Access
         alt Err(403 Forbidden)
             Handler-->>Client: 403 Forbidden
         else Err(404 Not Found)
             Handler-->>Client: 404 Not Found
+        else Err(500)
+            Handler-->>Client: 500 Internal Server Error
         else Ok(())
             Handler->>DbActivity: get(pool, id, id_act)
             activate DbActivity
+            DbActivity->>DbActivity: SELECT Actividad JOIN Alumno_Completa_Actividad<br/>WHERE idAlum = id AND idActividad = idAct
             alt Actividad no asociada al alumno
                 DbActivity-->>Handler: Err(ActivityNotFound)
                 Handler-->>Client: 404 Not Found
@@ -37,7 +42,7 @@ sequenceDiagram
             else Actividad encontrada
                 DbActivity->>DbActivity: Lee pictogramas ORDER BY Orden
                 DbActivity-->>Handler: Ok(ActivityResponse)
-                Handler-->>Client: 200 Json<ActivityResponse>
+                Handler-->>Client: 200 Json<ActivityResponse><br/>{id, tipo, fecha_inicio, fecha_fin, descripcion,<br/>planb_id, completa, pictogramas}
             end
             deactivate DbActivity
         end

@@ -1,0 +1,217 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class AgendaScreen {
+        +week
+        +adding
+        +studentId
+        +studentName
+        +createState()
+    }
+
+    class _Segment {
+        +activity
+        +start
+        +end
+        +column
+    }
+
+    class _AgendaScreenState {
+        -_slotMinutes
+        -_slotsPerDay
+        -_minSlotHeight
+        -_contentMaxWidth
+        -_activities
+        -_loading
+        -_error
+        -_actionError
+        -_weekMode
+        -_tutorAdding
+        -_day
+        -_firstSlot
+        -_visible
+        +_week
+        +_tutorView
+        +_adding
+        +_studentId
+        +_today
+        +_shownDay
+        +_nowSlot
+        +initState()
+        +dispose()
+        +didChangeAppLifecycleState(state)
+        +_load()
+        +_at(date, hhmm)
+        +_segmentsFor(day)
+        +_slotTaken(segments, slotStart)
+        +_goAdd()
+        +_exitAdd()
+        +_enterTutorAdd()
+        +_setTutorWeek(week)
+        +_moveDay(delta)
+        +_page(direction)
+        +_addAt(slot)
+        +_openDiningRoom(activity)
+        +_markDone(activity)
+        +_confettiEnabled(session, studentId)
+        +_editActivity(activity)
+        +_discard(activity)
+        +_showError(e, session)
+        +_showUnexpectedError(e)
+        +_dismissError()
+        +build()
+        +_buildTutorModeSwitch()
+        +_buildHeader()
+        +_buildErrorBanner()
+        +_buildArrow(up, enabled)
+        +_slotLabel(slot)
+        +_buildGrid()
+        +_buildButtons()
+        +_buildButton()
+    }
+
+    class _AddSlotButton {
+        +time
+        +showText
+        +showPictos
+        +onTap
+        +build()
+    }
+
+    class _ActivityBlock {
+        +activity
+        +showText
+        +showPictograms
+        +onAnnotate
+        +onDone
+        +onEdit
+        +onDiscard
+        +build()
+    }
+
+    class _ActionButton {
+        +tooltip
+        +icon
+        +picto
+        +size
+        +background
+        +foreground
+        +onPressed
+        +build()
+    }
+
+    class Activity {
+        +id
+        +title
+        +titlePictos
+        +description
+        +descriptionPictos
+        +startDate
+        +endDate
+        +start
+        +end
+        +done
+        +classId
+        +isCenterTask
+        +isClassTask
+        +isDiningRoomTask
+        +displayTitle
+        +dateLabel
+        +timeRange
+        +occursOn()
+        +compareTo()
+        +fromJson()
+    }
+
+    class Session {
+        +user
+        +api
+        +isCapable
+        +showText
+        +showPictograms
+        +logout()
+    }
+
+    class ApiClient {
+        +getActivities()
+        +getUser()
+        +getClasses()
+        +getClassActivities()
+        +setActivityCompletion()
+        +deleteActivity()
+        +getMenuTypes()
+        +formatDate()
+    }
+
+    class ActivityFormArgs {
+        +studentId
+        +classId
+        +activity
+        +slot
+        +simple
+        +tutor
+    }
+
+    class ActivityFormScreen {
+        +studentId
+        +classId
+        +activity
+        +slot
+        +simple
+        +tutor
+        +createState()
+    }
+
+    class DiningRoomClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    class TaskPicto {
+        +label
+        +id
+        +search
+        +keyword
+        +urlFor(id)
+    }
+
+    class complete_activity_dialogs <<module>> {
+        +askStudentToComplete(context)
+        +showCelebration(context, confetti?)
+    }
+
+    class discard_activity_dialogs <<module>> {
+        +askStudentToDiscard(context)
+    }
+
+    class accessibility_personalization_options <<module>> {
+        +personalizationFromApi(userJson)
+        +confettiKey
+    }
+
+    AgendaScreen ..> _AgendaScreenState : createState
+    _AgendaScreenState o-- Activity : _activities
+    _AgendaScreenState o-- _Segment : _segmentsFor
+    _AgendaScreenState *-- _AddSlotButton : huecos de alta
+    _AgendaScreenState *-- _ActivityBlock : actividades
+    _AgendaScreenState *-- _ActionButton : acciones
+    _AgendaScreenState ..> Session : user / api / showPictograms / showText
+    _AgendaScreenState ..> ApiClient : activities / classes / completar / borrar
+    _AgendaScreenState ..> ActivityFormArgs : _editActivity / _addAt
+    _AgendaScreenState ..> ActivityFormScreen : /activities/form
+    _AgendaScreenState ..> DiningRoomClassesScreen : _openDiningRoom
+    _AgendaScreenState ..> complete_activity_dialogs : _markDone
+    _AgendaScreenState ..> discard_activity_dialogs : _discard
+    _AgendaScreenState ..> accessibility_personalization_options : _confettiEnabled
+    _Segment --> Activity : activity
+    _ActivityBlock --> Activity : activity
+    _ActionButton --> TaskPicto : picto
+    _AddSlotButton ..> TaskPicto : pictograma
+    _ActivityBlock ..> TaskPicto : urlFor
+    _ActivityBlock ..> complete_activity_dialogs : Completa
+    _ActivityBlock ..> discard_activity_dialogs : descartar

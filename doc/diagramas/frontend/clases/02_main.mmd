@@ -1,5 +1,14 @@
+---
+config:
+  layout: elk
+---
 classDiagram
-direction LR
+    direction LR
+
+    class main <<module>> {
+        +main()
+    }
+
     class MaiApp {
         +MaiApp()
         +createState()
@@ -10,10 +19,75 @@ direction LR
         -_session
         -_theme
         -_router
+        +initState()
+        +dispose()
+        +_applyUserTheme()
         +build()
     }
 
+    class Session {
+        +api
+        -_user
+        -_personalization
+        -_capable
+        -_lessStimuli
+        -_highContrast
+        -_showPictograms
+        -_showText
+        +loggedIn
+        +largeText
+        +reminders
+        +themeId
+        +isCapable
+        +lessStimuli
+        +highContrast
+        +showPictograms
+        +showText
+        +isAdmin
+        +isTutor
+        +isTeacher
+        +isStaff
+        +user
+        +login()
+        +logout()
+    }
+
+    class ThemeController {
+        -_seed
+        -_scheme
+        -_textScale
+        -_animations
+        -_highContrast
+        +seed
+        +scheme
+        +textScale
+        +animations
+        +highContrast
+        +setSeed()
+        +setScheme()
+        +setTextScale()
+        +setAnimations()
+        +setHighContrast()
+        +_buildTextTheme()
+        +theme
+    }
+
+    class ApiClient {
+        +baseUrl
+        -_token
+        +hasToken
+        +login()
+        +me()
+        +logout()
+        +clearToken()
+    }
+
+    main ..> MaiApp : runApp
     MaiApp ..> _MaiAppState : createState
+    _MaiAppState *-- ApiClient
     _MaiAppState *-- Session
     _MaiAppState *-- ThemeController
-    _MaiAppState *-- ApiClient
+    _MaiAppState ..> router : buildRouter
+    _MaiAppState ..> themeById : _applyUserTheme
+    _MaiAppState ..> schemeForTheme : _applyUserTheme
+    _MaiAppState ..> largeTextScale : _applyUserTheme

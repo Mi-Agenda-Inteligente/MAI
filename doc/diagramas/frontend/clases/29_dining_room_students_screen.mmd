@@ -1,0 +1,86 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class DiningRoomStudentsScreen {
+        +classId
+        +className
+        +menuTypes
+        +initialSelections
+        +createState()
+    }
+
+    class _DiningRoomStudentsScreenState {
+        -_students
+        -_selections
+        -_loading
+        -_error
+        -_page
+        +initState()
+        +_load()
+        +_saveAndReturn()
+        +build()
+        +_buildPagedStudents(showText, showPictos)
+        +_buildStudentRow(student, showText, showPictos)
+    }
+
+    class Session {
+        +api
+        +showText
+        +showPictograms
+        +logout()
+    }
+
+    class ApiClient {
+        +getClassStudents(classId)
+    }
+
+    class TaskPicto {
+        +label
+        +id
+        +search
+        +keyword
+        +urlFor(id)
+    }
+
+    class UiPictos <<module>> {
+        +done
+        +nothing
+        +retry
+    }
+
+    class PictoLabel {
+        +picto
+        +text
+        +build()
+    }
+
+    class TaskPictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    class DiningRoomClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    DiningRoomStudentsScreen ..> _DiningRoomStudentsScreenState : createState
+    _DiningRoomStudentsScreenState *-- AppBackButton
+    _DiningRoomStudentsScreenState *-- PictoLabel : guardar / desplegable
+    _DiningRoomStudentsScreenState *-- TaskPictoImage : filas
+    _DiningRoomStudentsScreenState ..> TaskPicto : opciones y pictogramas
+    _DiningRoomStudentsScreenState ..> UiPictos : iconos
+    _DiningRoomStudentsScreenState ..> Session : api / opciones / logout
+    _DiningRoomStudentsScreenState ..> ApiClient : getClassStudents
+    DiningRoomStudentsScreen ..> DiningRoomClassesScreen : resultado a _openClass

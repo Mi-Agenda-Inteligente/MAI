@@ -1,0 +1,45 @@
+sequenceDiagram
+    title "Flujo 11: Menús entregados (API sin pantalla Flutter)"
+    actor U as Administradora o Alumno con acceso a menú
+    participant UI as CenterTasksScreen
+    participant API as API menu::handlers
+    participant Auth as ensure_menu_access
+    participant DB as Menu_entregado
+
+    Note over UI: En Flutter todavía no hay pantalla de reparto de menús:<br/>CenterTasksScreen._onOpenMenuDelivery es un TODO.<br/>Este flujo documenta el backend real ya disponible.
+
+    U->>UI: pulsa "Reparto menús"
+    UI-->>U: no ocurre nada (TODO)
+
+    rect rgb(240, 248, 255)
+        Note over U,DB: GET /act/menu?clase={id}
+        U->>API: GET /act/menu (opcional ?clase=)
+        API->>Auth: ensure_menu_access(usuario)
+        alt Alumno sin actividad de tipo menu o rol no autorizado
+            Auth-->>API: 403 Forbidden
+            API-->>U: 403 Forbidden
+        else Administradora o alumno con actividad menu
+            Auth-->>API: Ok
+            API->>DB: listar por clase si viene id
+            DB-->>API: [{id_alum, entregado?, alias}]
+            API-->>U: 200 OK
+        end
+    end
+
+    rect rgb(240, 255, 240)
+        Note over U,DB: POST /act/menu/{id_alum} con {"entregado": bool}
+        U->>API: POST /act/menu/{id_alum} {entregado}
+        API->>Auth: ensure_menu_access(usuario)
+        alt Sin permiso
+            Auth-->>API: 403 Forbidden
+            API-->>U: 403 Forbidden
+        else Cuerpo sin entregado o JSON inválido
+            API-->>U: 422 Unprocessable Entity
+        else Alumno inexistente
+            API-->>U: 404 Not Found
+        else Válido
+            API->>DB: crear o actualizar Menus_entregados(id_alum, entregado)
+            DB-->>API: Ok
+            API-->>U: 204 No Content
+        end
+    end

@@ -4,6 +4,7 @@ config:
 ---
 classDiagram
     direction LR
+
     class UsersListScreen {
         +createState()
     }
@@ -14,19 +15,30 @@ classDiagram
         -_error
         -_search
         -_selected
+        -_deletingId
         +_allFilters
         +_filtered
+        +initState()
         +dispose()
+        +_openCenterTasks()
+        +_openClasses()
         +_load()
         +_newUser()
-        +_editUser()
+        +_editUser(user)
+        +_confirmDelete(user)
+        +_deleteUser(user)
+        +_showMessage(message)
         +_openFilters()
         +build()
+        +_buildSearchBar()
+        +_buildChips()
+        +_buildBody()
     }
 
     class _UserCard {
         +user
         +onEdit
+        +onDelete
         +build()
     }
 
@@ -34,9 +46,52 @@ classDiagram
         +id
         +username
         +role
+        +classes
+        +roleLabel
+        +filterKeys
+    }
+
+    class CenterTasksScreen {
+        +createState()
+    }
+
+    class ClassesScreen {
+        +createState()
+    }
+
+    class UserFormScreen {
+        +studentOnly
+        +createState()
+    }
+
+    class UserEditScreen {
+        +userId
+        +createState()
+    }
+
+    class ActivitiesScreen {
+        +studentId
+        +studentName
+        +createState()
+    }
+
+    class StudentTutorsScreen {
+        +studentName
+        +createState()
+    }
+
+    class ApiClient {
+        +getUsers()
+        +deleteUser(id)
     }
 
     UsersListScreen ..> _UsersListScreenState : createState
-    _UsersListScreenState o-- AppUser : usuarios
+    _UsersListScreenState o-- AppUser : _users
     _UsersListScreenState *-- _UserCard : tarjetas
-
+    _UserCard ..> ActivitiesScreen : /admin/users/{id}/activities
+    _UserCard ..> StudentTutorsScreen : /admin/users/{id}/tutors
+    _UsersListScreenState ..> CenterTasksScreen : push
+    _UsersListScreenState ..> ClassesScreen : push
+    _UsersListScreenState ..> UserFormScreen : /admin/users/new
+    _UsersListScreenState ..> UserEditScreen : /admin/users/{id}/edit
+    _UsersListScreenState ..> ApiClient : getUsers / deleteUser

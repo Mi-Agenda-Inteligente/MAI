@@ -1,0 +1,166 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class login_pictos <<module>> {
+        +loginPictoLength
+        +loginPictoSeparator
+        +loginCategories
+        +loginPictos
+        +loginCategoryStarts
+        -_toText(label)
+        -_p(label, id?, search?)
+        -_computeCategoryStarts()
+        +loginTextOf(indexes)
+        +loginCategoryOf(index)
+    }
+
+    class LoginPicto {
+        +label
+        +text
+        +id
+        +search
+        +keyword
+        +urlFor(id)
+    }
+
+    class LoginCategory {
+        +name
+        +icon
+        +image
+        +pictos
+    }
+
+    class ArasaacIds {
+        -_cache
+        -_maxParallel
+        -_running
+        -_waiting
+        +of(keyword)
+        -_fetch(keyword)
+        -_acquire()
+        -_release()
+    }
+
+    class LoginPictoImage {
+        +picto
+        +size
+        +createState()
+    }
+
+    class _LoginPictoImageState {
+        -_id
+        +initState()
+        +didUpdateWidget(old)
+        +_resolve()
+        +build()
+        +_image(context, id)
+        +_loading(size)
+        +_notAvailable(context, size)
+    }
+
+    class PictoSequencePicker {
+        +value
+        +onChanged
+        +enabled
+        +textLabel
+        +centered
+        +onlyIndex
+        +createState()
+    }
+
+    class _PictoSequencePickerState {
+        -_category
+        -_offset
+        -_compact
+        -_short
+        +_tabsHeight
+        +_shownCategory
+        +_shownOffset
+        +_canNavigate
+        +initState()
+        +_isAllowed(index)
+        +_goToCategory(category)
+        +_add(index)
+        +_removeLast()
+        +build()
+        +_buildTopRow(context)
+        +_buildKeyboard(context, bounded)
+        +_buildCategoryArrow(next, category)
+        +_buildBody(context, shown)
+        +_buildPageButton()
+        +_buildGrid()
+        +_buildTabs(context, shown)
+        +_buildTab(context, c, selected)
+        +_buildSlot(context, i)
+        +_buildPictoButton(context, i, scheme)
+    }
+
+    class LoginPictogramsScreen {
+        +createState()
+    }
+
+    class _LoginPictogramsScreenState {
+        -_step
+        -_chosen
+        -_current
+        -_loading
+        -_error
+        -_arasaacTap
+        -_licenseTap
+        +dispose()
+        +_open(url)
+        +_onChanged(list)
+        +_back()
+        +_next()
+        +build()
+    }
+
+    class UserFormScreen {
+        +studentOnly
+        +createState()
+    }
+
+    class _UserFormScreenState {
+        -_pictos
+        -_mode
+        +_usesPictos
+        +_next()
+        +build()
+    }
+
+    class Session {
+        +login(username, password)
+    }
+
+    class ApiClient {
+        +login(username, password)
+        +me()
+        +getUser(id)
+    }
+
+    class PictoSpeech {
+        +speak(text)
+    }
+
+    login_pictos --> LoginPicto : loginPictos
+    login_pictos --> LoginCategory : loginCategories
+    LoginCategory o-- LoginPicto : pictos
+    LoginPictoImage --> LoginPicto : picto
+    LoginPictoImage ..> _LoginPictoImageState : createState
+    _LoginPictoImageState ..> ArasaacIds : of
+    PictoSequencePicker ..> _PictoSequencePickerState : createState
+    _PictoSequencePickerState ..> login_pictos : loginPictos / categorías
+    _PictoSequencePickerState ..> LoginPicto : pictograma
+    _PictoSequencePickerState ..> PictoSpeech : speak
+    LoginPictogramsScreen ..> _LoginPictogramsScreenState : createState
+    _LoginPictogramsScreenState *-- PictoSequencePicker : selector
+    _LoginPictogramsScreenState ..> login_pictos : loginTextOf / loginPictoLength
+    _LoginPictogramsScreenState ..> Session : login
+    UserFormScreen ..> _UserFormScreenState : createState
+    _UserFormScreenState *-- PictoSequencePicker : credenciales del alumno
+    _UserFormScreenState ..> login_pictos : loginTextOf / loginPictoLength
+    Session ..> ApiClient : login / me / getUser

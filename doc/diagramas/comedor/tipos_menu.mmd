@@ -1,0 +1,99 @@
+sequenceDiagram
+    title "Tipos de menú"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "activities::comedor::types::handlers"
+    participant AuthAccess as "auth::access"
+    participant Repo as "db::comedor::types"
+
+    alt Listar tipos de menú
+        Client->>Handler: list_menu_types()
+        Note over Client,Handler: GET /act/menu/types. Público, sin token.
+    else Crear / renombrar / eliminar
+        Client->>Handler: create_menu_type / update_menu_type / delete_menu_type
+        Note over Client,Handler: POST /act/menu/types · POST /act/menu/types/{id}<br/>DELETE /act/menu/types/{id}
+    end
+    activate Client
+    activate Handler
+    alt Listar (público)
+        Handler->>Repo: list_menu_types(pool)
+        activate Repo
+        Repo-->>Handler: Ok(Vec<MenuTypeRecord>) / Err
+        deactivate Repo
+        alt Error de base de datos
+            Handler-->>Client: 500 Internal Server Error
+        else
+            Handler-->>Client: 200 Json<Vec<MenuTypeResponse>><br/>[{id}]
+        end
+    else Escrituras
+        alt Token ausente, inválido o caducado
+            Handler-->>Client: 401 Unauthorized
+        else Usuario autenticado
+            Handler->>AuthAccess: require_admin(actor_id)
+            activate AuthAccess
+            AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+            deactivate AuthAccess
+            alt No es administrador
+                Handler-->>Client: 403 Forbidden
+            else Error de base de datos
+                Handler-->>Client: 500 Internal Server Error
+            else Administrador
+                alt Crear tipo
+                    Handler->>Handler: id = request.id.trim()
+                    alt id vacío
+                        Handler-->>Client: 400 Bad Request
+                    else
+                        Handler->>Repo: create_menu_type(pool, id)
+                        activate Repo
+                        Repo->>Repo: Comprueba si existe e INSERT Tipo_Menu
+                        Repo-->>Handler: Ok(MenuTypeRecord) / Err
+                        deactivate Repo
+                        alt Duplicado
+                            Handler-->>Client: 409 Conflict
+                        else Error
+                            Handler-->>Client: 500 Internal Server Error
+                        else Creado
+                            Handler-->>Client: 201 Created + Json<MenuTypeResponse>{id}
+                        end
+                    end
+                else Renombrar tipo
+                    Handler->>Handler: new_id = request.id.trim()
+                    alt new_id vacío
+                        Handler-->>Client: 400 Bad Request
+                    else
+                        Handler->>Repo: rename_menu_type(pool, id, new_id)
+                        activate Repo
+                        Repo->>Repo: Inicia transacción, inserta nuevo id,<br/>UPDATE Alumno_Menu y borra el antiguo
+                        Repo-->>Handler: Ok(()) / Err
+                        deactivate Repo
+                        alt Tipo inexistente
+                            Handler-->>Client: 404 Not Found
+                        else Duplicado
+                            Handler-->>Client: 409 Conflict
+                        else Error
+                            Handler-->>Client: 500 Internal Server Error
+                        else Renombrado
+                            Handler-->>Client: 204 No Content
+                        end
+                    end
+                else Eliminar tipo
+                    Handler->>Repo: delete_menu_type(pool, id)
+                    activate Repo
+                    Repo->>Repo: Comprueba si está asignado en Alumno_Menu
+                    Repo-->>Handler: Ok(()) / Err
+                    deactivate Repo
+                    alt Tipo inexistente
+                        Handler-->>Client: 404 Not Found
+                    else Tipo en uso
+                        Handler-->>Client: 409 Conflict
+                    else Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else Eliminado
+                        Handler-->>Client: 204 No Content
+                    end
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

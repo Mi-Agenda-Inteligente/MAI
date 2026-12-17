@@ -2,28 +2,44 @@ sequenceDiagram
     title "HU-47: Administradora adapta las opciones de un alumno"
     actor D as Administradora
     participant UL as UsersListScreen
+    participant R as GoRouter
     participant UE as UserEditScreen
     participant AS as StudentAccessibilityScreen
     participant PS as StudentPersonalizationScreen
     participant AC as ApiClient
+    participant S as Session
 
-    D->>UL: pulsa editar un usuario
-    UL->>UE: /admin/users/:id/edit
+    D->>UL: pulsa editar en un usuario
+    UL->>R: push('/admin/users/:id/edit')
+    R-->>UE: UserEditScreen(userId)
     UE->>AC: getUser(id)
-    AC-->>UE: rol y opciones actuales
-    D->>UE: elige rol Alumno o modifica un alumno
-    UE->>AS: abre opciones de accesibilidad
-    AS-->>D: independencia, estímulos, pictogramas, texto, contraste y transiciones
-    D->>AS: revisa y modifica valores
-    AS->>PS: personalización con confeti, letra y tema
-    D->>PS: revisa y modifica la personalización
-    PS->>AC: updateUser(id, accessibilityOptions)
-    alt Error
+    AC-->>UE: rol, username, classes, opciones_accesibilidad y opciones_personalizacion
+    D->>UE: elige rol Alumno (o ya es Alumno) y pulsa "Siguiente"
+    UE->>UE: _next(): valida username y comprueba getUsers(username) si cambió
+    UE->>R: push('/admin/users/:id/edit/accessibility', extra: AccessibilityArgs(
+    Note over UE,R: initialValues/initialPersonalization solo si ya era alumno,<br/>onConfirm: changeRole a Alumno si hace falta y luego updateUser(id, username?, accessibilityOptions)
+    R-->>AS: StudentAccessibilityScreen(args)
+    D->>AS: revisa/modifica independencia, menos estímulos, pictogramas y contraste alto
+    AS->>AS: _next(): valida que no quede ninguna opción en Vacío
+    AS->>R: push('$path/personalization', extra: PersonalizationArgs(...))
+    R-->>PS: StudentPersonalizationScreen(args)
+    D->>PS: revisa/modifica confeti, letra, tema y recordatorios
+    PS->>PS: _confirm(): onConfirm con las opciones juntas
+    PS->>AC: updateUser(id, accessibilityOptions: options) (tras changeRole si procede)
+    activate AC
+    alt 401
+        AC-->>PS: ApiException(401)
+        PS->>S: logout()
+    else Error
         AC-->>PS: ApiException
-        PS-->>D: muestra el motivo
-    else Guardado
-        AC-->>PS: 204
-        PS->>UE: pop(true)
-        UE->>UL: pop(true)
+        PS-->>D: muestra el motivo y permite corregir
+    else 2xx
+        AC-->>PS: guardado
+        PS->>R: context.pop(true)
+        R-->>AS: saved = true -> context.pop(true)
+        R-->>UE: saved = true -> context.pop(true)
+        R-->>UL: saved = true
+        UL->>UL: SnackBar "Cambios guardados" + _load()
         UL-->>D: listado actualizado
     end
+    deactivate AC

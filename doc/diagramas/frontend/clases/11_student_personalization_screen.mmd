@@ -8,8 +8,10 @@ classDiagram
     class PersonalizationArgs {
         +username
         +confirmLabel
-        +initialPersonalization
         +onConfirm()
+        +initialPersonalization
+        +lessStimuli
+        +highContrast
     }
 
     class StudentPersonalizationScreen {
@@ -22,12 +24,52 @@ classDiagram
         -_error
         -_confetti
         -_largeText
+        -_reminders
         -_themeId
+        +_confettiBlocked(context, listen?)
+        +_effectiveHighContrast(context, listen?)
         +_confirm()
-        +_buildSwitch()
-        +_buildThemeDropdown()
         +build()
+        +_buildOption(option)
+        +_buildSwitch()
+        +_buildTextPreview()
+        +_buildThemeDropdown(label)
+        +_buildThemePreview(option)
+        +_buildButtons()
+    }
+
+    class AppThemeOption {
+        +id
+        +label
+        +seed
+        +scheme
+        +highContrastOnly
+    }
+
+    class app_themes <<module>> {
+        +defaultAppTheme
+        +themesForMode(highContrast)
+        +schemeForTheme(option, highContrast)
+        +themeById(id, highContrast?)
+    }
+
+    class accessibility_personalization_options <<module>> {
+        +confettiKey
+        +themeKey
+        +largeTextKey
+        +remindersKey
+        +splitOptionsForApi()
+    }
+
+    class Session {
+        +isStaff
+        +lessStimuli
+        +highContrast
     }
 
     StudentPersonalizationScreen ..> _StudentPersonalizationScreenState : createState
     _StudentPersonalizationScreenState --> PersonalizationArgs : args
+    _StudentPersonalizationScreenState ..> Session : _confettiBlocked / _effectiveHighContrast
+    _StudentPersonalizationScreenState ..> app_themes : temas
+    _StudentPersonalizationScreenState ..> AppThemeOption : _themeId
+    _StudentPersonalizationScreenState ..> accessibility_personalization_options : claves / splitOptionsForApi

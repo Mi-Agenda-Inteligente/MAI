@@ -1,0 +1,33 @@
+sequenceDiagram
+    title "Flujo 04: Tareas completadas del alumno (CompletedActivitiesScreen)"
+    actor A as Alumno
+    participant SH as StudentShell
+    participant CS as CompletedActivitiesScreen
+    participant S as Session
+    participant AC as ApiClient
+    participant ACard as ActivityCard
+
+    A->>SH: pulsa pestaña \"Completadas\" (/activities/completed)
+    SH->>CS: monta CompletedActivitiesScreen
+    CS->>CS: initState() -> _load()
+    CS->>S: session.user.id
+    alt Sin usuario
+        CS-->>A: _error = \"No se ha podido saber de quién son las actividades.\"
+    else Con usuario
+        CS->>AC: getActivities(id)
+        AC-->>CS: todas las actividades del alumno
+        CS->>CS: Activity.fromJson, filtra a.done y ordena (..sort())
+        alt Error 401
+            AC-->>CS: ApiException(401)
+            CS->>S: logout() (router -> /login)
+        else Error de formato / API
+            AC-->>CS: ApiException / excepción
+            CS-->>A: _error y botón \"Reintentar\" (_load)
+        else Ninguna completada
+            CS-->>A: PictoLabel(UiPictos.nothing,<br/>\"Todavía no has completado ninguna tarea.\", direction: vertical)
+        else Hay completadas
+            CS-->>A: lista de ActivityCard sin botones
+            Note over CS,ACard: ActivityCard(showText: session.showText,<br/>showPictograms: session.showPictograms)<br/>sin onDone/onEdit/onDelete/onAnnotate.
+        end
+    end
+    Note over A,SH: El alumno puede moverse entre Inicio, Hoy, Semana y<br/>Completadas desde la barra inferior de StudentShell.

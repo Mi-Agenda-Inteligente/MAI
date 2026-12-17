@@ -1,0 +1,123 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class StudentHomeScreen {
+        +createState()
+    }
+
+    class _StudentHomeScreenState {
+        -_shown
+        -_contentMaxWidth
+        -_upcoming
+        -_loading
+        -_error
+        +_studentId
+        +initState()
+        +_load()
+        +_endOf(a)
+        +_whenLabel(a)
+        +_createTask()
+        +_openDiningRoom(activity)
+        +build()
+        +_buildBubble()
+        +_buildBubbleContent()
+        +_buildAddButton()
+    }
+
+    class _UpcomingItem {
+        +activity
+        +when
+        +onAnnotate
+        +build()
+    }
+
+    class Activity {
+        +id
+        +title
+        +titlePictos
+        +endDate
+        +end
+        +startDate
+        +start
+        +done
+        +isCenterTask
+        +isDiningRoomTask
+        +fromJson()
+    }
+
+    class Session {
+        +user
+        +api
+        +showPictograms
+        +showText
+        +isCapable
+        +logout()
+    }
+
+    class ApiClient {
+        +getActivities(studentId)
+        +formatDate(date)
+    }
+
+    class TaskPicto {
+        +label
+        +id
+        +search
+        +keyword
+        +urlFor(id)
+    }
+
+    class UiPictos <<module>> {
+        +activity
+        +clock
+        +add
+        +edit
+        +problem
+        +nothing
+        +retry
+    }
+
+    class Pet {
+        +size
+        +build()
+    }
+
+    class PictoLabel {
+        +picto
+        +text
+        +build()
+    }
+
+    class TaskPictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    class DiningRoomClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    StudentHomeScreen ..> _StudentHomeScreenState : createState
+    _StudentHomeScreenState o-- Activity : _upcoming
+    _StudentHomeScreenState *-- _UpcomingItem : próximas actividades
+    _StudentHomeScreenState *-- Pet : mascota
+    _StudentHomeScreenState *-- PictoLabel : título / botón
+    _StudentHomeScreenState ..> TaskPictoImage : estados vacío / error
+    _StudentHomeScreenState ..> UiPictos : iconos
+    _StudentHomeScreenState ..> Session : user / isCapable / showPictograms
+    _StudentHomeScreenState ..> ApiClient : getActivities / formatDate
+    _StudentHomeScreenState ..> DiningRoomClassesScreen : _openDiningRoom
+    _UpcomingItem --> Activity : activity
+    _UpcomingItem ..> TaskPicto : urlFor
+    _UpcomingItem ..> TaskPictoImage : reloj
+    _UpcomingItem ..> PictoLabel : Anotar
+    _UpcomingItem ..> UiPictos : clock / edit / activity
+    PictoLabel ..> TaskPicto : picto
+    TaskPictoImage ..> TaskPicto : picto

@@ -4,32 +4,58 @@ config:
 ---
 classDiagram
     direction LR
+
     class ActivityFormArgs {
         +studentId
+        +classId
         +activity
+        +slot
+        +simple
+        +tutor
     }
 
     class ActivityFormScreen {
         +studentId
+        +classId
         +activity
+        +slot
+        +simple
+        +tutor
         +createState()
     }
 
     class _ActivityFormScreenState {
+        -_title
+        -_titlePictos
         -_description
-        -_date
+        -_descriptionPictos
+        -_startDate
+        -_endDate
         -_start
         -_end
         -_saving
         -_error
         +_editing
+        +_simple
+        +_tutor
+        +_fixedSchedule
+        +_whenSummary
         +initState()
         +dispose()
-        +_pickDate()
-        +_pickTime()
-        +_pickStart()
-        +_pickEnd()
+        +_pickStartDate()
+        +_pickEndDate()
+        +_toTimeOfDay(time)
+        +_minutes(t)
         +_save()
+        +build()
+    }
+
+    class _BigButton {
+        +picto
+        +text
+        +primary
+        +loading
+        +onPressed
         +build()
     }
 
@@ -41,17 +67,135 @@ classDiagram
         +build()
     }
 
+    class _DigitalTimeField {
+        +label
+        +value
+        +onChanged
+        +createState()
+    }
+
+    class _DigitalTimeFieldState {
+        -_hFocus
+        -_mFocus
+        -_h
+        -_m
+        +_two(n)
+        +initState()
+        +didUpdateWidget(old)
+        +dispose()
+        +_stepHour(delta)
+        +_stepMinute(delta)
+        +build()
+        +_digitColumn()
+    }
+
+    class _MaxValueFormatter {
+        +max
+        +formatEditUpdate(oldValue, newValue)
+    }
+
+    class Picto {
+        +id
+        +label
+        +fromId(id)
+        +url
+    }
+
+    class _PictoField {
+        +label
+        +pictos
+        +onPictosChanged
+        +maxPictos
+        +simple
+        +_openPictos(context)
+        +_removeAt(index)
+        +build()
+    }
+
+    class _SelectedPicto {
+        +picto
+        +onRemove
+        +size
+        +build()
+    }
+
+    class _PictoKeyboard {
+        +initial
+        +onChanged
+        +maxPictos
+        +simple
+        +createState()
+    }
+
+    class _PictoKeyboardState {
+        -_selected
+        +_add(p)
+        +_removeAt(index)
+        +build()
+    }
+
+    class PictoImage {
+        +picto
+        +size
+        +build()
+    }
+
     class Activity {
         +id
-        +date
+        +title
+        +titlePictos
+        +description
+        +descriptionPictos
+        +startDate
+        +endDate
         +start
         +end
-        +description
-        +done
+    }
+
+    class TaskPicto {
+        +label
+        +id
+        +search
+        +resolveId()
+        +urlFor(id)
+    }
+
+    class ApiClient {
+        +createActivity()
+        +updateActivity()
+        +createClassActivity()
+        +updateClassActivity()
+    }
+
+    class Session {
+        +api
+        +user
+    }
+
+    class complete_activity_dialogs <<module>> {
+        +askStudentToComplete()
+        +showCelebration()
     }
 
     ActivityFormScreen ..> _ActivityFormScreenState : createState
-    ActivityFormScreen --> Activity : actividad
-    ActivityFormArgs --> Activity : actividad
-    _ActivityFormScreenState *-- _PickerButton : campos
-
+    ActivityFormScreen --> ActivityFormArgs : recibe
+    ActivityFormArgs --> Activity : activity
+    _ActivityFormScreenState o-- Picto : _titlePictos / _descriptionPictos
+    _ActivityFormScreenState *-- _BigButton : botones
+    _ActivityFormScreenState *-- _PickerButton : selectores
+    _ActivityFormScreenState *-- _DigitalTimeField : hora
+    _ActivityFormScreenState *-- _PictoField : pictogramas
+    _ActivityFormScreenState ..> _MaxValueFormatter : campos de hora
+    _ActivityFormScreenState ..> ApiClient : guarda actividad
+    _ActivityFormScreenState ..> Session : api
+    _ActivityFormScreenState ..> complete_activity_dialogs : avisos
+    _PictoField o-- Picto : pictos
+    _PictoField *-- _SelectedPicto : seleccionados
+    _PictoField ..> _PictoKeyboard : abre
+    _PictoKeyboard ..> _PictoKeyboardState : createState
+    _PictoKeyboardState o-- TaskPicto : catálogo
+    _PictoKeyboardState *-- PictoImage : imagen
+    _DigitalTimeField ..> _DigitalTimeFieldState : createState
+    _SelectedPicto --> Picto : picto
+    PictoImage --> Picto : picto
+    _ActivityFormScreenState --> Activity : edición

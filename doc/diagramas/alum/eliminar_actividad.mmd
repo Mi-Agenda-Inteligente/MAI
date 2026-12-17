@@ -8,7 +8,7 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: delete_activity(id, idAct)
-    Note over Client,Handler: HU-51: el alumno solo puede descartar si tiene independencia.
+    Note over Client,Handler: DELETE /alum/{id}/act/{idAct}<br/>El alumno necesita independencia.
     activate Client
     activate Handler
     alt Sesión sin usuario
@@ -16,18 +16,17 @@ sequenceDiagram
     else Usuario autenticado
         Handler->>Access: ensure_can_access_student(actor_id, id)
         activate Access
-        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
-        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        Access->>DbAlum: comprueba existencia e is_tutor_of(actor_id, id)
+        DbAlum-->>Access: Ok(bool) / Err
+        Access-->>Handler: Ok(()) / Err(403) / Err(404) / Err(500)
         deactivate Access
-        alt Err(403 Forbidden)
-            Handler-->>Client: 403 Forbidden
-        else Err(404 Not Found)
-            Handler-->>Client: 404 Not Found
+        alt Acceso denegado
+            Handler-->>Client: 403 Forbidden / 404 Not Found / 500
         else Ok(())
             opt Actor es el propio alumno
                 Handler->>DbAlum: has_independence(id)
                 activate DbAlum
-                DbAlum-->>Handler: Ok(true) / Ok(false) / Err(Database)
+                DbAlum-->>Handler: Ok(true) / Ok(false) / Err
                 deactivate DbAlum
                 alt Sin independencia
                     Handler-->>Client: 403 Forbidden
@@ -37,22 +36,24 @@ sequenceDiagram
             end
             Handler->>DbActivity: delete(pool, id, id_act)
             activate DbActivity
-            DbActivity->>DbActivity: Inicia transacción y verifica asociación
+            DbActivity->>DbActivity: Inicia transacción y verifica Alumno_Completa_Actividad
             alt Asociación no existe
                 DbActivity-->>Handler: Err(ActivityNotFound)
                 Handler-->>Client: 404 Not Found
-            else Error de base de datos
-                DbActivity-->>Handler: Err(Database)
-                Handler-->>Client: 500 Internal Server Error
             else Asociación existe
-                DbActivity->>DbActivity: Elimina Alumno_Completa_Actividad
-                opt Ningún otro alumno usa la actividad
-                    DbActivity->>DbActivity: Elimina Actividad_Tiene_Picto
-                    DbActivity->>DbActivity: Elimina Actividad
+                DbActivity->>DbActivity: DELETE Alumno_Completa_Actividad
+                DbActivity->>DbActivity: Comprueba si queda algún otro alumno o clase
+                opt Ningún otro alumno usa la actividad y no está en clase
+                    DbActivity->>DbActivity: DELETE Actividad (cascada de pictogramas y clases)
                 end
                 DbActivity->>DbActivity: Confirma transacción
-                DbActivity-->>Handler: Ok(())
-                Handler-->>Client: 204 No Content
+                alt Error de base de datos
+                    DbActivity-->>Handler: Err(Database)
+                    Handler-->>Client: 500 Internal Server Error
+                else Asociación eliminada
+                    DbActivity-->>Handler: Ok(())
+                    Handler-->>Client: 204 No Content
+                end
             end
             deactivate DbActivity
         end

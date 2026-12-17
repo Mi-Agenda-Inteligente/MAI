@@ -1,38 +1,39 @@
 sequenceDiagram
-    title "Consulta de usuarios"
+    title "Listado de usuarios"
     autonumber
     actor Client as Cliente
     participant Handler as "users::handlers"
     participant DbAuth as "db::auth"
     participant DbUsers as "db::users"
 
-    Client->>Handler: get_users(username?, role?)
-    Note over Client,Handler: Query opcional: ?username=texto&role=Admin|Alumno|Profesor|Familiar<br/>username hace coincidencia parcial y los filtros se combinan
+    Client->>Handler: get_users(GetUsersQuery)
+    Note over Client,Handler: GET /users?username=...&role=...<br/>Filtros opcionales, combinables.
     activate Client
     activate Handler
     alt Token ausente, inválido o caducado
         Handler-->>Client: 401 Unauthorized
-    else Token válido
+    else Usuario autenticado
         Handler->>DbAuth: has_role(actor_id, Admin)
         activate DbAuth
-        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err
         deactivate DbAuth
-        alt Error al consultar el rol
+        alt Error de base de datos
             Handler-->>Client: 500 Internal Server Error
-        else No es administrador
+        else Actor no administrador
             Handler-->>Client: 403 Forbidden
         else Administrador
-            Handler->>DbUsers: get_users(username, role)
+            Handler->>DbUsers: get_users(query.username, query.role)
             activate DbUsers
-            DbUsers->>DbUsers: SELECT con filtros LIKE y rol, ordenado por Usuario
+            DbUsers->>DbUsers: SELECT Usuario con filtros LIKE y rol
+            DbUsers->>DbUsers: classes_for_users(ids)
+            DbUsers-->>Handler: Ok(Vec<UserRecord con classes>) / Err
+            deactivate DbUsers
             alt Error de base de datos o rol desconocido
-                DbUsers-->>Handler: Err(Database / UnknownRole)
                 Handler-->>Client: 500 Internal Server Error
             else Usuarios consultados
-                DbUsers-->>Handler: Ok(Vec<UserRecord> con clase)
+                Handler->>Handler: Mapea a GetUsersResponse{id, username, role, classes}
                 Handler-->>Client: 200 Json<Vec<GetUsersResponse>>
             end
-            deactivate DbUsers
         end
     end
     deactivate Handler

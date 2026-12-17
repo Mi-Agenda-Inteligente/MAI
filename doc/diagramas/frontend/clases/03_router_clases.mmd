@@ -1,13 +1,71 @@
+---
+config:
+  layout: elk
+---
 classDiagram
-direction LR
-class Session {
+    direction LR
+
+    class router <<module>> {
+        -_publicRoutes
+        +buildRouter(session)
+        +_personalizationRoute(fallback)
+    }
+
+    class Session {
         +loggedIn
+        +reminders
         +isAdmin
         +isTutor
         +isTeacher
         +isStaff
-        +login()
-        +logout()
+    }
+
+    class LoginStudentScreen {
+        +build()
+    }
+
+    class LoginStaffScreen {
+        +createState()
+    }
+
+    class LoginUsernameScreen {
+        +createState()
+    }
+
+    class LoginPictogramsScreen {
+        +createState()
+    }
+
+    class UiPictosPreviewScreen {
+        +build()
+    }
+
+    class WelcomeScreen {
+        +homeRoute
+        +_continue()
+        +build()
+    }
+
+    class StudentShell {
+        +path
+        +child
+        +build()
+    }
+
+    class StudentHomeScreen {
+        +createState()
+    }
+
+    class AgendaScreen {
+        +week
+        +adding
+        +studentId
+        +studentName
+        +createState()
+    }
+
+    class CompletedActivitiesScreen {
+        +createState()
     }
 
     class ActivitiesScreen {
@@ -16,27 +74,31 @@ class Session {
         +createState()
     }
 
-    class ActivityFormScreen {
-        +studentId
-        +activity
-        +createState()
-    }
-
     class ActivityFormArgs {
         +studentId
+        +classId
         +activity
+        +slot
+        +simple
+        +tutor
+    }
+
+    class ActivityFormScreen {
+        +studentId
+        +classId
+        +activity
+        +slot
+        +simple
+        +tutor
+        +createState()
     }
 
     class TutorHomeScreen {
         +createState()
     }
 
-    class UserFormScreen {
-        +studentOnly
-        +createState()
-    }
-
-    class UsersListScreen {
+    class TeacherClassScreen {
+        +schoolClass
         +createState()
     }
 
@@ -45,9 +107,26 @@ class Session {
         +createState()
     }
 
+    class UsersListScreen {
+        +createState()
+    }
+
+    class UserFormScreen {
+        +studentOnly
+        +createState()
+    }
+
     class UserEditScreen {
         +userId
         +createState()
+    }
+
+    class AccessibilityArgs {
+        +username
+        +confirmLabel
+        +onConfirm()
+        +initialValues
+        +initialPersonalization
     }
 
     class StudentAccessibilityScreen {
@@ -55,16 +134,70 @@ class Session {
         +createState()
     }
 
+    class PersonalizationArgs {
+        +username
+        +confirmLabel
+        +onConfirm()
+        +initialPersonalization
+        +lessStimuli
+        +highContrast
+    }
+
     class StudentPersonalizationScreen {
         +args
         +createState()
     }
 
-    Session ..> ActivitiesScreen : redirecciona
-    ActivitiesScreen ..> ActivityFormScreen : abre
-    ActivityFormScreen ..> ActivityFormArgs : recibe
-    TutorHomeScreen ..> ActivitiesScreen : alumnos
-    UsersListScreen ..> UserFormScreen : alta
-    UsersListScreen ..> UserEditScreen : editar
-    UsersListScreen ..> StudentTutorsScreen : tutores
-    StudentAccessibilityScreen ..> StudentPersonalizationScreen : continúa
+    class SchoolClass {
+        +id
+        +name
+        +students
+        +teachers
+    }
+
+    router ..> LoginStudentScreen : /login
+    router ..> LoginStaffScreen : /login/staff
+    router ..> LoginUsernameScreen : /login/username
+    router ..> LoginPictogramsScreen : /login/pictograms
+    router ..> UiPictosPreviewScreen : /pictos (kDebugMode)
+    router ..> WelcomeScreen : /welcome
+    router ..> StudentShell : ShellRoute
+    router ..> StudentHomeScreen : /home
+    router ..> AgendaScreen : /agenda, /week
+    router ..> CompletedActivitiesScreen : /activities/completed
+    router ..> ActivitiesScreen : /activities, /tutor/students/{id}/activities, /admin/users/{id}/activities
+    router ..> ActivityFormScreen : /activities/form
+    router ..> TutorHomeScreen : /tutor
+    router ..> TeacherClassScreen : /tutor/classes/detail
+    router ..> StudentTutorsScreen : /admin/users/{id}/tutors
+    router ..> UsersListScreen : /admin
+    router ..> UserFormScreen : /admin/users/new, /tutor/users/new
+    router ..> UserEditScreen : /admin/users/{id}/edit
+    router ..> StudentAccessibilityScreen : /tutor/students/{id}/accessibility, /admin/users/new/accessibility, /admin/users/{id}/edit/accessibility
+    router ..> StudentPersonalizationScreen : .../personalization
+
+    Session ..> router : refreshListenable
+    StudentShell o-- AgendaScreen : child
+    StudentShell o-- StudentHomeScreen : child
+    StudentShell o-- CompletedActivitiesScreen : child
+    ActivityFormScreen --> ActivityFormArgs : extra
+    StudentAccessibilityScreen --> AccessibilityArgs : extra
+    StudentPersonalizationScreen --> PersonalizationArgs : extra
+    TeacherClassScreen --> SchoolClass : extra
+
+    StudentHomeScreen ..> AgendaScreen : /agenda?mode=add
+    AgendaScreen ..> ActivityFormScreen : /activities/form
+    ActivitiesScreen ..> ActivityFormScreen : /activities/form
+    TeacherClassScreen ..> ActivityFormScreen : /activities/form
+    TutorHomeScreen ..> UserFormScreen : /tutor/users/new
+    TutorHomeScreen ..> TeacherClassScreen : /tutor/classes/detail
+    TutorHomeScreen ..> AgendaScreen : /tutor/students/{id}/agenda
+    TutorHomeScreen ..> ActivitiesScreen : /tutor/students/{id}/activities
+    UsersListScreen ..> UserFormScreen : /admin/users/new
+    UsersListScreen ..> UserEditScreen : /admin/users/{id}/edit
+    UsersListScreen ..> ActivitiesScreen : /admin/users/{id}/activities
+    UsersListScreen ..> StudentTutorsScreen : /admin/users/{id}/tutors
+    StudentAccessibilityScreen ..> StudentPersonalizationScreen : .../personalization
+    UserFormScreen ..> StudentAccessibilityScreen : accessibility
+    UserEditScreen ..> StudentAccessibilityScreen : accessibility
+    StudentTutorsScreen ..> StudentAccessibilityScreen : accessibility

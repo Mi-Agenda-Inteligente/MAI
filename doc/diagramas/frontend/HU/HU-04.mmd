@@ -2,15 +2,29 @@ sequenceDiagram
     title "HU-04: Familiar consulta las actividades de su hijo"
     actor F as Familiar
     participant TH as TutorHomeScreen
+    participant R as GoRouter
     participant AS as ActivitiesScreen
     participant AC as ApiClient
 
-    F->>TH: inicia sesión
+    F->>TH: inicia sesión y entra en /tutor
+    TH->>TH: _load()
     TH->>AC: getStudents()
     AC-->>TH: alumnos tutorizados
-    F->>TH: pulsa "Tareas" de un hijo
-    TH->>AS: /tutor/students/:id/activities
-    AS->>AC: getActivities(studentId)
-    AC-->>AS: actividades del alumno
-    AS->>AS: filtra y ordena pendientes/completadas
-    AS-->>F: consulta la agenda y el estado de las tareas
+    F->>TH: pulsa "Tareas" en la tarjeta de su hijo
+    TH->>R: context.go('/tutor/students/:id/activities', extra: username)
+    R-->>AS: ActivitiesScreen(studentId, studentName)
+    AS->>AS: _load()
+    AS->>AC: getActivities(id)
+    AC-->>AS: actividades individuales
+    AS->>AC: getUser(id) -> classes (nombres)
+    AC-->>AS: nombres de clases del alumno
+    AS->>AC: getClasses()
+    AC-->>AS: [{id, nombre}]
+    loop clase cuyo nombre coincide (classKey)
+        AS->>AC: getClassActivities(classId)
+        AC-->>AS: tareas de la clase
+        AS->>AS: Activity.fromJson(...).copyWith(classId: classId)
+    end
+    AS->>AS: byId.putIfAbsent y _activities.values.toList()..sort()
+    AS-->>F: lista de actividades (vista de personal: staffView) con fecha/hora, pictogramas, etiqueta de clase y botones
+    Note over AS: StaffView muestra todas las actividades (pendientes y hechas)<br/>y permite marcarlas como hechas, editarlas o eliminarlas según los botones activos.

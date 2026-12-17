@@ -1,0 +1,107 @@
+sequenceDiagram
+    title "Gestión de tipos de actividad"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "activities::types::handlers"
+    participant AuthAccess as "auth::access"
+    participant Repo as "db::activity::types"
+
+    Note over Client,Handler: GET /act/types · GET /act/types/{id}<br/>POST /act/types · POST /act/types/{id} · DELETE /act/types/{id}
+    Client->>Handler: list / get / create / update / delete
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>AuthAccess: require_admin(actor_id)
+        activate AuthAccess
+        AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+        deactivate AuthAccess
+        alt No es administrador
+            Handler-->>Client: 403 Forbidden
+        else Error de base de datos
+            Handler-->>Client: 500 Internal Server Error
+        else Administrador
+            alt Listar tipos
+                Handler->>Repo: list_activity_types(pool)
+                activate Repo
+                Repo-->>Handler: Ok(Vec<ActivityTypeRecord>) / Err
+                deactivate Repo
+                alt Error
+                    Handler-->>Client: 500 Internal Server Error
+                else
+                    Handler-->>Client: 200 Json<Vec<ActivityTypeResponse>><br/>[{id}]
+                end
+            else Consultar tipo
+                Handler->>Repo: get_activity_type(pool, id)
+                activate Repo
+                Repo-->>Handler: Ok(Some / None) / Err
+                deactivate Repo
+                alt No existe
+                    Handler-->>Client: 404 Not Found
+                else Error
+                    Handler-->>Client: 500 Internal Server Error
+                else Encontrado
+                    Handler-->>Client: 200 Json<ActivityTypeResponse>{id}
+                end
+            else Crear tipo
+                Handler->>Handler: id = request.id.trim()
+                alt id vacío
+                    Handler-->>Client: 400 Bad Request
+                else id válido
+                    Handler->>Repo: create_activity_type(pool, id)
+                    activate Repo
+                    Repo->>Repo: INSERT Tipo_Actividad
+                    Repo-->>Handler: Ok(ActivityTypeRecord) / Err
+                    deactivate Repo
+                    alt Duplicado
+                        Handler-->>Client: 409 Conflict
+                    else Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else Creado
+                        Handler-->>Client: 201 Created + Json<ActivityTypeResponse>{id}
+                    end
+                end
+            else Renombrar tipo
+                Handler->>Handler: new_id = request.id.trim()
+                alt new_id vacío
+                    Handler-->>Client: 400 Bad Request
+                else new_id válido
+                    Handler->>Repo: rename_activity_type(pool, id, new_id)
+                    activate Repo
+                    Repo->>Repo: Inicia transacción
+                    Repo->>Repo: UPDATE Tipo_Actividad
+                    Repo->>Repo: UPDATE Actividad.idTipo<br/>(referencias al tipo anterior)
+                    Repo->>Repo: Confirma transacción
+                    Repo-->>Handler: Ok(()) / Err
+                    deactivate Repo
+                    alt Tipo inexistente
+                        Handler-->>Client: 404 Not Found
+                    else Duplicado
+                        Handler-->>Client: 409 Conflict
+                    else Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else Renombrado
+                        Handler-->>Client: 204 No Content
+                    end
+                end
+            else Eliminar tipo
+                Handler->>Repo: delete_activity_type(pool, id)
+                activate Repo
+                Repo->>Repo: Comprueba si hay actividades usando el tipo
+                Repo-->>Handler: Ok(()) / Err
+                deactivate Repo
+                alt Tipo inexistente
+                    Handler-->>Client: 404 Not Found
+                else Tipo en uso
+                    Handler-->>Client: 409 Conflict
+                else Error
+                    Handler-->>Client: 500 Internal Server Error
+                else Eliminado
+                    Handler-->>Client: 204 No Content
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

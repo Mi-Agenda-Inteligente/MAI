@@ -1,0 +1,33 @@
+sequenceDiagram
+    title "Flujo 01: Bienvenida del alumno (WelcomeScreen)"
+    actor A as Alumno
+    participant R as GoRouter
+    participant W as WelcomeScreen
+    participant P as Pet
+    participant SH as StudentShell / StudentHomeScreen
+    participant AG as AgendaScreen
+
+    A->>R: inicia sesión correctamente (Session.login -> notifyListeners)
+    R->>R: redirect: loggedIn && isPublic && alumno -> /welcome
+    R-->>W: WelcomeScreen
+    W-->>A: \"Bienvenido a tu agenda\" y Pet grande
+    W->>P: Pet(size, animation: Pet.greeting, autoPlay: true)
+    P-->>A: la mascota saluda (semántica \"Mascota saludando...\")
+
+    alt Pulsa el botón \"Continuar a tus tareas\"
+        A->>W: botón \"Continuar a tus tareas\"
+        W->>W: _continue(context) -> context.go(WelcomeScreen.homeRoute = '/home')
+    else Gesto/botón atrás del sistema
+        A->>W: PopScope (canPop: false)
+        W->>W: onPopInvokedWithResult -> _continue(context)
+    end
+
+    W->>R: context.go('/home')
+    R->>R: redirect: alumno sin recordatorios (session.reminders == false) -> /agenda
+    alt session.reminders == true
+        R-->>SH: StudentShell con StudentHomeScreen (/home)
+        SH->>SH: _load() y muestra próximas actividades
+    else session.reminders == false
+        R-->>AG: AgendaScreen (/agenda, week:false)
+        AG->>AG: _load() y muestra la agenda de hoy
+    end

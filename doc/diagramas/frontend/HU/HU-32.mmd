@@ -3,21 +3,37 @@ sequenceDiagram
     actor P as Profesor
     participant TH as TutorHomeScreen
     participant AS as ActivitiesScreen
+    participant R as GoRouter
     participant AF as ActivityFormScreen
+    participant PK as _PictoKeyboard
     participant AC as ApiClient
 
-    P->>TH: selecciona un alumno
-    TH->>AS: abre sus actividades
-    P->>AS: pulsa crear o editar
-    AS->>AF: ActivityFormScreen
-    P->>AF: selecciona pictogramas en título y descripción
-    AF->>AF: codifica los pictogramas y el texto
-    AF->>AC: createActivity / updateActivity(pictogramas)
+    P->>TH: selecciona un alumno y pulsa "Tareas"
+    TH->>AS: go('/tutor/students/:id/activities', extra: username)
+    P->>AS: pulsa "Añadir" o edita una actividad individual
+    AS->>R: push('/activities/form', extra: ActivityFormArgs)
+    R-->>AF: ActivityFormScreen
+    P->>AF: en _PictoField pulsa para elegir pictogramas
+    AF->>PK: _openPictos(context) abre _PictoKeyboard
+    P->>PK: elige un pictograma
+    PK->>PK: _add(TaskPicto): p.resolveId() y respeta maxPictos
+    PK-->>AF: _titlePictos o _descriptionPictos actualizado
+    P->>AF: pulsa guardar (_save)
+    AF->>AF: Activity.encodePictos(titleIds, descIds)
+    alt Crear
+        AF->>AC: createActivity(studentId, pictogramas, ...)
+    else Editar
+        AF->>AC: updateActivity(studentId, activity.id, pictogramas, ...)
+    end
+    activate AC
     alt Error
         AC-->>AF: ApiException
         AF-->>P: muestra el motivo
     else Guardado
-        AC-->>AF: actividad creada o actualizada
-        AF->>AS: pop(true) y recarga
-        AS-->>P: pictogramas visibles en la tarjeta
+        AC-->>AF: actividad creada/actualizada
+        AF->>R: context.pop(true)
+        R-->>AS: saved = true
+        AS->>AS: _load()
+        AS-->>P: lista actualizada (staffView: ActivityCard con showPictograms=false)
     end
+    deactivate AC

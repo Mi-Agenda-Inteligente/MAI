@@ -1,0 +1,74 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class accessibility_personalization_options <<module>> {
+        +confettiKey
+        +themeKey
+        +largeTextKey
+        +remindersKey
+        +largeTextScale
+        +accessibilityOptions
+        +personalizationOptions
+        +accessibilityToApi(values)
+        +splitOptionsForApi(options)
+        +accessibilityFromApi(json)
+        +personalizationFromApi(userJson)
+    }
+
+    class PersonalizationArgs {
+        +username
+        +confirmLabel
+        +onConfirm
+        +initialPersonalization
+        +lessStimuli
+        +highContrast
+    }
+
+    class AccessibilityKind {
+        <<enumeration>>
+        +ability
+        +yesNo
+        +yesLabel
+        +noLabel
+    }
+
+    class AccessibilityValue {
+        <<enumeration>>
+        +empty
+        +yes
+        +no
+        +labelFor(kind)
+        +apiValue
+        +fromApi(value)
+    }
+
+    class AccessibilityOption {
+        +key
+        +label
+        +description
+        +inApi
+        +kind
+    }
+
+    class Session {
+        +login(username, password)
+        +largeText
+        +reminders
+        +themeId
+        +isCapable
+        +lessStimuli
+        +highContrast
+        +showPictograms
+        +showText
+    }
+
+    accessibility_personalization_options --> AccessibilityOption : catálogos
+    AccessibilityOption --> AccessibilityKind : kind
+    AccessibilityOption --> AccessibilityValue : valores
+    accessibility_personalization_options ..> AccessibilityValue : fromApi / toApi
+    Session ..> accessibility_personalization_options : lee opciones al iniciar sesión
+    PersonalizationArgs ..> accessibility_personalization_options : claves de personalización

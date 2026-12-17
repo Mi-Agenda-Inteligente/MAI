@@ -3,42 +3,47 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "alum::handlers"
-    participant DbAuth as "db::auth"
+    participant AuthAccess as "auth::access"
     participant DbAlum as "db::alum"
 
     Client->>Handler: assign_alum(AssignStudentRequest)
-    Note over Client,Handler: Body: {student_id, tutor_id}
+    Note over Client,Handler: POST /alum {student_id, tutor_id}
     activate Client
     activate Handler
     alt Sesión sin usuario
         Handler-->>Client: 401 Unauthorized
     else Usuario autenticado
-        Handler->>DbAuth: has_role(actor_id, Admin)
-        activate DbAuth
-        DbAuth-->>Handler: Ok(true) / Ok(false) / Err(Database)
-        deactivate DbAuth
-        alt Error al consultar el rol
+        Handler->>AuthAccess: has_role(actor_id, Admin)
+        activate AuthAccess
+        AuthAccess-->>Handler: Ok(true) / Ok(false) / Err
+        deactivate AuthAccess
+        alt Error de base de datos
             Handler-->>Client: 500 Internal Server Error
         else Actor no administrador
             Handler-->>Client: 403 Forbidden
         else Administrador
-            Handler->>Handler: ensure_tutor(tutor_id)<br/>SELECT EXISTS FROM Tutor
-            alt tutor_id no es tutor
+            Handler->>AuthAccess: require_tutor(tutor_id)
+            activate AuthAccess
+            AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+            deactivate AuthAccess
+            alt Error de consulta
+                Handler-->>Client: 500 Internal Server Error
+            else tutor_id no es tutor
                 Handler-->>Client: 403 Forbidden
             else tutor_id válido
                 Handler->>DbAlum: assign_student(tutor_id, student_id)
                 activate DbAlum
+                DbAlum->>DbAlum: Comprueba Tutor[tutor_id] y Alumno[student_id]
+                DbAlum->>DbAlum: INSERT OR IGNORE INTO Tutoria
+                DbAlum-->>Handler: Ok(()) / Err(TutorNotFound / StudentNotFound / Database)
+                deactivate DbAlum
                 alt Tutor o alumno no existe
-                    DbAlum-->>Handler: Err(TutorNotFound / StudentNotFound)
                     Handler-->>Client: 404 Not Found
                 else Error de base de datos
-                    DbAlum-->>Handler: Err(Database)
                     Handler-->>Client: 500 Internal Server Error
                 else Asignación guardada o ya existente
-                    DbAlum-->>Handler: Ok(()) (INSERT OR IGNORE)
                     Handler-->>Client: 204 No Content
                 end
-                deactivate DbAlum
             end
         end
     end

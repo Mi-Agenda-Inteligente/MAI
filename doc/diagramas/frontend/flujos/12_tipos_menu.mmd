@@ -1,0 +1,84 @@
+sequenceDiagram
+    title "Flujo 12: Tipos de menú antes de asignar (MenuTypesScreen)"
+    actor Adm as Administradora
+    participant AS as AssignCenterTaskStudentsScreen
+    participant MT as MenuTypesScreen
+    participant AC as ApiClient
+    participant S as Session
+    participant SC as AssignCenterTaskScheduleScreen
+
+    Adm->>AS: pulsa "Asignar" en un alumno para CenterTaskType.diningRoom
+    AS->>MT: Navigator.push(MenuTypesScreen(task: diningRoom, student))
+    MT->>MT: initState() -> _load()
+    MT->>AC: getMenuTypes()
+    alt 401
+        AC-->>MT: ApiException(401)
+        MT->>S: logout() (router -> /login)
+    else Error de carga
+        AC-->>MT: ApiException / excepción
+        MT-->>Adm: _error y botón "Reintentar" (_load)
+    else Correcto
+        AC-->>MT: tipos de menú (List)
+        MT->>MT: _menuTypes = List<String>.from(types)
+        MT-->>Adm: "Tipos de menú disponibles" y lista con papelera
+    end
+
+    alt Lista vacía
+        MT-->>Adm: "Todavía no hay tipos de menú configurados."
+    end
+
+    opt Añadir tipo de menú
+        Adm->>MT: escribe nombre en "Nuevo tipo de menú" y pulsa "Añadir"
+        MT->>MT: _addMenuType(): name = trim()
+        alt Vacío o ya enviando
+            MT-->>Adm: no hace nada
+        else Válido
+            MT->>MT: _submitting = true
+            MT->>AC: createMenuType(name)
+            alt 2xx (201)
+                AC-->>MT: creado
+                MT->>MT: _newController.clear(), await _load()
+                MT-->>Adm: SnackBar 'Tipo de menú "<name>" añadido.'
+            else 400 / 409 / 401 / otro error
+                AC-->>MT: ApiException(message)
+                MT->>MT: _showSnackError(e, session): SnackBar rojo
+                opt 401
+                    MT->>S: logout()
+                end
+            end
+        end
+    end
+
+    opt Eliminar tipo de menú
+        Adm->>MT: pulsa papelera de un tipo
+        MT->>MT: _deleteMenuType(typeId)
+        MT-->>Adm: AlertDialog "Eliminar tipo de menú"<br/>'¿Seguro que quieres eliminar "<typeId>"?'<br/>Cancelar / Eliminar
+        alt Cancela
+            MT-->>Adm: no hace nada
+        else Confirma
+            MT->>MT: _submitting = true
+            MT->>AC: deleteMenuType(typeId)
+            alt 2xx (204)
+                AC-->>MT: eliminado
+                MT->>MT: _menuTypes.remove(typeId)
+                MT-->>Adm: SnackBar 'Tipo de menú "<typeId>" eliminado.'
+            else 404 / 409 (en uso) / 401 / otro error
+                AC-->>MT: ApiException(message)
+                MT->>MT: _showSnackError(e, session): SnackBar rojo
+                opt 401
+                    MT->>S: logout()
+                end
+            end
+        end
+    end
+
+    opt Continuar al horario
+        Adm->>MT: pulsa "Continuar al horario"
+        MT->>MT: _continueToSchedule()
+        MT->>SC: Navigator.push(AssignCenterTaskScheduleScreen(task, student))
+    end
+
+    opt Cancelar o volver
+        Adm->>MT: "Cancelar", AppBackButton o atrás
+        MT->>AS: Navigator.maybePop()
+    end

@@ -1,0 +1,131 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class task_pictos <<module>> {
+        +taskCategories
+        -_p(label, id?, search?)
+    }
+
+    class TaskPicto {
+        +label
+        +id
+        +search
+        +keyword
+        +resolveId()
+        +urlFor(id)
+    }
+
+    class TaskCategory {
+        +name
+        +icon
+        +pictos
+    }
+
+    class TaskArasaacIds {
+        -_cache
+        -_labelCache
+        -_maxParallel
+        -_running
+        -_waiting
+        +of(keyword)
+        +labelOf(id)
+        -_fetch(keyword)
+        -_fetchLabel(id)
+        -_acquire()
+        -_release()
+    }
+
+    class TaskPictoImage {
+        +picto
+        +size
+        +createState()
+    }
+
+    class _TaskPictoImageState {
+        -_id
+        +initState()
+        +didUpdateWidget(old)
+        +build()
+        +_image(context, id)
+        +_loading(size)
+        +_notAvailable(context, size)
+    }
+
+    class TaskPictoKeyboard {
+        +onPicked
+        +enabled
+        +createState()
+    }
+
+    class _TaskPictoKeyboardState {
+        -_category
+        -_page
+        +_pageCount(category)
+        +_goToCategory(category)
+        +build()
+        +_buildCategoryArrow(next)
+        +_buildBody(context, grid, pages)
+        +_buildPageButton()
+        +_buildGrid(context, bounded)
+        +_buildTabs(context)
+        +_buildTab(context, c, selected)
+        +_buildPictoButton(context, picto)
+    }
+
+    class UiPictos <<module>> {
+        +all
+    }
+
+    class ActivityFormScreen {
+        +createState()
+    }
+
+    class _PictoKeyboard {
+        +initial
+        +onChanged
+        +maxPictos
+        +simple
+        +createState()
+    }
+
+    class _PictoKeyboardState {
+        -_selected
+        +_add(p)
+        +_removeAt(index)
+        +build()
+    }
+
+    class StudentHomeScreen {
+        +createState()
+    }
+
+    class CenterTasksScreen {
+        +createState()
+    }
+
+    class AssignCenterTaskScheduleScreen {
+        +createState()
+    }
+
+    task_pictos --> TaskPicto : catálogo
+    TaskCategory o-- TaskPicto : pictos
+    TaskPicto ..> TaskArasaacIds : resolveId
+    TaskPictoImage --> TaskPicto : picto
+    TaskPictoImage ..> _TaskPictoImageState : createState
+    _TaskPictoImageState ..> TaskArasaacIds : of / labelOf
+    TaskPictoKeyboard ..> _TaskPictoKeyboardState : createState
+    _TaskPictoKeyboardState ..> task_pictos : taskCategories
+    _TaskPictoKeyboardState *-- TaskPictoImage : botones
+    TaskPictoKeyboard ..> TaskPicto : onPicked
+    UiPictos ..> TaskPicto : constantes
+    _PictoKeyboard ..> _PictoKeyboardState : createState
+    _PictoKeyboardState o-- TaskPicto : catálogo
+    _PictoKeyboardState *-- TaskPictoImage : imágenes
+    ActivityFormScreen ..> _PictoKeyboard : hoja de pictogramas
+    StudentHomeScreen ..> TaskPictoImage : próximas actividades
+    CenterTasksScreen ..> TaskPicto : iconos
+    AssignCenterTaskScheduleScreen ..> TaskArasaacIds : pictograma de la tarea

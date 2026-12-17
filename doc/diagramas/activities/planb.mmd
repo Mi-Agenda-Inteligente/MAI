@@ -1,0 +1,114 @@
+sequenceDiagram
+    title "Planes B de un tutor"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "activities::planb"
+    participant AuthAccess as "auth::access"
+    participant Repo as "db::planb"
+
+    Note over Client,Handler: GET /act/planb · POST /act/planb<br/>GET /act/planb/{id} · POST /act/planb/{id} · DELETE /act/planb/{id}
+    Client->>Handler: list_plan_b / create_plan_b / get_plan_b / update_plan_b / delete_plan_b
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        alt Consultar detalle
+            Handler->>Repo: get_by_id(pool, id)
+            activate Repo
+            Repo->>Repo: SELECT PlanB + pictogramas
+            Repo-->>Handler: Ok(PlanBResponse) / Err
+            deactivate Repo
+            alt No existe
+                Handler-->>Client: 404 Not Found
+            else Error
+                Handler-->>Client: 500 Internal Server Error
+            else Encontrado
+                Handler-->>Client: 200 Json<PlanBResponse>
+            end
+        else Listar, crear, actualizar o eliminar
+            Handler->>AuthAccess: require_tutor(actor_id)
+            activate AuthAccess
+            AuthAccess->>AuthAccess: SELECT EXISTS FROM Tutor
+            AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+            deactivate AuthAccess
+            alt No es tutor
+                Handler-->>Client: 403 Forbidden
+            else Error de consulta
+                Handler-->>Client: 500 Internal Server Error
+            else Es tutor
+                alt Listar
+                    Handler->>Repo: list(pool, actor.id)
+                    activate Repo
+                    Repo->>Repo: SELECT PlanB del tutor + pictogramas
+                    Repo-->>Handler: Ok(Vec<PlanBResponse>) / Err
+                    deactivate Repo
+                    alt Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else
+                        Handler-->>Client: 200 Json<Vec<PlanBResponse>>
+                    end
+                else Crear
+                    Handler->>Handler: validate_request: nombre.trim() no vacío
+                    alt nombre vacío
+                        Handler-->>Client: 400 Bad Request
+                    else
+                        Handler->>Repo: create(pool, actor.id, &request)
+                        activate Repo
+                        Repo->>Repo: Comprueba Tutor[actor.id]
+                        Repo->>Repo: INSERT PlanB + pictogramas
+                        Repo-->>Handler: Ok(PlanBResponse) / Err
+                        deactivate Repo
+                        alt Tutor no encontrado
+                            Handler-->>Client: 403 Forbidden
+                        else Error
+                            Handler-->>Client: 500 Internal Server Error
+                        else Creado
+                            Handler-->>Client: 201 Created + Json<PlanBResponse>
+                        end
+                    end
+                else Actualizar
+                    Handler->>Handler: validate_request: nombre.trim() no vacío
+                    alt nombre vacío
+                        Handler-->>Client: 400 Bad Request
+                    else
+                        Handler->>Repo: update(pool, actor.id, id, &request)
+                        activate Repo
+                        Repo->>Repo: Comprueba pertenencia al tutor y actualiza<br/>PlanB y pictogramas
+                        Repo-->>Handler: Ok(PlanBResponse) / Err
+                        deactivate Repo
+                        alt Tutor no encontrado
+                            Handler-->>Client: 403 Forbidden
+                        else Plan B no encontrado
+                            Handler-->>Client: 404 Not Found
+                        else Error
+                            Handler-->>Client: 500 Internal Server Error
+                        else Actualizado
+                            Handler-->>Client: 200 Json<PlanBResponse>
+                        end
+                    end
+                else Eliminar
+                    Handler->>Repo: delete(pool, actor.id, id)
+                    activate Repo
+                    Repo->>Repo: Inicia transacción
+                    Repo->>Repo: Comprueba pertenencia al tutor
+                    Repo->>Repo: UPDATE Actividad SET idPlan = NULL
+                    Repo->>Repo: DELETE PlanB y sus pictogramas
+                    Repo->>Repo: Confirma transacción
+                    Repo-->>Handler: Ok(()) / Err
+                    deactivate Repo
+                    alt Tutor no encontrado
+                        Handler-->>Client: 403 Forbidden
+                    else Plan B no encontrado
+                        Handler-->>Client: 404 Not Found
+                    else Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else Eliminado
+                        Handler-->>Client: 204 No Content
+                    end
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

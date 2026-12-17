@@ -1,32 +1,62 @@
 sequenceDiagram
     title "HU-55: Tutor modifica las tareas de un alumno"
-    actor T as Tutor
+    actor T as Tutor (profesor o familiar)
     participant TH as TutorHomeScreen
     participant AS as ActivitiesScreen
+    participant AG as AgendaScreen
+    participant R as GoRouter
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    T->>TH: Pulsa "Tareas" en un alumno
-    TH->>AS: /tutor/students/:id/activities
-    AS->>AC: getActivities(studentId)
-    AC-->>AS: lista de actividades
-    T->>AS: Pulsa editar sobre una actividad
-    AS->>AF: ActivityFormArgs(studentId, activity)
-    activate AF
-    AF->>AF: initState carga texto, pictogramas, fechas y horas
-    T->>AF: Modifica las necesidades o el horario
-    AF->>AF: Valida título, fechas y horas
-    alt Datos inválidos
-        AF-->>T: muestra error de validación
-    else Datos válidos
-        AF->>AC: updateActivity(studentId, activityId, ...)
-        alt Error
-            AC-->>AF: ApiException
-            AF-->>T: muestra el motivo
-        else Actualizada
-            AC-->>AF: actividad actualizada
-            AF->>AS: pop(true) y recarga
-            AS-->>T: muestra la actividad modificada
-        end
+    T->>TH: entra en /tutor y pulsa \"Tareas\" en un alumno
+    TH->>R: context.go('/tutor/students/:id/activities', extra: username)
+    R-->>AS: ActivitiesScreen(studentId, studentName)
+    AS->>AC: _load(): getActivities(studentId) + getUser(id).classes + getClasses + getClassActivities
+    AC-->>AS: actividades individuales y de clase (merge por id y sort)
+    AS-->>T: lista en vista staff
+
+    alt Editar actividad individual desde la lista
+        T->>AS: pulsa el lápiz (solo si activity.classId == null y !activity.isCenterTask)
+        AS->>R: push('/activities/form', extra: ActivityFormArgs(studentId, activity))
+        R-->>AF: ActivityFormScreen(activity, simple:false, tutor:false)
+    else Editar desde la agenda del alumno
+        T->>TH: pulsa \"Agenda\" en el alumno
+        TH->>R: context.go('/tutor/students/:id/agenda', extra: username)
+        R-->>AG: AgendaScreen(studentId, studentName)
+        AG->>AC: _load(): actividades + tareas de clase
+        T->>AG: pulsa editar en una actividad
+        AG->>R: push('/activities/form', extra: ActivityFormArgs(studentId, activity, simple:false, tutor:true))
+        R-->>AF: ActivityFormScreen
     end
-    deactivate AF
+
+    AF->>AF: initState(): rellena título, pictogramas, descripción y horario
+    T->>AF: modifica texto, pictogramas, descripción, días u horas
+    T->>AF: pulsa guardar
+    AF->>AF: _save(): valida título y fechas/horas (_fixedSchedule = _simple || _tutor)
+
+    alt Título vacío sin pictogramas
+        AF-->>T: \"Pon un título: escribe algo o elige un pictograma.\"
+    else Fin antes del inicio
+        AF-->>T: \"El día de fin no puede ser antes del del inicio.\"
+    else Mismo día con fin <= inicio
+        AF-->>T: \"La hora de fin tiene que ser después de la de inicio.\"
+    else Datos válidos
+        AF->>AF: Activity.encodeText(title, description) y Activity.encodePictos(titleIds, descIds)
+        AF->>AF: startText/endText con ApiClient.formatApiDateTime
+        AF->>AC: updateActivity(studentId, activity.id, pictogramas, description, start, end)
+        activate AC
+        alt 401
+            AC-->>AF: ApiException(401)
+            AF->>AF: session.logout()
+        else 403 / 422 / otro error
+            AC-->>AF: ApiException(message)
+            AF-->>T: muestra el motivo en pantalla
+        else 2xx
+            AC-->>AF: actividad actualizada
+            AF->>R: context.pop(true)
+            R-->>AS: saved == true -> _load()
+            R-->>AG: saved == true -> _load()
+            AS-->>T: actividad modificada visible
+        end
+        deactivate AC
+    end

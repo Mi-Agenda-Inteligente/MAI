@@ -1,0 +1,160 @@
+sequenceDiagram
+    title "Actividades asociadas a una clase"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "classes::activities"
+    participant AuthAccess as "auth::access"
+    participant Support as "alum::activities::support"
+    participant DbClasses as "db::classes"
+    participant DbActivity as "db::activity"
+
+    Note over Client,Handler: GET/POST /class/{id}/act<br/>GET/POST/DELETE /class/{id}/act/{idAct}
+    Client->>Handler: list/create/get/update/delete_class_activity
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Sesión con usuario
+        Handler->>DbClasses: get_class(pool, class_id)
+        activate DbClasses
+        DbClasses-->>Handler: Ok(Some / None) / Err
+        deactivate DbClasses
+        alt Clase inexistente
+            Handler-->>Client: 404 Not Found
+        else Error al consultar clase
+            Handler-->>Client: 500 Internal Server Error
+        else Clase existe
+            Handler->>AuthAccess: has_role(actor_id, Admin)
+            activate AuthAccess
+            AuthAccess-->>Handler: Ok(is_admin) / Err
+            deactivate AuthAccess
+            alt Es administrador
+                Handler->>Handler: acceso permitido
+            else No es administrador
+                Handler->>AuthAccess: has_role(actor_id, Profesor)
+                activate AuthAccess
+                AuthAccess-->>Handler: Ok(is_professor) / Err
+                deactivate AuthAccess
+                opt Es profesor
+                    Handler->>DbClasses: professor_belongs_to_class(pool, actor_id, class_id)
+                    activate DbClasses
+                    DbClasses-->>Handler: Ok(bool) / Err
+                    deactivate DbClasses
+                    alt Pertenece a la clase
+                        Handler->>Handler: acceso permitido
+                    end
+                end
+                opt Sin permiso aún y operación de lectura
+                    Handler->>AuthAccess: has_role(actor_id, Alumno)
+                    activate AuthAccess
+                    AuthAccess-->>Handler: Ok(is_student) / Err
+                    deactivate AuthAccess
+                    opt Es alumno
+                        Handler->>DbClasses: student_belongs_to_class(pool, actor_id, class_id)
+                        activate DbClasses
+                        DbClasses-->>Handler: Ok(bool) / Err
+                        deactivate DbClasses
+                        alt Pertenece a la clase
+                            Handler->>Handler: acceso de lectura permitido
+                        end
+                    end
+                end
+                alt Sin acceso
+                    Handler-->>Client: 403 Forbidden
+                end
+            end
+            alt Acceso permitido
+                alt Listar actividades de la clase
+                    Handler->>DbActivity: list_for_class(pool, class_id, fecha_inicio?, fecha_fin?)
+                    activate DbActivity
+                    DbActivity->>DbActivity: SELECT Actividad de la clase<br/>filtros inclusivos opcionales y pictogramas
+                    DbActivity-->>Handler: Ok(Vec<ActivityResponse>) / Err
+                    deactivate DbActivity
+                    alt Fecha inválida o error
+                        Handler-->>Client: 500 Internal Server Error
+                    else
+                        Handler-->>Client: 200 Json<Vec<ActivityResponse>>
+                    end
+                else Consultar actividad de la clase
+                    Handler->>DbActivity: get_for_class(pool, class_id, idAct)
+                    activate DbActivity
+                    DbActivity-->>Handler: Ok(ActivityResponse) / Err
+                    deactivate DbActivity
+                    alt Actividad no asociada a la clase
+                        Handler-->>Client: 404 Not Found
+                    else Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else
+                        Handler-->>Client: 200 Json<ActivityResponse>
+                    end
+                else Crear actividad de la clase
+                    Handler->>AuthAccess: has_role(actor_id, Admin)
+                    activate AuthAccess
+                    AuthAccess-->>Handler: Ok(is_admin) / Err
+                    deactivate AuthAccess
+                    Handler->>Support: resolve_create_type(request.tipo, is_admin)
+                    activate Support
+                    Support-->>Handler: Ok(Some(tipo)) / Err(400 vacío)
+                    deactivate Support
+                    alt Tipo inválido
+                        Handler-->>Client: 400 Bad Request
+                    else
+                        Handler->>DbActivity: create_for_class(pool, class_id, &request)
+                        activate DbActivity
+                        DbActivity->>DbActivity: Inicia transacción, valida clase,<br/>tipo y Plan B, INSERT Actividad y asociación a clase
+                        DbActivity-->>Handler: Ok(ActivityResponse) / Err
+                        deactivate DbActivity
+                        alt Clase o tipo o Plan B inexistente
+                            Handler-->>Client: 404 Not Found / 422 Unprocessable Entity
+                        else Error
+                            Handler-->>Client: 500 Internal Server Error
+                        else Creada
+                            Handler-->>Client: 201 Created + Json<ActivityResponse>
+                        end
+                    end
+                else Actualizar actividad de la clase
+                    Handler->>AuthAccess: has_role(actor_id, Admin)
+                    activate AuthAccess
+                    AuthAccess-->>Handler: Ok(is_admin) / Err
+                    deactivate AuthAccess
+                    Handler->>Support: resolve_update_type(request.tipo, is_admin)
+                    activate Support
+                    Support-->>Handler: Ok(None / Some(tipo)) / Err(400 vacío)
+                    deactivate Support
+                    alt Tipo inválido
+                        Handler-->>Client: 400 Bad Request
+                    else
+                        Handler->>DbActivity: update_for_class(pool, class_id, idAct, &request)
+                        activate DbActivity
+                        DbActivity->>DbActivity: Verifica asociación y actualiza Actividad<br/>y pictogramas
+                        DbActivity-->>Handler: Ok(ActivityResponse) / Err
+                        deactivate DbActivity
+                        alt Actividad no asociada
+                            Handler-->>Client: 404 Not Found
+                        else Tipo o Plan B inexistente
+                            Handler-->>Client: 422 Unprocessable Entity
+                        else Error
+                            Handler-->>Client: 500 Internal Server Error
+                        else Actualizada
+                            Handler-->>Client: 200 Json<ActivityResponse>
+                        end
+                    end
+                else Eliminar actividad de la clase
+                    Handler->>DbActivity: delete_for_class(pool, class_id, idAct)
+                    activate DbActivity
+                    DbActivity->>DbActivity: Verifica asociación y elimina asociación/actividad
+                    DbActivity-->>Handler: Ok(()) / Err
+                    deactivate DbActivity
+                    alt Actividad no asociada
+                        Handler-->>Client: 404 Not Found
+                    else Error
+                        Handler-->>Client: 500 Internal Server Error
+                    else
+                        Handler-->>Client: 204 No Content
+                    end
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

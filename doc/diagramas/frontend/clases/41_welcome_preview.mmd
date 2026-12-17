@@ -1,0 +1,47 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class WelcomeScreen {
+        +homeRoute
+        +_continue(context)
+        +build()
+    }
+
+    class UiPictosPreviewScreen {
+        +build()
+    }
+
+    class Pet {
+        +size
+        +animation
+        +autoPlay
+        +semanticLabel
+    }
+
+    class UiPictos <<module>> {
+        +all
+    }
+
+    class TaskPictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    class TaskPicto {
+        +label
+        +search
+        +keyword
+        +resolveId()
+    }
+
+    WelcomeScreen *-- Pet : mascota saludando
+    WelcomeScreen ..> StudentHomeScreen : /home
+    UiPictosPreviewScreen *-- TaskPictoImage : lista de pictogramas
+    UiPictosPreviewScreen ..> UiPictos : all
+    UiPictosPreviewScreen ..> TaskPicto : resolveId
+    StudentHomeScreen ..> WelcomeScreen : botón Continuar

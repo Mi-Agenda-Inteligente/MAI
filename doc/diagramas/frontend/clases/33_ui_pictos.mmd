@@ -1,0 +1,67 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class UiPictos {
+        +home
+        +today
+        +week
+        +completed
+        +back
+        +exit
+        +add
+        +finish
+        +done
+        +edit
+        +discard
+        +retry
+        +save
+        +cancel
+        +ready
+        +activity
+        +clock
+        +nothing
+        +problem
+        +all
+    }
+
+    class PictoLabel {
+        +picto
+        +text
+        +style
+        +textAlign
+        +pictoSize
+        +gap
+        +direction
+        +showPictos
+        +showText
+        +build()
+    }
+
+    class TaskPicto {
+        +label
+        +id
+        +search
+        +keyword
+        +resolveId()
+        +urlFor(id)
+    }
+
+    class TaskPictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    class Session {
+        +showPictograms
+        +showText
+    }
+
+    UiPictos --> TaskPicto : constantes
+    PictoLabel --> TaskPicto : picto
+    PictoLabel ..> TaskPictoImage : dibuja
+    PictoLabel ..> Session : showPictos / showText

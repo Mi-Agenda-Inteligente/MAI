@@ -3,20 +3,12 @@ config:
   layout: elk
 ---
 classDiagram
+    direction LR
+
     class LoginStudentScreen {
+        -_contentMaxWidth
+        -_pagePadding
         +build()
-    }
-
-    class LoginStaffScreen {
-        +createState()
-    }
-
-    class LoginUsernameScreen {
-        +createState()
-    }
-
-    class LoginPictogramsScreen {
-        +createState()
     }
 
     class _OptionCard {
@@ -28,6 +20,10 @@ classDiagram
         +iconCircle
         +onTap
         +build()
+    }
+
+    class LoginStaffScreen {
+        +createState()
     }
 
     class _LoginStaffScreenState {
@@ -42,6 +38,10 @@ classDiagram
         +build()
     }
 
+    class LoginUsernameScreen {
+        +createState()
+    }
+
     class _LoginUsernameScreenState {
         -_username
         -_password
@@ -53,38 +53,53 @@ classDiagram
         +build()
     }
 
+    class LoginPictogramsScreen {
+        +createState()
+    }
+
     class _LoginPictogramsScreenState {
-        -_length
-        -_separator
-        -_pictos
         -_step
         -_chosen
+        -_current
         -_loading
         -_error
-        +_current
-        +_textOf()
-        +_add()
-        +_removeLast()
+        -_arasaacTap
+        -_licenseTap
+        +dispose()
+        +_open(url)
+        +_onChanged(list)
         +_back()
         +_next()
         +build()
     }
 
-    class _Picto {
+    class LoginPicto {
         +label
         +text
         +id
-        +url
+        +search
+        +keyword
+        +urlFor(id)
     }
 
-    class _PictoImage {
-        +picto
-        +size
-        +build()
+    class PictoSequencePicker {
+        +value
+        +onChanged
+        +enabled
+        +textLabel
+        +centered
+        +onlyIndex
+        +createState()
     }
 
     class Session {
-        +login()
+        +login(username, password)
+    }
+
+    class ApiClient {
+        +login(username, password)
+        +me()
+        +getUser(id)
     }
 
     LoginStudentScreen *-- _OptionCard : opciones
@@ -95,5 +110,6 @@ classDiagram
     _LoginStaffScreenState ..> Session : login
     _LoginUsernameScreenState ..> Session : login
     _LoginPictogramsScreenState ..> Session : login
-    _LoginPictogramsScreenState o-- _Picto : pictos
-    _PictoImage --> _Picto : picto
+    _LoginPictogramsScreenState *-- PictoSequencePicker : selector
+    PictoSequencePicker o-- LoginPicto : pictogramas
+    Session ..> ApiClient : login / me / getUser

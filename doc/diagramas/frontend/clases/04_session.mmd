@@ -1,19 +1,35 @@
+---
+config:
+  layout: elk
+---
 classDiagram
     direction LR
+
     class Session {
         +api
         -_user
         -_personalization
+        -_capable
+        -_lessStimuli
+        -_highContrast
+        -_showPictograms
+        -_showText
         +loggedIn
+        +largeText
+        +reminders
+        +themeId
+        +isCapable
+        +lessStimuli
+        +highContrast
+        +showPictograms
+        +showText
         +isAdmin
         +isTutor
         +isTeacher
         +isStaff
-        +largeText
-        +themeId
         +displayName
         +user
-        +login()
+        +login(username, password)
         +logout()
     }
 
@@ -21,33 +37,21 @@ classDiagram
         +baseUrl
         -_token
         +hasToken
-        +login()
+        +login(username, password)
         +me()
         +logout()
-        +getUsers()
-        +getUser()
-        +createUser()
-        +changeRole()
-        +updateUser()
-        +changePassword()
-        +getStudents()
-        +assignStudent()
-        +getActivities()
-        +getActivity()
-        +createActivity()
-        +updateActivity()
-        +deleteActivity()
-        +formatDate()
+        +clearToken()
+        +getUser(id)
     }
 
     class AppUser {
         +id
         +username
         +role
-        +className
+        +classes
+        +fromJson()
         +roleLabel
         +filterKeys
-        +fromJson()
     }
 
     class UserRole {
@@ -56,11 +60,36 @@ classDiagram
         +student
         +teacher
         +family
-        +isTutor
+        +apiName
+        +label
         +fromApi()
+        +isTutor
+    }
+
+    class AccessibilityValue {
+        <<enumeration>>
+        +empty
+        +yes
+        +no
+        +labelFor()
+        +apiValue
+        +fromApi()
+    }
+
+    class accessibility_personalization_options <<module>> {
+        +confettiKey
+        +themeKey
+        +largeTextKey
+        +remindersKey
+        +largeTextScale
+        +accessibilityToApi()
+        +splitOptionsForApi()
+        +accessibilityFromApi()
+        +personalizationFromApi()
     }
 
     Session --> ApiClient : api
     Session o-- AppUser : _user
+    Session ..> AccessibilityValue : lee opciones
+    Session ..> accessibility_personalization_options : accessibilityFromApi / personalizationFromApi
     AppUser --> UserRole : role
-

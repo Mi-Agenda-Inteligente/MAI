@@ -1,0 +1,79 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class AssignCenterTaskStudentsScreen {
+        +task
+        +createState()
+    }
+
+    class _AssignCenterTaskStudentsScreenState {
+        -_students
+        -_loading
+        -_error
+        -_search
+        +_filtered
+        +initState()
+        +dispose()
+        +_load()
+        +_openSchedule(student)
+        +build()
+        +_buildBody()
+    }
+
+    class CenterTaskType {
+        <<enumeration>>
+        +reprography
+        +diningRoom
+        +monthlyMenu
+        +visitGuide
+        +title
+        +pictoKeyword
+        +description
+        +icon
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+        +classes
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +getUsers(role?)
+    }
+
+    class MenuTypesScreen {
+        +task
+        +student
+        +createState()
+    }
+
+    class AssignCenterTaskScheduleScreen {
+        +task
+        +student
+        +createState()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    AssignCenterTaskStudentsScreen ..> _AssignCenterTaskStudentsScreenState : createState
+    AssignCenterTaskStudentsScreen --> CenterTaskType : task
+    _AssignCenterTaskStudentsScreenState o-- AppUser : _students
+    _AssignCenterTaskStudentsScreenState ..> Session : api / logout
+    _AssignCenterTaskStudentsScreenState ..> ApiClient : getUsers
+    _AssignCenterTaskStudentsScreenState *-- AppBackButton
+    _AssignCenterTaskStudentsScreenState ..> MenuTypesScreen : comedor
+    _AssignCenterTaskStudentsScreenState ..> AssignCenterTaskScheduleScreen : resto de tareas

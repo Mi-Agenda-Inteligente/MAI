@@ -1,46 +1,44 @@
 sequenceDiagram
-    title "HU-53: Eliminar actividad desde la app del alumno"
-    actor P as Profesor
-    participant TH as TutorHomeScreen
+    title "HU-53: Eliminar una actividad (profesor/administradora)"
+    actor U as Profesor o Administradora
+    participant TH as TutorHomeScreen / UsersListScreen
     participant AS as ActivitiesScreen
-    participant AC as ActivityCard
+    participant C as ActivityCard
     participant D as AlertDialog
+    participant AC as ApiClient
     participant S as Session
 
-    TH->>AS: irAAcividadesDelAlumno(id)
-    activate TH
-    activate AS
-    AS->>AC: getActivities(studentId)
-    activate AC
-    AC-->>AS: Lista de actividades del alumno
-    deactivate AC
-    AS-->>P: Lista de actividades del alumno
-    P->>AC: Pulsa la X de una actividad
-    activate AC
-    AC->>AS: onDelete() -> _confirmDelete(activity)
-    AS->>D: showDialog "¿Seguro que quieres eliminar esta actividad?"
-    activate D
-    alt Pulsa "Cancelar"
-        D-->>AS: false
-        AS-->>P: No cambia nada
-    else Pulsa "Eliminar"
+    U->>TH: pulsa \"Tareas\" en un alumno
+    TH->>AS: go('/tutor/students/:id/activities' o '/admin/users/:id/activities', extra: username)
+    AS->>AC: _load(): getActivities(studentId) + clases (getUser/getClasses/getClassActivities)
+    AC-->>AS: lista de actividades
+    AS-->>U: tarjetas en vista staff (studentName != null, staffView = true)
+    Note over AS,C: onDelete solo se ofrece si activity.classId == null<br/>y (!activity.isCenterTask || staffView).
+
+    U->>C: pulsa la X de una actividad
+    C->>AS: _confirmDelete(activity)
+    AS->>D: showDialog: \"¿Seguro que quieres eliminar esta actividad?\"<br/>contenido: activity.displayTitle y botones Cancelar / Eliminar
+    alt Cancelar, Escape o tocar fuera
+        D-->>AS: false / null
+        AS-->>U: no se borra nada
+    else Pulsa \"Eliminar\"
         D-->>AS: true
+        AS->>AS: si había _actionError, lo limpia
         AS->>AC: deleteActivity(studentId, activity.id)
         activate AC
         alt 204 borrada
             AC-->>AS: 204
-            AS->>AS: _activities.removeWhere(id)
-            AS-->>P: La tarjeta desaparece
-        else 403 / 404 / error de red
+            AS->>AS: _activities.removeWhere(a.id == activity.id)
+            AS-->>U: SnackBar rojo \"Actividad eliminada\"
+        else 401 sesión caducada
+            AC-->>AS: ApiException(401)
+            AS->>S: logout() (el router vuelve a /login)
+        else 403 / 404 / otro error de la API
             AC-->>AS: ApiException(message)
-            AS-->>P: Snackbar con el motivo, la actividad se queda
-            opt 401
-                AS->>S: logout()
-            end
+            AS->>AS: _showError: _actionError = e.message
+            AS-->>U: aviso fijo con el motivo, la tarjeta permanece
+        else Fallo no esperado (red, formato)
+            AS-->>U: _actionError = \"No ha funcionado. Inténtalo otra vez.\"
         end
         deactivate AC
     end
-    deactivate D
-    deactivate AS
-    deactivate AC
-    deactivate TH

@@ -1,0 +1,122 @@
+sequenceDiagram
+    title "Flujo 03: Agenda diaria y semanal (AgendaScreen)"
+    actor U as Alumno o Tutor
+    participant AG as AgendaScreen
+    participant S as Session
+    participant AC as ApiClient
+    participant R as GoRouter
+    participant AF as ActivityFormScreen
+    participant DR as DiningRoomClassesScreen
+
+    U->>AG: /agenda (week:false) o /week (week:true), con adding si mode=add
+    AG->>AG: initState() -> _load()
+    AG->>AC: getActivities(id)
+    AC-->>AG: actividades individuales
+    AG->>AG: byId por id (Activity.fromJson)
+
+    alt !_tutorView (alumno)
+        AG->>AC: getUser(id) -> classes (nombres)
+        alt classes no vacío
+            AG->>AC: getClasses()
+            alt 200
+                AC-->>AG: [{id, nombre}]
+                AG->>AG: cruza classKey(nombre) y añade classIds
+            else 403
+                AC-->>AG: ApiException(403)
+                AG->>AC: sondeo getClassActivities(cid) para cid 1..30
+                AG->>AG: añade classIds y actividades con copyWith(classId: cid)
+            end
+        end
+    else _tutorView (tutor)
+        AG->>AC: getClasses()
+        AC-->>AG: clases del centro
+        loop cada clase
+            AG->>AC: getClassStudents(classId) si no viene en 'students'
+            AG->>AG: si el alumno pertenece, añade classId
+        end
+    end
+
+    loop classId perteneciente al alumno
+        AG->>AC: getClassActivities(classId)
+        AC-->>AG: tareas de clase
+        AG->>AG: Activity.fromJson(...).copyWith(classId: classId), putIfAbsent
+    end
+    AG->>AG: _activities = byId.values.toList()
+    AG-->>U: rejilla de franjas de 30 min del día actual
+
+    opt Cambiar de día/semana/franja
+        alt Vista tutor (SegmentedButton Hoy/Semana)
+            U->>AG: Hoy o Semana
+            AG->>AG: _setTutorWeek(week) (en Semana _day = _today)
+        else Vista semana
+            U->>AG: flecha izquierda/derecha
+            AG->>AG: _moveDay(-1/+1)
+        end
+        U->>AG: flechas arriba/abajo
+        AG->>AG: _page(-1/+1) cambia _firstSlot
+    end
+
+    AG->>AG: _segmentsFor(_shownDay): omite done, recorta al día y reparte columnas
+    opt Pulsar hueco libre en modo añadir
+        U->>AG: pulsa _AddSlotButton (slot)
+        AG->>AG: _slotTaken(segments, slot) == false
+        AG->>AG: _addAt(slot): calcula day y DateTimeRange(start, end)
+        AG->>R: push('/activities/form', extra: ActivityFormArgs(studentId, slot, simple:!_tutorView, tutor:_tutorView))
+        R-->>AF: ActivityFormScreen
+        U->>AF: rellena y guarda (_save)
+        AF->>AC: createActivity / createClassActivity según proceda
+        AF->>R: pop(true)
+        R-->>AG: saved == true -> _load()
+    end
+
+    opt Editar actividad individual
+        U->>AG: pulsar editar (_ActivityBlock.onEdit)
+        AG->>AG: _editActivity(activity)
+        AG->>R: push('/activities/form', extra: ActivityFormArgs(studentId, activity, simple:!_tutorView, tutor:_tutorView))
+        R-->>AF: ActivityFormScreen
+        U->>AF: modifica y guarda
+        AF->>R: pop(true)
+        R-->>AG: _load()
+    end
+
+    opt Marcar como hecha
+        U->>AG: pulsar check (_ActivityBlock.onDone)
+        AG->>AG: _markDone(activity): askStudentToComplete en la agenda
+        AG->>AC: _confettiEnabled(getUser) + setActivityCompletion(done:true)
+        AC-->>AG: actividad actualizada
+        AG->>AG: copyWith(done: data['completa']==true)
+        AG-->>U: showCelebration (confeti según opción)
+        Note over AG: En vista tutor _tutorView no se usa _markDone de agenda<br/>salvo que la actividad sea editable según la tarjeta.
+    end
+
+    opt Descartar tarea
+        U->>AG: pulsar descartar
+        AG->>AG: _discard(activity): askStudentToDiscard, deleteActivity o deleteClassActivity
+        AG-->>U: la tarea desaparece (sin SnackBar)
+        Note over AG: Solo en vista tutor se permite borrar tarea de clase.
+    end
+
+    opt Tarea de comedor
+        U->>AG: pulsa \"Anotar\"
+        AG->>AG: _openDiningRoom(activity)
+        AG->>DR: Navigator.push(DiningRoomClassesScreen(studentId, activity))
+        DR-->>AG: pop(true) si se completa
+        AG->>AG: si true -> _load()
+    end
+
+    opt Modo añadir en vista alumno o tutor
+        alt Vista alumno
+            AG->>AG: _adding = widget.adding && session.isCapable
+            U->>AG: _goAdd() -> go('/agenda?mode=add' o '/week?mode=add')
+            U->>AG: gesto atrás -> PopScope: _exitAdd()
+            AG->>R: go('/agenda' o '/week')
+        else Vista tutor
+            U->>AG: botón añadir (_buildButtons) -> _enterTutorAdd()
+            AG->>AG: _tutorAdding = true, _exitAdd() vuelve a false
+        end
+    end
+
+    opt Cabecera de tutor
+        U->>AG: AppBackButton
+        AG->>R: context.go('/tutor')
+    end

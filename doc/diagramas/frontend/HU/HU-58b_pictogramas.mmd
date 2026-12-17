@@ -1,37 +1,69 @@
 sequenceDiagram
     title "HU-58b: Iniciar sesión con pictogramas"
-    actor Al as Alumno
+    actor A as Alumno
     participant LS as LoginStudentScreen
-    participant LP as LoginPictogramsScreen
-    participant PI as _PictoImage
-    participant S as Session
     participant R as GoRouter
+    participant LP as LoginPictogramsScreen
+    participant PK as PictoSequencePicker
+    participant S as Session
+    participant AC as ApiClient
+    participant W as WelcomeScreen
 
-    Al->>LS: Pulsa "Con pictogramas"
-    activate LS
-    LS->>R: irALoginPictogramas()
-    activate R
-    R-->>LP: Muestra LoginPictogramsScreen
-    activate LP
-    deactivate R
-    LP->>PI: Dibuja los pictogramas
-    activate PI
-    deactivate PI
-    loop Paso 0 (usuario) y paso 1 (contraseña)
-        Al->>LP: Pulsa 3 pictogramas (_add)
-        opt Se equivoca
-            Al->>LP: Pulsa borrar (_removeLast)
-        end
-        Al->>LP: Pulsa "Siguiente" o "Entrar" (_next)
+    A->>LS: pulsa \"Con pictogramas\"
+    LS->>R: context.go('/login/pictograms')
+    R-->>LP: LoginPictogramsScreen
+    LP-->>A: paso 0: \"Elige tu pictograma\" con PictoSequencePicker
+
+    A->>PK: pulsa un pictograma
+    PK->>PK: _add(index): _isAllowed, PictoSpeech.speak(label)
+    PK-->>LP: _onChanged([index]) actualiza _chosen[0], _error = null
+    opt Se equivoca
+        A->>PK: pulsa borrar
+        PK->>PK: _removeLast()
+        PK-->>LP: _onChanged([])
     end
-    LP->>LP: _textOf() une las palabras con '-'
-    alt Credenciales incorrectas
-        S-->>LP: ApiException
-        LP-->>Al: Muestra el error
+    A->>LP: pulsa \"Siguiente\" (habilitado si _current.length == loginPictoLength)
+    LP->>LP: _next(): step 0 -> _step = 1
+    LP-->>A: paso 1: \"Ahora pulsa el mismo pictograma\"<br/>onlyIndex = _chosen[0].first, resto en gris, textLabel null
+
+    A->>PK: pulsa de nuevo el mismo pictograma
+    PK-->>LP: _chosen[1] = [index]
+    A->>LP: pulsa \"Entrar\"
+    LP->>LP: _next(): _loading = true, _error = null
+    LP->>LP: loginTextOf(_chosen[0]) y loginTextOf(_chosen[1])
+    LP->>S: login(textoUsuario, textoContrasena)
+    S->>AC: login(username, password) -> POST /auth/login
+    activate AC
+    alt Credenciales incorrectas o error
+        AC-->>S: ApiException(message)
+        S->>S: clearToken()
+        S-->>LP: rethrow
+        LP-->>A: _error = e.message
     else Correcto
+        AC-->>S: token
+        S->>AC: me() y getUser(id)
+        AC-->>S: usuario y opciones
         S->>R: notifyListeners()
-        activate R
-        R-->>Al: navegarAActividades()
-        deactivate R
+        R->>R: redirect según rol
+        R-->>W: alumno -> /welcome
+        W-->>A: \"Bienvenido a tu agenda\"
     end
-    deactivate LP
+    deactivate AC
+
+    opt Volver con AppBackButton
+        A->>LP: pulsa atrás (deshabilitado mientras _loading)
+        LP->>LP: _back()
+        alt Estaba en paso 1 (contraseña)
+            LP->>LP: _chosen[1] = [] y _step = 0
+            LP-->>A: vuelve a elegir usuario
+        else Estaba en paso 0
+            LP->>R: context.go('/login')
+        end
+    end
+    opt Enlaces de crédito ARASAAC / CC BY-NC-SA
+        A->>LP: toca \"ARASAAC\" o \"CC BY-NC-SA\"
+        LP->>LP: _open(url): launchUrl(externalApplication)
+        alt No se puede abrir
+            LP-->>A: SnackBar \"No se ha podido abrir el enlace.\"
+        end
+    end

@@ -1,33 +1,44 @@
 sequenceDiagram
     title "HU-50: Alumno adapta sus tareas a sus necesidades"
     actor A as Alumno
-    participant AS as ActivitiesScreen
+    participant AG as AgendaScreen
+    participant R as GoRouter
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    A->>AS: Selecciona crear o editar una actividad
-    AS->>AC: getActivities / abre ActivityFormArgs
-    AS->>AF: ActivityFormScreen(studentId)
-    activate AF
-    AF->>AC: comprueba independencia
-    alt Sin independencia
-        AC-->>AF: 403 Forbidden
-        AF-->>A: no permite crear ni modificar
-    else Con independencia
-        A->>AF: cambia título, descripción, pictogramas o horario
-        AF->>AF: valida la actividad
-        alt Crear
-            AF->>AC: createActivity(...)
-        else Editar
-            AF->>AC: updateActivity(...)
-        end
-        alt 403 / 404 / error
-            AC-->>AF: ApiException
-            AF-->>A: muestra el motivo
-        else Guardada
-            AC-->>AF: 200/201
-            AF->>AS: pop(true) y recarga
-            AS-->>A: actividad adaptada
-        end
+    alt Crear una actividad propia
+        A->>AG: pulsa "Añadir actividad" (solo si session.isCapable)
+        AG->>AG: _goAdd() -> /agenda?mode=add o /week?mode=add
+        A->>AG: pulsa un hueco libre
+        AG->>R: push('/activities/form', extra: ActivityFormArgs(studentId, slot, simple:true, tutor:false))
+    else Editar una actividad individual
+        A->>AG: pulsa el lápiz en una actividad individual (no de clase ni del centro)
+        AG->>R: push('/activities/form', extra: ActivityFormArgs(studentId, activity, simple:true, tutor:false))
     end
-    deactivate AF
+    R->>R: redirect: si falta el extra vuelve a /home o /agenda según recordatorios
+    R-->>AF: ActivityFormScreen(simple: true)
+    A->>AF: cambia título, pictogramas o descripción
+    AF->>AF: _save(): valida título y horario
+    alt Crear
+        AF->>AC: createActivity(studentId, ...)
+    else Editar
+        AF->>AC: updateActivity(studentId, activity.id, ...)
+    end
+    activate AC
+    alt 403 sin independencia
+        AC-->>AF: ApiException(403) "No tienes permiso para hacer esto."
+        AF-->>A: muestra el motivo, no crea/modifica
+    else 401
+        AC-->>AF: ApiException(401)
+        AF->>AF: session.logout()
+    else otro error
+        AC-->>AF: ApiException
+        AF-->>A: muestra el motivo
+    else 2xx
+        AC-->>AF: actividad creada/actualizada
+        AF->>R: context.pop(true)
+        R-->>AG: saved = true
+        AG->>AG: _load() recarga agenda y tareas de clase
+        AG-->>A: actividad adaptada visible en su agenda
+    end
+    deactivate AC

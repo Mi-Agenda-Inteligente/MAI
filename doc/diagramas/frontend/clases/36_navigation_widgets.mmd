@@ -1,0 +1,65 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class AppBackButton {
+        +width
+        +iconOnlyWidth
+        +onPressed
+        +showLabel
+        +build()
+    }
+
+    class AppLogoutButton {
+        +onPressed
+        +showPicto
+        +build()
+    }
+
+    class StudentShell {
+        +path
+        +child
+        +build()
+    }
+
+    class Session {
+        +reminders
+        +showPictograms
+        +logout()
+    }
+
+    class TaskPicto {
+        +label
+        +id
+        +search
+        +keyword
+        +urlFor(id)
+    }
+
+    class UiPictos <<module>> {
+        +home
+        +today
+        +week
+        +completed
+        +back
+        +exit
+    }
+
+    class TaskPictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    AppBackButton ..> Session : showPictograms
+    AppBackButton ..> UiPictos : back
+    AppLogoutButton ..> Session : showPictograms / logout
+    AppLogoutButton ..> UiPictos : exit
+    StudentShell --> Session : opciones
+    StudentShell ..> UiPictos : pestañas
+    StudentShell *-- AppLogoutButton : barra superior
+    StudentShell ..> TaskPictoImage : pestañas con pictogramas
+    TaskPictoImage --> TaskPicto : picto

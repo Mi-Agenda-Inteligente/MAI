@@ -1,0 +1,69 @@
+sequenceDiagram
+    title "Flujo 09: Horario de una tarea del centro (AssignCenterTaskScheduleScreen)"
+    actor Adm as Administradora
+    participant SC as AssignCenterTaskScheduleScreen
+    participant MT as MenuTypesScreen
+    participant AS as AssignCenterTaskStudentsScreen
+    participant CT as CenterTasksScreen
+    participant AC as ApiClient
+    participant S as Session
+
+    Adm->>SC: pantalla desde AssignCenterTaskStudentsScreen<br/>(o desde MenuTypesScreen si es Comedor)
+    SC->>SC: initState(): _singleDate = hoy, _selectedDays = {hoy},<br/>_start = siguiente hora, _end = _start + 1h
+
+    opt Elegir modo y días
+        Adm->>SC: SegmentedButton "Un día" / "Varios días"
+        alt Varios días
+            SC->>SC: _multiDay = true, _displayedMonth = mes actual
+            Adm->>SC: _MultiDayCalendar: cambia mes o pulsa días (_toggleDay)
+            Note over SC: _toggleDay añade/quita días, no deja vaciar el conjunto<br/>(si length > 1 permite quitar)
+        else Un día
+            Adm->>SC: CalendarDatePicker elige fecha
+            SC->>SC: _singleDate = _dayOnly(d)
+        end
+        Adm->>SC: edita _DigitalTimeField "Inicio" y "Fin"
+    end
+
+    Adm->>SC: pulsa "Asignar"
+    SC->>SC: _assign()
+    alt Sin días seleccionados (lista vacía)
+        SC-->>Adm: _error = "Selecciona al menos un día en el calendario."
+    else Fin <= inicio
+        SC-->>Adm: _error = "La hora de fin tiene que ser después de la de inicio."
+    else Válido
+        SC->>SC: _saving = true, _error = null
+        SC->>AC: TaskArasaacIds.of(task.pictoKeyword)
+        AC-->>SC: pictoId o null -> pictogramas
+        SC->>SC: Activity.encodeText(task.title, task.description, isCenterTask: true)
+        loop cada día de days
+            SC->>AC: createActivity(student.id, pictogramas, description,<br/>start: formatApiDateTime(day, _start),<br/>end: formatApiDateTime(day, _end))
+            AC-->>SC: 201 creada / error
+        end
+        alt 401
+            AC-->>SC: ApiException(401)
+            SC->>S: logout() (router -> /login)
+        else 400 / 404 / 422 / otro error
+            AC-->>SC: ApiException(message)
+            SC-->>Adm: _error con el mensaje
+        else Otra excepción
+            SC-->>Adm: _error = "No se ha podido asignar la tarea."
+        else Correcto
+            SC-->>Adm: SnackBar verde<br/>'Tarea "<título>" asignada a <alumno>.'
+            SC->>SC: popUntil: 3 pantallas si diningRoom (horario,<br/>tipos de menú y alumno), 2 si no (horario y alumno)
+            alt diningRoom
+                SC->>CT: vuelve a CenterTasksScreen (tras cerrar MT y AS)
+            else Otras tareas
+                SC->>CT: vuelve a CenterTasksScreen (tras cerrar AS)
+            end
+            Note over CT: Si la tarjeta seguía expandida, CenterTasksScreen<br/>recarga asignaciones (_loadAssignments).
+        end
+    end
+
+    opt Volver
+        Adm->>SC: AppBackButton o "Cancelar" (deshabilitados si _saving)
+        alt Venía de MenuTypesScreen
+            SC->>MT: Navigator.maybePop()
+        else Venía de AssignCenterTaskStudentsScreen
+            SC->>AS: Navigator.maybePop()
+        end
+    end

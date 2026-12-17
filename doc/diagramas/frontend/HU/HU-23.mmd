@@ -1,32 +1,51 @@
 sequenceDiagram
     title "HU-23: Marcar una tarea como completada"
     actor A as Alumno
+    participant AG as AgendaScreen
     participant AS as ActivitiesScreen
-    participant C as Cuadro de confirmación
+    participant C as askStudentToComplete
     participant AC as ApiClient
-    participant CE as Aviso de celebración
+    participant CE as showCelebration
 
-    A->>AS: Pulsa el check de una tarea
-    AS->>C: askStudentToComplete()
-    C-->>A: "¿Has terminado esta tarea?"
-    alt Volver o cerrar
-        C-->>AS: false
-        AS-->>A: La tarea sigue pendiente
-    else Confirmar
-        C-->>AS: true
-        AS->>AC: setActivityCompletion(studentId, activityId, completa=true)
-        activate AC
-        alt Error
-            AC-->>AS: ApiException
-            AS-->>A: Muestra el motivo
-        else 200
-            AC-->>AS: ActivityResponse con completa=true
-            AS->>AS: Actualiza la tarjeta
-            AS->>AC: getUser(studentId) para leer confeti
-            AC-->>AS: opciones_personalizacion
-            AS->>CE: showCelebration(confetti)
-            CE-->>A: "¡Bien hecho!" durante 4 segundos
-            AS->>AS: La tarea pasa a completadas
+    alt Desde la agenda (o desde la lista de actividades en vista alumno)
+        A->>AG: pulsa el check de una tarea
+        AG->>C: askStudentToComplete(context)
+        C-->>A: "¿Has terminado esta tarea?" con Confirmar / Volver
+        alt Volver, tocar fuera o Escape
+            C-->>AG: false
+            AG-->>A: la tarea sigue pendiente
+        else Confirmar
+            C-->>AG: true
+            AG->>AG: _markDone(activity), lanza en paralelo _confettiEnabled(session, studentId)
+            AG->>AC: getUser(studentId) -> personalizationFromApi[confetti]
+            AC-->>AG: opción de confeti (false si falla)
+            AG->>AC: setActivityCompletion(studentId, id, done: true)
+            activate AC
+            alt 2xx
+                AC-->>AG: actividad actualizada (completa: true)
+                AG->>AG: copyWith(done: data['completa'] == true)
+                AG->>CE: showCelebration(context, confetti: confetti)
+                CE-->>A: "¡Bien hecho!" (4 s o al tocar, confeti según opción)
+                AG->>AG: la actividad deja de verse en la agenda y pasa a Completadas
+            else 401
+                AC-->>AG: ApiException(401)
+                AG->>AG: _showError -> session.logout()
+            else Error
+                AC-->>AG: ApiException
+                AG->>AG: _actionError = mensaje (aviso fijo)
+                AG-->>A: explica el motivo, no marca la tarea
+            end
+            deactivate AC
         end
-        deactivate AC
+    else Desde la lista de actividades (ruta /activities)
+        A->>AS: pulsa el check de una tarea
+        AS->>C: askStudentToComplete(context)
+        C-->>AS: true
+        AS->>AC: getUser(studentId) y setActivityCompletion(studentId, id, done: true)
+        AC-->>AS: actividad actualizada
+        AS->>CE: showCelebration(context, confetti: confetti)
+        CE-->>A: felicitación
+    end
+    opt Vista de tutor o administradora en ActivitiesScreen/AgendaScreen
+        Note over AS: staffView/tutorView: _markDone no pregunta<br/>y al confirmar muestra SnackBar "¡Bien hecho!" (_showDoneSnackBar)
     end

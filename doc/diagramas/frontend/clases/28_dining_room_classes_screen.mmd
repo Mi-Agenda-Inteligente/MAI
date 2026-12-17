@@ -1,0 +1,108 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class DiningRoomClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    class _DiningRoomClassesScreenState {
+        -_classes
+        -_menuTypes
+        -_selectionsByClass
+        -_loading
+        -_saving
+        -_error
+        -_page
+        +initState()
+        +_load()
+        +_openClass(classItem)
+        +_finishAndSave()
+        +build()
+        +_buildPagedBody(showText, showPictos)
+        +_buildClassCard(classItem, showText, showPictos)
+    }
+
+    class Activity {
+        +id
+        +title
+        +done
+        +isCenterTask
+        +isDiningRoomTask
+        +dateLabel
+        +timeRange
+    }
+
+    class DiningRoomStudentsScreen {
+        +classId
+        +className
+        +menuTypes
+        +initialSelections
+        +createState()
+    }
+
+    class Session {
+        +api
+        +showText
+        +showPictograms
+        +logout()
+    }
+
+    class ApiClient {
+        +getClasses()
+        +getMenuTypes()
+        +setActivityCompletion(studentId, activityId, done)
+        +getUser(id)
+    }
+
+    class complete_activity_dialogs <<module>> {
+        +askStudentToComplete(context)
+        +showCelebration(context, confetti?)
+    }
+
+    class accessibility_personalization_options <<module>> {
+        +personalizationFromApi(userJson)
+        +confettiKey
+    }
+
+    class TaskPicto {
+        +label
+        +id
+        +search
+        +keyword
+        +urlFor(id)
+    }
+
+    class UiPictos <<module>> {
+        +done
+        +edit
+        +retry
+    }
+
+    class PictoLabel {
+        +picto
+        +text
+        +build()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    DiningRoomClassesScreen --> Activity : activity
+    DiningRoomClassesScreen --> _DiningRoomClassesScreenState : createState
+    _DiningRoomClassesScreenState *-- AppBackButton
+    _DiningRoomClassesScreenState *-- PictoLabel : cabecera / guardar
+    _DiningRoomClassesScreenState ..> UiPictos : iconos
+    _DiningRoomClassesScreenState ..> TaskPicto : pictogramas de clase y acciones
+    _DiningRoomClassesScreenState ..> DiningRoomStudentsScreen : _openClass
+    _DiningRoomClassesScreenState ..> Session : api / opciones / logout
+    _DiningRoomClassesScreenState ..> ApiClient : classes / menus / completar / getUser
+    _DiningRoomClassesScreenState ..> complete_activity_dialogs : _finishAndSave
+    _DiningRoomClassesScreenState ..> accessibility_personalization_options : confeti

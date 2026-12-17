@@ -1,0 +1,62 @@
+sequenceDiagram
+    title "Gestión de clases de un usuario"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "users::handlers"
+    participant DbAuth as "db::auth"
+    participant DbUsers as "db::users"
+    participant DbClasses as "db::classes"
+
+    Note over Client,Handler: POST /users/{id}/classes/{class_id}<br/>POST /users/{id}/classes<br/>DELETE /users/{id}/classes/{class_id}<br/>DELETE /users/{id}/classes
+    Client->>Handler: add_user_to_class / add_user_to_classes /<br/>remove_user_from_class / remove_user_from_all_classes
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>Handler: authorize_user_class_change(actor_id, id)
+        Handler->>DbAuth: has_role(actor_id, Admin)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err
+        deactivate DbAuth
+        alt Error de base de datos
+            Handler-->>Client: 500 Internal Server Error
+        else Actor no administrador
+            Handler-->>Client: 403 Forbidden
+        else Administrador
+            Handler->>DbUsers: get_user(id)
+            activate DbUsers
+            DbUsers-->>Handler: Ok(Some(UserDetailRecord)) / Ok(None) / Err
+            deactivate DbUsers
+            alt Usuario no encontrado
+                Handler-->>Client: 404 Not Found
+            else Error de base de datos
+                Handler-->>Client: 500 Internal Server Error
+            else Usuario encontrado
+                alt Rol distinto de Alumno y Profesor
+                    Handler-->>Client: 422 Unprocessable Entity
+                else Rol Alumno o Profesor
+                    alt Alta en una clase
+                        Handler->>DbClasses: add_user_to_class(id, role, class_id)
+                    else Alta en varias clases
+                        Handler->>DbClasses: add_user_to_classes(id, role, class_ids)
+                    else Baja de una clase
+                        Handler->>DbClasses: remove_user_from_class(id, role, class_id)
+                    else Baja de todas las clases
+                        Handler->>DbClasses: remove_user_from_all_classes(id, role)
+                    end
+                    activate DbClasses
+                    DbClasses->>DbClasses: Valida clase/usuario/rol y aplica cambio
+                    DbClasses-->>Handler: Ok(()) / Err(ClassDbError)
+                    deactivate DbClasses
+                    alt Error de clases
+                        Handler-->>Client: 404 NotFound/MemberNotFound<br/>422 WrongMemberRole/UnsupportedRole<br/>500 Database
+                    else Operación correcta
+                        Handler-->>Client: 204 No Content
+                    end
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

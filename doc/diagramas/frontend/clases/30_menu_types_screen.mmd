@@ -1,0 +1,76 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class MenuTypesScreen {
+        +task
+        +student
+        +createState()
+    }
+
+    class _MenuTypesScreenState {
+        -_menuTypes
+        -_loading
+        -_submitting
+        -_error
+        -_newController
+        +initState()
+        +dispose()
+        +_load()
+        +_addMenuType()
+        +_deleteMenuType(typeId)
+        +_showSnackError(e, session)
+        +_continueToSchedule()
+        +build()
+        +_buildBody()
+    }
+
+    class CenterTaskType {
+        <<enumeration>>
+        +reprography
+        +diningRoom
+        +monthlyMenu
+        +visitGuide
+        +title
+        +pictoKeyword
+        +description
+        +icon
+    }
+
+    class AppUser {
+        +id
+        +username
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +getMenuTypes()
+        +createMenuType(id)
+        +deleteMenuType(id)
+    }
+
+    class AssignCenterTaskScheduleScreen {
+        +task
+        +student
+        +createState()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    MenuTypesScreen --> CenterTaskType : task
+    MenuTypesScreen --> AppUser : student
+    MenuTypesScreen ..> _MenuTypesScreenState : createState
+    _MenuTypesScreenState *-- AppBackButton
+    _MenuTypesScreenState ..> Session : api / logout
+    _MenuTypesScreenState ..> ApiClient : getMenuTypes / createMenuType / deleteMenuType
+    _MenuTypesScreenState ..> AssignCenterTaskScheduleScreen : _continueToSchedule

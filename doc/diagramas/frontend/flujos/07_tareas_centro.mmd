@@ -1,0 +1,91 @@
+sequenceDiagram
+    title "Flujo 07: Tareas del centro (CenterTasksScreen)"
+    actor Adm as Administradora
+    participant UL as UsersListScreen
+    participant CT as CenterTasksScreen
+    participant AC as ApiClient
+    participant S as Session
+    participant AS as AssignCenterTaskStudentsScreen
+
+    Adm->>UL: pulsa "Tareas del centro"
+    UL->>CT: Navigator.push(CenterTasksScreen)
+    CT-->>Adm: tarjetas CenterTaskType:<br/>Reprografía, Comedor, Repartir menú mensual, Guía de visita
+
+    opt Abrir asignar una tarea
+        Adm->>CT: pulsa "Asignar" en una tarjeta
+        CT->>CT: _onAssign(task)
+        CT->>AS: Navigator.push(AssignCenterTaskStudentsScreen(task: task))
+        AS-->>Adm: selección de alumno y horario
+        AS-->>CT: al volver, si la tarjeta estaba expandida -> _loadAssignments(task)
+    end
+
+    opt Ver o cargar asignaciones
+        Adm->>CT: pulsa "Ver asignaciones"
+        CT->>CT: _toggleAssignments(task)
+        alt Estaba expandida
+            CT->>CT: _expandedTasks.remove(task)
+        else Estaba cerrada
+            CT->>CT: _expandedTasks.add(task) -> _loadAssignments(task)
+            CT->>AC: getUsers(role: 'Alumno')
+            AC-->>CT: alumnos como AppUser
+            loop cada alumno
+                CT->>AC: getActivities(student.id)
+                AC-->>CT: actividades
+                CT->>CT: filtra !done && isCenterTask &&<br/>title trim/lower == task.title
+            end
+            CT->>CT: ordena por actividad y username -> _assignmentsByTask[task]
+            alt 401
+                AC-->>CT: ApiException(401)
+                CT->>S: logout() (router -> /login)
+            else otro error
+                AC-->>CT: ApiException / excepción
+                CT->>CT: _errorsByTask[task] = mensaje
+                CT-->>Adm: error y botones "Reintentar" / "Ocultar"
+            else Correcto
+                CT-->>Adm: lista o "No hay asignaciones activas para esta tarea."
+            end
+        end
+    end
+
+    opt Eliminar una asignación
+        Adm->>CT: pulsa "Eliminar" en una asignación
+        CT->>CT: _deleteAssignment(task, item)
+        CT-->>Adm: AlertDialog "Eliminar asignación" con alumno, fecha y hora<br/>Cancelar / Eliminar
+        alt Cancela
+            CT-->>Adm: no hace nada
+        else Confirma
+            CT->>AC: deleteActivity(item.student.id, item.activity.id)
+            alt 2xx (204)
+                AC-->>CT: borrada
+                CT->>CT: quita la asignación de _assignmentsByTask[task]
+                CT-->>Adm: SnackBar "Asignación eliminada."
+            else 401
+                AC-->>CT: ApiException(401)
+                CT->>S: logout()
+                CT-->>Adm: SnackBar con el mensaje
+            else otro error
+                AC-->>CT: ApiException(message)
+                CT-->>Adm: SnackBar con el mensaje
+            end
+        end
+    end
+
+    opt Ocultar asignaciones
+        Adm->>CT: pulsa "Ocultar"
+        CT->>CT: _hideAssignments(task) -> _expandedTasks.remove(task)
+    end
+
+    opt Botones inferiores
+        alt "Anotaciones comedor"
+            Adm->>CT: _onOpenDiningAnnotations()
+            Note over CT: TODO: conectará la vista de anotaciones de comedor.<br/>Flujo real documentado en comedor/ y flujos 10.
+        else "Reparto menús"
+            Adm->>CT: _onOpenMenuDelivery()
+            Note over CT: TODO: sin pantalla Flutter todavía.<br/>API documentada en menu/entregados.mmd y flujo 11.
+        end
+    end
+
+    opt Volver
+        Adm->>CT: AppBackButton
+        CT->>UL: Navigator.maybePop()
+    end

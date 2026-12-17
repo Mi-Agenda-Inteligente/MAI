@@ -12,12 +12,21 @@ classDiagram
         }
     }
 
+    namespace auth.access {
+        class AuthAccess {
+            <<module>>
+            +has_role(&AppState, String, UserRole) Result~bool~
+            +require_role(&AppState, String, UserRole) Result
+            +require_admin(&AppState, String) Result
+            +require_tutor(&AppState, String) Result
+        }
+    }
+
     namespace alum.handlers {
         class Handlers {
             <<module>>
             +get_alum() Result
             +assign_alum(AssignStudentRequest) Result
-            -ensure_tutor(String) Result
         }
     }
 
@@ -30,14 +39,23 @@ classDiagram
             +update_activity(String, i64, ActivityRequest) Result
             +set_activity_completion(String, i64, ActivityCompletionRequest) Result
             +delete_activity(String, i64) Result
-            -map_activity_error(ActivityDbError) StatusCode
+            -ensure_independence(&AppState, String, String) Result
+        }
+    }
+
+    namespace alum.activities.support {
+        class Support {
+            <<module>>
+            +resolve_create_type(Option~String~, bool) Result~Option~String~~
+            +resolve_update_type(Option~String~, bool) Result~Option~String~~
+            +map_activity_error(ActivityDbError) StatusCode
         }
     }
 
     namespace alum.access {
         class Access {
             <<module>>
-            +ensure_can_access_student(String, String) Result
+            +ensure_can_access_student(&AppState, String, String) Result
             +map_alum_error(AlumDbError) StatusCode
         }
     }
@@ -67,15 +85,17 @@ classDiagram
 
     namespace alum.activities.dto {
         class ActivityRequest {
+            +Option~String~ tipo
             +PlainDateTime fecha_inicio
             +PlainDateTime fecha_fin
             +Option~String~ descripcion
+            +Option~i64~ planb_id
             +Vec~u32~ pictogramas
         }
 
         class ActivityDateQuery {
-            +Option~PlainDateTime~ fechaInicio
-            +Option~PlainDateTime~ fechaFin
+            +Option~PlainDateTime~ fecha_inicio
+            +Option~PlainDateTime~ fecha_fin
         }
 
         class ActivityCompletionRequest {
@@ -84,9 +104,11 @@ classDiagram
 
         class ActivityResponse {
             +i64 id
+            +Option~String~ tipo
             +PlainDateTime fecha_inicio
             +PlainDateTime fecha_fin
             +Option~String~ descripcion
+            +Option~i64~ planb_id
             +bool completa
             +Vec~u32~ pictogramas
         }
@@ -105,7 +127,7 @@ classDiagram
             +String id
             +String username
             +UserRole role
-            +Option~String~ class
+            +Vec~String~ classes
         }
     }
 
@@ -122,17 +144,18 @@ classDiagram
     namespace db.alum {
         class AlumDbModule {
             <<module>>
-            +get_students(String) Result
-            +assign_student(String, String) Result
-            +is_tutor_of(String, String) Result~bool~
-            +has_independence(String) Result~bool~
-            +get_accessibility_options(String) Result
-            +set_accessibility_options(String, OpcionesAccesibilidad) Result
+            +get_students(&SqlitePool, String) Result~Vec~UserRecord~~
+            +assign_student(&SqlitePool, String, String) Result
+            +is_tutor_of(&SqlitePool, String, String) Result~bool~
+            +has_independence(&SqlitePool, String) Result~bool~
+            +get_accessibility_options(&SqlitePool, String) Result~Option~OpcionesAccesibilidad~~
+            +set_accessibility_options(&SqlitePool, String, OpcionesAccesibilidad) Result
         }
 
         class AlumDbError {
             <<enumeration>>
             Database
+            Classes
             TutorNotFound
             StudentNotFound
             UnknownRole
@@ -142,12 +165,20 @@ classDiagram
     namespace db.activity {
         class ActivityDbModule {
             <<module>>
-            +list(String, Option~PlainDateTime~, Option~PlainDateTime~) Result
-            +create(String, ActivityRequest) Result~ActivityResponse~
-            +get(String, i64) Result~ActivityResponse~
-            +update(String, i64, ActivityRequest) Result~ActivityResponse~
-            +set_completion(String, i64, bool) Result~ActivityResponse~
-            +delete(String, i64) Result
+            +list(&SqlitePool, String, Option~PlainDateTime~, Option~PlainDateTime~) Result~Vec~ActivityResponse~~
+            +list_for_class(&SqlitePool, i64, Option~PlainDateTime~, Option~PlainDateTime~) Result~Vec~ActivityResponse~~
+            +create(&SqlitePool, String, &ActivityRequest) Result~ActivityResponse~
+            +create_for_class(&SqlitePool, i64, &ActivityRequest) Result~ActivityResponse~
+            +get(&SqlitePool, String, i64) Result~ActivityResponse~
+            +get_for_class(&SqlitePool, i64, i64) Result~ActivityResponse~
+            +update(&SqlitePool, String, i64, &ActivityRequest) Result~ActivityResponse~
+            +update_for_class(&SqlitePool, i64, i64, &ActivityRequest) Result~ActivityResponse~
+            +set_completion(&SqlitePool, String, i64, bool) Result~ActivityResponse~
+            +delete(&SqlitePool, String, i64) Result
+            +delete_for_class(&SqlitePool, i64, i64) Result
+            +list_all(&SqlitePool, Option~&str~) Result
+            +create_unassigned(&SqlitePool, &AdminActivityRequest) Result
+            +student_has_activity_type(&SqlitePool, String, &str) Result~bool~
         }
 
         class ActivityDbError {
@@ -155,25 +186,72 @@ classDiagram
             Database
             InvalidDateTime
             StudentNotFound
+            ClassNotFound
             ActivityNotFound
+            ActivityTypeNotFound
+            PlanBNotFound
+        }
+    }
+
+    namespace db.activity.types {
+        class ActivityTypeDbModule {
+            <<module>>
+            +list_activity_types(&SqlitePool) Result~Vec~ActivityTypeRecord~~
+            +get_activity_type(&SqlitePool, String) Result~Option~ActivityTypeRecord~~
+            +create_activity_type(&SqlitePool, String) Result~ActivityTypeRecord~
+            +rename_activity_type(&SqlitePool, String, String) Result
+            +delete_activity_type(&SqlitePool, String) Result
+        }
+
+        class ActivityTypeDbError {
+            <<enumeration>>
+            NotFound
+            AlreadyExists
+            InUse
+            Database
+        }
+    }
+
+    namespace db.planb {
+        class PlanBDbModule {
+            <<module>>
+            +list(&SqlitePool, String) Result~Vec~PlanBResponse~~
+            +get(&SqlitePool, String, i64) Result~PlanBResponse~
+            +get_by_id(&SqlitePool, i64) Result~PlanBResponse~
+            +create(&SqlitePool, String, &PlanBRequest) Result~PlanBResponse~
+            +update(&SqlitePool, String, i64, &PlanBRequest) Result~PlanBResponse~
+            +delete(&SqlitePool, String, i64) Result
+        }
+
+        class PlanBDbError {
+            <<enumeration>>
+            Database
+            NotFound
+            TutorNotFound
         }
     }
 
     Handlers --> AppState
+    Handlers --> AuthAccess
     Handlers ..> AssignStudentRequest
     Handlers ..> GetUsersResponse
     Handlers --> AlumDbModule
-    Handlers ..> Access
+    Handlers --> Access
 
     ActivityHandlers --> AppState
+    ActivityHandlers --> AuthAccess
     ActivityHandlers ..> ActivityRequest
     ActivityHandlers ..> ActivityDateQuery
     ActivityHandlers ..> ActivityCompletionRequest
     ActivityHandlers ..> ActivityResponse
     ActivityHandlers --> AlumDbModule
     ActivityHandlers --> ActivityDbModule
-    ActivityHandlers ..> Access
+    ActivityHandlers --> Access
+    ActivityHandlers --> Support
     ActivityHandlers ..> ActivityDbError
+
+    Support --> ActivityDateTime
+    Support ..> ActivityDbError
 
     GetUsersResponse --> UserRole
     AlumDbModule ..> AlumDbError
@@ -182,6 +260,13 @@ classDiagram
     ActivityDbModule ..> ActivityRequest
     ActivityDbModule ..> ActivityResponse
     ActivityDbModule ..> ActivityDateTime
+    ActivityDbModule ..> ActivityTypeDbModule
+    ActivityDbModule ..> PlanBDbModule
     ActivityRequest --> ActivityDateTime
     ActivityResponse --> ActivityDateTime
     ActivityDateQuery --> ActivityDateTime
+    ActivityDateQuery ..> Option : fechaInicio/fechaFin camelCase
+    ActivityRequest ..> Option : tipo, descripcion, planb_id
+    ActivityResponse ..> Option : tipo, descripcion, planb_id
+    ActivityTypeDbModule ..> ActivityTypeDbError
+    PlanBDbModule ..> PlanBDbError

@@ -1,0 +1,155 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class ClassesScreen {
+        +createState()
+    }
+
+    class _ClassesScreenState {
+        -_students
+        -_teachers
+        -_classes
+        -_loading
+        -_error
+        -_saving
+        +_withoutClass
+        +initState()
+        +_load()
+        +_newClass()
+        +_editMembers(c)
+        +_applyMembers(c, selected)
+        +_showMessage(message, error?)
+        +build()
+        +_buildBody()
+    }
+
+    class _ClassCard {
+        +schoolClass
+        +onManage
+        +build()
+    }
+
+    class _ClassNameDialog {
+        +existing
+        +createState()
+    }
+
+    class _ClassNameDialogState {
+        -_formKey
+        -_name
+        +dispose()
+        +_submit()
+        +build()
+    }
+
+    class _MembersSelection {
+        +teacherIds
+        +studentIds
+    }
+
+    class _MembersDialog {
+        +className
+        +allTeachers
+        +allStudents
+        +initialTeachers
+        +initialStudents
+        +createState()
+    }
+
+    class _MembersDialogState {
+        -_selectedTeachers
+        -_selectedStudents
+        +_currentTeachers
+        +_currentStudents
+        +_pickTeachers()
+        +_pickStudents()
+        +build()
+        +_buildSectionHeader()
+        +_buildUserList()
+    }
+
+    class _PickRoleMembersDialog {
+        +title
+        +emptyMessage
+        +users
+        +initial
+        +createState()
+    }
+
+    class _PickRoleMembersDialogState {
+        -_selected
+        -_search
+        +_filtered
+        +dispose()
+        +build()
+    }
+
+    class SchoolClass {
+        +id
+        +name
+        +students
+        +teachers
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+        +classes
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +getClasses()
+        +createClass(nombre)
+        +addUserToClass(userId, classId)
+        +removeUserFromClass(userId, classId)
+    }
+
+    class class_utils <<module>> {
+        +classKey(name)
+        +inClass(user, name)
+        +loadAllStudents(session)
+        +loadAllTeachers(session)
+        +buildClasses(data, students, teachers)
+        +runBatch(items, task, limit?)
+    }
+
+    class BatchFailure {
+        +item
+        +error
+    }
+
+    class BatchResult {
+        +ok
+        +failed
+    }
+
+    ClassesScreen ..> _ClassesScreenState : createState
+    _ClassesScreenState o-- AppUser : _students / _teachers
+    _ClassesScreenState o-- SchoolClass : _classes
+    _ClassesScreenState *-- _ClassCard : tarjetas
+    _ClassesScreenState ..> _ClassNameDialog : _newClass
+    _ClassesScreenState ..> _MembersDialog : _editMembers
+    _ClassesScreenState ..> _MembersSelection : resultado
+    _ClassesScreenState ..> Session : api / logout
+    _ClassesScreenState ..> ApiClient : classes / altas y bajas de miembros
+    _ClassesScreenState ..> class_utils : cargar / agrupar / lotes
+    _ClassesScreenState ..> BatchFailure : errores parciales
+    _ClassesScreenState ..> BatchResult : runBatch
+    _ClassCard --> SchoolClass : schoolClass
+    _ClassNameDialog ..> _ClassNameDialogState : createState
+    _MembersDialog ..> _MembersDialogState : createState
+    _MembersDialog ..> _PickRoleMembersDialog : _pickTeachers / _pickStudents
+    _PickRoleMembersDialog ..> _PickRoleMembersDialogState : createState
+    _MembersDialogState --> _MembersSelection : devuelve
+    _MembersDialogState ..> AppUser : seleccionables
+    SchoolClass o-- AppUser : students / teachers

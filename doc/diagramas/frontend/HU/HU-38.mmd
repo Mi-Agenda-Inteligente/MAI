@@ -1,49 +1,74 @@
 sequenceDiagram
-    title "HU-38: Crear un usuario"
+    title "HU-38: Crear un usuario (administradora)"
     actor Adm as Administradora
     participant UL as UsersListScreen
     participant R as GoRouter
     participant UF as UserFormScreen
+    participant AS as StudentAccessibilityScreen
+    participant PS as StudentPersonalizationScreen
     participant AC as ApiClient
 
+    Adm->>UL: pulsa el botón flotante "Nuevo usuario"
     UL->>UL: _newUser()
-    activate UL
     UL->>R: context.push('/admin/users/new')
-    activate R
-    R->>R: redirect: esAdmin, permite la ruta
+    R->>R: redirect: esAdmin permite la ruta
     R-->>UF: UserFormScreen(studentOnly: false)
-    activate UF
-    deactivate R
-    Adm->>UF: Elige rol, usuario, contraseña y clase
-    UF->>UF: _submit()
-    UF->>AC: getUsers(username)
-    activate AC
-    AC-->>UF: usuarios con ese nombre
-    deactivate AC
-    alt El nombre ya existe
-        UF-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
-    else Nombre libre
-        UF->>AC: createUser(username, password, role, className)
-        activate AC
-        AC-->>UF: usuario creado
-        deactivate AC
-        alt 409 o error
-            UF-->>Adm: Muestra el error
-            opt 401 sesión caducada
-                UF->>UF: session.logout()
-            end
-        else 2xx
-            UF->>R: pop(true)
-            activate R
-            R-->>UL: Vuelve con created = true
-            activate UL
-            deactivate R
-            UL->>AC: _load() -> getUsers()
+    Adm->>UF: elige rol en el desplegable
+    alt Rol distinto de Alumno
+        Adm->>UF: escribe usuario y contraseña y pulsa "Crear usuario"
+        UF->>UF: _submit(): valida campos
+        UF->>AC: getUsers(username: username)
+        AC-->>UF: usuarios con ese nombre
+        alt El nombre ya existe (sin distinguir mayúsculas)
+            UF-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
+        else Nombre libre
+            UF->>AC: createUser(username, password, role)
             activate AC
-            AC-->>UL: lista de usuarios
+            alt 2xx
+                AC-->>UF: usuario creado
+                UF->>R: context.pop(true)
+                R-->>UL: created = true
+                UL->>UL: _load()
+                UL-->>Adm: lista actualizada con la cuenta nueva
+            else 401
+                AC-->>UF: ApiException(401)
+                UF->>UF: session.logout()
+            else 409 / 400 / otro error
+                AC-->>UF: ApiException
+                UF-->>Adm: muestra el motivo
+            end
             deactivate AC
-            UL-->>Adm: Lista actualizada con la cuenta nueva
         end
+    else Rol Alumno
+        Adm->>UF: rellena usuario y contraseña y pulsa "Siguiente"
+        UF->>UF: _next(): valida y comprueba getUsers(username)
+        UF->>R: push('/admin/users/new/accessibility', extra: AccessibilityArgs(...))
+        R-->>AS: StudentAccessibilityScreen(args)
+        Adm->>AS: elige todas las opciones de accesibilidad y pulsa "Siguiente"
+        AS->>R: push('$path/personalization', extra: PersonalizationArgs(...))
+        R-->>PS: StudentPersonalizationScreen(args)
+        Adm->>PS: elige confeti, letra, tema y recordatorios y pulsa "Crear alumno"
+        PS->>PS: _confirm(): llama a args.onConfirm(options)
+        Note over PS,AC: onConfirm llama a api.createUser(username, password, 'Alumno',<br/>accessibilityOptions: options) y traduce 409/400 a mensajes amables.
+        PS->>AC: createUser(...)
+        activate AC
+        alt 2xx
+            AC-->>PS: cuenta creada
+            PS->>R: context.pop(true)
+            R-->>AS: saved = true -> context.pop(true)
+            R-->>UF: created = true -> context.pop(true)
+            R-->>UL: created = true
+            UL->>UL: _load()
+            UL-->>Adm: lista actualizada con el alumno
+        else 409
+            AC-->>PS: ApiException traducida ("Ya existe un usuario con ese nombre...")
+            PS-->>Adm: muestra el error, puede volver atrás para corregir
+        else 401
+            AC-->>PS: ApiException(401)
+            PS->>PS: session.logout()
+        else otro error
+            AC-->>PS: ApiException
+            PS-->>Adm: muestra el error
+        end
+        deactivate AC
     end
-    deactivate UL
-    deactivate UF

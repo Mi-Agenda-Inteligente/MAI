@@ -1,7 +1,9 @@
 # Alumnos y actividades
 
-- [`clases.mmd`](clases.mmd): clases y DTOs de alumnos y actividades.
-- [`listar_actividades.mmd`](listar_actividades.mmd): `GET /alum/{id}/act`.
+- [`clases.mmd`](clases.mmd): clases, DTOs, módulos auxiliares y repositorios
+  de alumnos y actividades.
+- [`listar_actividades.mmd`](listar_actividades.mmd):
+  `GET /alum/{id}/act`.
 - [`consultar_actividad.mmd`](consultar_actividad.mmd):
   `GET /alum/{id}/act/{idAct}`.
 - [`crear_actividad.mmd`](crear_actividad.mmd):
@@ -15,28 +17,49 @@
 - [`consultar_alumnos.mmd`](consultar_alumnos.mmd): `GET /alum`.
 - [`asignar_alumno.mmd`](asignar_alumno.mmd): `POST /alum`.
 
-## Fechas de las actividades
+## Fechas y DTOs de las actividades
 
-`ActivityRequest` y `ActivityResponse` usan `fecha_inicio` y `fecha_fin`
-como fechas y horas locales en formato ISO 8601
-(`AAAA-MM-DDTHH:MM:SS`), sin zona horaria. Ya no se usan los campos
-`fecha`, `hora_inicio` y `hora_final`.
+`ActivityRequest` y `ActivityResponse` usan:
 
-El listado admite un filtro opcional por rango con los parámetros de query
-`fechaInicio` y `fechaFin`, con límites inclusivos. Cada filtro se aplica solo
-si se envía; un valor con formato inválido produce `400 Bad Request`.
+- `tipo: Option<String>`: solo un administrador puede elegirlo en creación o
+  actualización. El resto de usuarios crea actividades `personal` y conserva
+  el tipo existente al actualizar.
+- `fecha_inicio` y `fecha_fin`: fecha y hora local en ISO 8601
+  (`AAAA-MM-DDTHH:MM:SS`), sin zona horaria.
+- `descripcion: Option<String>`.
+- `planb_id: Option<i64>`: Plan B asociado; si no existe la API devuelve
+  `422`.
+- `pictogramas: Vec<u32>` en el orden en que deben mostrarse.
+
+`ActivityResponse` añade `id` y `completa: bool`. El listado admite los
+parámetros de query `fechaInicio` y `fechaFin` (camelCase), con límites
+inclusivos; cada filtro se aplica solo si se envía. Un valor inválido produce
+`400 Bad Request`.
 
 ## Permisos
 
-El propio alumno o sus tutores pueden consultar, crear, actualizar, completar y
-eliminar actividades. El alumno solo puede crear, actualizar y eliminar si
-tiene activada la opción de accesibilidad de independencia; completar sus
-tareas no requiere independencia. Un alumno o tutor ajeno recibe `403` y un
-alumno inexistente `404`.
+`ensure_can_access_student` permite acceder al propio alumno, a sus tutores o
+a un administrador. Si el alumno no existe devuelve `404`; si el actor es
+ajeno, `403`.
+
+En crear, actualizar y eliminar, un actor que sea el propio alumno necesita
+tener activada la opción de accesibilidad `independencia`; si no, `403`.
+Completar una actividad no requiere independencia. Los tutores no están
+sujetos a esa restricción.
+
+`resolve_create_type` fuerza `personal` para no administradores; para
+administradores normaliza el tipo y usa `personal` si falta o lo rechaza con
+`400` si queda vacío. `resolve_update_type` devuelve `None` para no
+administradores (mantiene el tipo actual) y solo normaliza/valida para
+administradores.
+
+`map_activity_error` traduce `ActivityTypeNotFound` y `PlanBNotFound` a `422`;
+`StudentNotFound`, `ClassNotFound` y `ActivityNotFound` a `404`;
+`Database` e `InvalidDateTime` a `500`.
 
 Solo un administrador puede asignar alumnos a tutores mediante `POST /alum`.
 
-## Cobertura de las historias nuevas
+## Cobertura de las historias
 
 | Historia | Operaciones API relacionadas |
 | --- | --- |

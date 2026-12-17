@@ -4,6 +4,7 @@ config:
 ---
 classDiagram
     direction LR
+
     class StudentTutorsScreen {
         +studentName
         +createState()
@@ -12,7 +13,7 @@ classDiagram
     class _StudentTutorsScreenState {
         -_tutors
         -_busy
-        +_loadTutors()
+        +_loadTutors(api)
         +_openAddSheet()
         +build()
     }
@@ -38,10 +39,23 @@ classDiagram
         +id
         +username
         +role
+        +roleLabel
+    }
+
+    class ApiClient {
+        +getUsers(username?, role?)
+        +assignStudent(studentId, tutorId)
+    }
+
+    class Session {
+        +api
+        +logout()
     }
 
     StudentTutorsScreen ..> _StudentTutorsScreenState : createState
     _AddTutorSheet ..> _AddTutorSheetState : createState
-    _StudentTutorsScreenState o-- AppUser : tutores
+    _StudentTutorsScreenState o-- AppUser : _tutors
     _StudentTutorsScreenState *-- _TutorCard : tarjetas
-
+    _StudentTutorsScreenState ..> _AddTutorSheet : showModalBottomSheet
+    _StudentTutorsScreenState ..> ApiClient : getUsers / assignStudent
+    _StudentTutorsScreenState ..> Session : api / logout

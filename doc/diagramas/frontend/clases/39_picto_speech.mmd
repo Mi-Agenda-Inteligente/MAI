@@ -1,0 +1,17 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class PictoSpeech {
+        -PictoSpeech()
+        -_tts
+        -_initialized
+        -_initializing
+        +_ensureInit()
+        +init()
+        +speak(text)
+        +stop()
+    }

@@ -4,6 +4,7 @@ config:
 ---
 classDiagram
     direction LR
+
     class ActivitiesScreen {
         +studentId
         +studentName
@@ -11,43 +12,131 @@ classDiagram
     }
 
     class _ActivitiesScreenState {
+        -_tabs
+        -_shownTab
         -_activities
         -_loading
         -_error
+        -_actionError
         -_scroll
+        -_firstCardKey
         -_moreBelow
         +_studentId
+        +_studentView
+        +_visibleActivities
         +initState()
         +dispose()
+        +_onTabChanged()
         +_load()
         +_updateMoreBelow()
         +_scrollDown()
-        +_markDone()
-        +_confirmDelete()
+        +_openDiningRoom(activity)
+        +_markDone(activity)
+        +_confettiEnabled(session, studentId)
+        +_showDoneSnackBar()
+        +_confirmDelete(activity)
+        +_showError(e, session)
+        +_showUnexpectedError(e)
+        +_dismissError()
         +_addActivity()
+        +_editActivity(activity)
         +build()
+        +_buildErrorBanner(staffView)
+        +_buildActivityList(staffView, showCompleted)
     }
 
     class ActivityCard {
         +activity
+        +showText
+        +showPictograms
+        +onAnnotate
         +onDone
+        +onEdit
         +onDelete
+        -_gap
+        -_actionsWidth
+        +_hasVisibleTitleText
+        +_hasVisibleTitlePictos
+        +_hasVisibleDescText
+        +_hasVisibleDescPictos
+        +_hasAnyVisibleContent
+        +_name
+        +build()
+        +_buildTime(scheme, style)
+        +_buildActions(scheme)
+        +_textWidth(context, value, style)
+    }
+
+    class _TextBox {
+        +text
+        +style
+        +build()
+    }
+
+    class _IconBox {
+        +icon
+        +size
+        +color
+        +build()
+    }
+
+    class _PictoWrap {
+        +ids
+        +size
+        +build()
+    }
+
+    class _DefaultPictoBox {
         +build()
     }
 
     class Activity {
         +id
-        +date
+        +title
+        +titlePictos
+        +description
+        +descriptionPictos
+        +startDate
+        +endDate
         +start
         +end
-        +description
         +done
-        +title
+        +classId
+        +isCenterTask
+        +isClassTask
+        +isDiningRoomTask
+        +displayTitle
         +dateLabel
         +timeRange
+        +copyWith()
+    }
+
+    class ActivityFormArgs {
+        +studentId
+        +classId
+        +activity
+        +slot
+        +simple
+        +tutor
+    }
+
+    class DiningRoomClassesScreen {
+        +studentId
+        +activity
+        +createState()
     }
 
     ActivitiesScreen ..> _ActivitiesScreenState : createState
-    _ActivitiesScreenState o-- Activity : actividades
+    _ActivitiesScreenState o-- Activity : _activities
     _ActivitiesScreenState *-- ActivityCard : tarjetas
-
+    _ActivitiesScreenState o-- ActivityFormArgs : _addActivity / _editActivity
+    _ActivitiesScreenState ..> DiningRoomClassesScreen : _openDiningRoom
+    _ActivitiesScreenState ..> ApiClient : getActivities / setActivityCompletion / deleteActivity / deleteClassActivity / getUser
+    _ActivitiesScreenState ..> complete_activity_dialogs : askStudentToComplete / showCelebration
+    _ActivitiesScreenState ..> discard_activity_dialogs : askStudentToDiscard
+    _ActivitiesScreenState ..> accessibility_personalization_options : personalizationFromApi
+    ActivityCard ..> Activity : activity
+    ActivityCard *-- _TextBox : texto
+    ActivityCard *-- _IconBox : iconos
+    ActivityCard *-- _PictoWrap : pictogramas
+    ActivityCard *-- _DefaultPictoBox : sin pictogramas

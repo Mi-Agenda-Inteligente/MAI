@@ -1,58 +1,67 @@
 sequenceDiagram
-    title "HU-56: Editar nombre de usuario"
+    title "HU-56: Editar el nombre de usuario"
     actor Adm as Administradora
     participant UL as UsersListScreen
     participant UC as _UserCard
     participant R as GoRouter
     participant UE as UserEditScreen
     participant AC as ApiClient
+    participant S as Session
 
-    Note over UL: Al entrar, initState llama a _load()
-    activate UL
+    UL->>UL: initState() -> _load()
     UL->>AC: getUsers()
-    activate AC
-    AC-->>UL: lista de usuarios
-    deactivate AC
-    UL->>UL: AppUser.fromJson para cada uno
-    UL-->>Adm: Tarjetas con nombre, rol y clase
+    AC-->>UL: lista de usuarios (json)
+    UL->>UL: AppUser.fromJson y _filtered (buscador + _selected)
+    UL-->>Adm: tarjetas con nombre, rol y clases
     opt Buscar o filtrar
-        Adm->>UL: Escribe en el buscador o abre _openFilters()
-        UL->>UL: _filtered: nombre contiene el texto y cumple todos los filtros
-        UL-->>Adm: Lista filtrada
+        Adm->>UL: escribe en el buscador o abre _openFilters()
+        UL-->>Adm: lista filtrada por _filtered
     end
-    Adm->>UC: Pulsa el lápiz (editar)
-    activate UC
-    UC->>UL: onEdit()
-    UL->>R: abrirFormularioEdicion(id)
-    activate R
+
+    Adm->>UC: pulsa el lápiz (onEdit)
+    UC->>UL: onEdit() -> _editUser(user)
+    UL->>R: context.push('/admin/users/:id/edit')
     R-->>UE: UserEditScreen(userId)
-    activate UE
-    deactivate R
-    UE->>UE: _load()
+    UE->>UE: initState() -> _load()
     UE->>AC: getUser(userId)
-    activate AC
-    AC-->>UE: id, username, role, class
-    deactivate AC
-    UE-->>Adm: Formulario relleno con nombre y rol
-    Adm->>UE: Cambia el nombre de usuario y pulsa guardar
-    UE->>UE: _save()
-    UE->>AC: getUsers(username) para ver si está cogido
-    activate AC
-    AC-->>UE: usuarios con ese nombre
-    deactivate AC
-    alt Nombre ocupado
-        UE-->>Adm: "Ya existe un usuario con ese nombre. Prueba con otro."
-    else Libre
-        UE->>AC: updateUser(id, username)
-        activate AC
-        AC-->>UE: OK
-        deactivate AC
-        UE->>R: pop(true)
-        activate R
-        R-->>UL: saved = true
-        UL-->>Adm: Snackbar "Cambios guardados" y recarga de la lista
+    AC-->>UE: id, username, role, classes, opciones
+    UE->>UE: _original = AppUser.fromJson(data), _username.text = username, _role = role
+    UE-->>Adm: formulario \"Editar usuario\" con Usuario y Rol
+
+    Adm->>UE: cambia el nombre de usuario y pulsa \"Guardar\"
+    UE->>UE: _save(): valida formulario y calcula usernameChanged / roleChanged
+    alt Sin cambios
+        UE->>R: context.pop() sin llamar a la API
+    else Hay cambios
+        opt usernameChanged
+            UE->>AC: getUsers(username: nuevoNombre)
+            AC-->>UE: usuarios con ese nombre
+            alt Otro usuario lo tiene (excluye id propio)
+                UE-->>Adm: \"Ya existe un usuario con ese nombre. Prueba con otro.\"
+            end
+        end
+        opt roleChanged
+            UE->>AC: changeRole(original.id, role.apiName)
+            AC-->>UE: 2xx o error (409 último administrador)
+            UE->>UE: _original actualizado al rol nuevo con classes vacías
+        end
+        opt usernameChanged y nombre libre
+            UE->>AC: updateUser(original.id, username: nuevoNombre)
+            activate AC
+            alt 2xx
+                AC-->>UE: actualizado
+                UE->>R: context.pop(true)
+                R-->>UL: saved == true
+                UL->>UL: SnackBar \"Cambios guardados\" + _load()
+                UL-->>Adm: listado actualizado
+            else 401
+                AC-->>UE: ApiException(401)
+                UE->>S: logout()
+            else otro error
+                AC-->>UE: ApiException(message)
+                UE-->>Adm: muestra el mensaje
+            end
+            deactivate AC
+        end
     end
-    deactivate R
-    deactivate UE
-    deactivate UL
-    deactivate UC
+    Note over UE: El rol propio no se puede cambiar (isSelf):<br/>el desplegable queda desactivado.

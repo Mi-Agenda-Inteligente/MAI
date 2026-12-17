@@ -4,6 +4,7 @@ config:
 ---
 classDiagram
     direction LR
+
     class UserEditScreen {
         +userId
         +createState()
@@ -13,23 +14,32 @@ classDiagram
         -_formKey
         -_username
         -_original
+        -_originalOptions
+        -_originalPersonalization
         -_role
         -_loading
         -_loadError
         -_saving
         -_error
+        +_isStudentRole
         +initState()
         +dispose()
         +_load()
+        +_usernameTaken(api, username, ownId)
         +_save()
-        +abrirOpcionesAlumno()
+        +_next()
         +build()
+        +_buildBody()
+        +_buildUsernameField()
+        +_buildRoleField()
+        +_buildButtons()
     }
 
     class AppUser {
         +id
         +username
         +role
+        +classes
     }
 
     class UserRole {
@@ -38,9 +48,45 @@ classDiagram
         +student
         +teacher
         +family
+        +apiName
+        +label
+        +fromApi()
+        +isTutor
+    }
+
+    class AccessibilityValue {
+        <<enumeration>>
+        +empty
+        +yes
+        +no
+    }
+
+    class AccessibilityArgs {
+        +username
+        +confirmLabel
+        +onConfirm()
+        +initialValues
+        +initialPersonalization
+    }
+
+    class StudentAccessibilityScreen {
+        +args
+        +createState()
+    }
+
+    class ApiClient {
+        +getUser(id)
+        +getUsers(username?, role?)
+        +changeRole(id, role)
+        +updateUser(id, username?, foto?, accessibilityOptions?)
+        +addUserToClass(userId, classId)
+        +removeUserFromClass(userId, classId)
     }
 
     UserEditScreen ..> _UserEditScreenState : createState
     _UserEditScreenState --> AppUser : _original
     _UserEditScreenState --> UserRole : _role
-
+    _UserEditScreenState o-- AccessibilityValue : _originalOptions
+    _UserEditScreenState ..> StudentAccessibilityScreen : accessibility
+    _UserEditScreenState ..> AccessibilityArgs : crea
+    _UserEditScreenState ..> ApiClient : getUser / getUsers / changeRole / updateUser / addUserToClass / removeUserFromClass

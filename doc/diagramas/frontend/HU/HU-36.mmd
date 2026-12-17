@@ -1,5 +1,5 @@
 sequenceDiagram
-    title "HU-36: Editar accesibilidad y personalización de un alumno"
+    title "HU-36: Editar accesibilidad y personalización de un alumno (profesor)"
     actor P as Profesor
     participant TH as TutorHomeScreen
     participant R as GoRouter
@@ -8,34 +8,36 @@ sequenceDiagram
     participant AC as ApiClient
     participant S as Session
 
-    P->>TH: Pulsa "Opciones" en la tarjeta de un alumno
+    P->>TH: pulsa "Opciones" en la tarjeta de un alumno (showOptions = isTeacher)
+    TH->>TH: _editOptions(student): _openingOptions = true
     TH->>AC: getUser(studentId)
     activate AC
     AC-->>TH: usuario con opciones_accesibilidad y opciones_personalizacion
     deactivate AC
-    TH->>R: /tutor/students/:id/accessibility
-    R-->>AS: AccessibilityArgs con valores guardados
-    activate AS
-    P->>AS: Cambia independencia, estímulos, pictogramas, texto, contraste o transiciones
-    AS->>R: abre personalization con las opciones acumuladas
-    deactivate AS
-    R-->>PS: PersonalizationArgs con valores iniciales
-    activate PS
-    P->>PS: Cambia confeti, tamaño de letra y tema
-    PS->>PS: onConfirm monta el mapa completo de opciones
-    PS->>AC: updateUser(studentId, accessibilityOptions)
+    TH->>TH: _openingOptions = false
+    TH->>R: context.push('/tutor/students/:id/accessibility', extra: AccessibilityArgs(...))
+    Note over TH,R: AccessibilityArgs(username, confirmLabel:'Guardar cambios',<br/>initialValues: accessibilityFromApi(...), initialPersonalization: personalizationFromApi(data),<br/>onConfirm: api.updateUser(studentId, accessibilityOptions: options))
+    R-->>AS: StudentAccessibilityScreen(args)
+    P->>AS: elige independencia, menos estímulos, pictogramas y contraste alto
+    AS->>AS: _next(): valida que ninguna opción quede en Vacío
+    AS->>R: push('$path/personalization', extra: PersonalizationArgs(...))
+    R-->>PS: StudentPersonalizationScreen(args)
+    P->>PS: elige confeti, tamaño de letra, tema y recordatorios
+    PS->>PS: _confirm(): bloquea confeti si menos_estimulos y resuelve tema con contraste alto
+    PS->>AC: updateUser(studentId, accessibilityOptions: {confeti, tamano_letra, tema, recordatorio})
     activate AC
     alt 401
-        AC-->>PS: ApiException unauthorized
+        AC-->>PS: ApiException(401)
         PS->>S: logout()
     else Error
         AC-->>PS: ApiException
-        PS-->>P: Muestra el error
-    else 204
+        PS-->>P: muestra el error en pantalla
+    else 2xx
         AC-->>PS: cambios guardados
-        PS->>R: pop(true)
+        PS->>R: context.pop(true)
+        R-->>AS: saved = true -> context.pop(true)
         R-->>TH: saved = true
-        TH-->>P: Opciones guardadas correctamente
+        TH->>TH: _showMessage('Opciones guardadas correctamente.')
+        TH-->>P: SnackBar verde de confirmación
     end
     deactivate AC
-    deactivate PS

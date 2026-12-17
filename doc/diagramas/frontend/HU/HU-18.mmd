@@ -1,22 +1,37 @@
 sequenceDiagram
     title "HU-18: Consultar la secuencia diaria de tareas"
     actor A as Alumno
-    participant AS as ActivitiesScreen
+    participant SH as StudentShell
+    participant AG as AgendaScreen
     participant AC as ApiClient
     participant M as Activity
+    participant CS as CompletedActivitiesScreen
 
-    A->>AS: entra en su agenda
-    AS->>AC: getActivities(user.id)
-    AC-->>AS: actividades con fechas, horas y pictogramas
-    AS->>M: convierte JSON y ordena por fecha/hora
-    M-->>AS: lista ordenada
-    AS-->>A: muestra tareas actuales pendientes
-    alt Hay completadas
-        A->>AS: abre "Tareas completadas"
-        AS->>AC: getActivities(user.id)
-        AC-->>AS: lista completa
-        AS->>M: filtra completa=true
-        M-->>A: secuencia de tareas terminadas
-    else Ninguna completada
-        AS-->>A: "Todavía no has completado ninguna tarea"
+    A->>SH: elige la pestaña "Hoy" (/agenda) o "Semana" (/week)
+    SH->>AG: navega a la ruta y monta AgendaScreen(week, adding)
+    AG->>AG: _load()
+    AG->>AC: getActivities(user.id)
+    AC-->>AG: actividades individuales
+    AG->>AC: getUser(id).classes -> getClasses() -> getClassActivities()
+    AC-->>AG: tareas de clase (con sondeo 1..30 si getClasses devuelve 403)
+    AG->>M: Activity.fromJson y queda por id
+    AG->>AG: _segmentsFor(_shownDay): omite done y reparte columnas
+    AG-->>A: cuadrícula de franjas de 30 minutos con las tareas del día
+    opt Navegar por el día o por la semana
+        A->>AG: flechas arriba/abajo (_page) o laterales (_moveDay)
+        AG->>AG: cambia _firstSlot o _day
+        AG-->>A: muestra otras franjas u otro día
+    end
+    opt Ver las tareas completadas
+        A->>SH: pestaña "Completadas" (/activities/completed)
+        SH->>CS: CompletedActivitiesScreen
+        CS->>CS: _load()
+        CS->>AC: getActivities(session.user.id)
+        AC-->>CS: todas las actividades
+        CS->>M: filtra a.done y ordena (..sort())
+        alt Hay completadas
+            CS-->>A: lista de tarjetas sin botones
+        else Ninguna completada
+            CS-->>A: PictoLabel(UiPictos.nothing, "Todavía no has completado ninguna tarea.")
+        end
     end

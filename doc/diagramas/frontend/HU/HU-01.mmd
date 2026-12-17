@@ -1,60 +1,52 @@
 sequenceDiagram
-    title "HU-01: Ver agenda de actividades del hijo"
+    title "HU-01: Ver la agenda de actividades del hijo (familiar)"
     actor M as Madre (Familiar)
-    participant LF as LoginStaffScreen
+    participant LS as LoginStaffScreen
+    participant S as Session
+    participant AC as ApiClient
     participant R as GoRouter
     participant TH as TutorHomeScreen
-    participant AS as ActivitiesScreen
+    participant AG as AgendaScreen
     participant AF as ActivityFormScreen
-    participant AC as ApiClient
 
-    activate LF
-    LF->>LF: _submit()
-    LF->>AC: login(username, password)
-    activate AC
-    AC-->>LF: token
-    deactivate AC
-    deactivate LF
-    R->>R: redirect: isTutor (Familiar)
-    activate R
-    R-->>TH: _load()
-    activate TH
-    deactivate R
+    M->>LS: abre /login/staff, escribe usuario y contraseña y pulsa "Iniciar sesión"
+    LS->>LS: _submit()
+    LS->>S: login(username, password)
+    S->>AC: login(username, password) -> me() -> getUser(id)
+    AC-->>S: datos del familiar (role: Familiar, classes)
+    S->>S: notifyListeners()
+    S->>R: refreshListenable
+    R->>R: redirect: isTutor -> /tutor
+    R-->>TH: TutorHomeScreen
+    TH->>TH: _load()
     TH->>AC: getStudents()
-    activate AC
-    AC-->>TH: alumnos del tutor
-    deactivate AC
-    TH-->>M: Tarjeta de su hijo
-    TH->>R: irAAcividadesDelAlumno(id, nombre)
-    deactivate TH
-    activate R
-    R-->>AS: ActivitiesScreen(studentId, studentName)
-    activate AS
-    deactivate R
-    AS->>AC: getActivities(id)
-    activate AC
-    AC-->>AS: actividades
-    deactivate AC
-    AS->>R: abrirFormularioActividad(id)
-    deactivate AS
-    activate R
-    R-->>AF: ActivityFormScreen
-    activate AF
-    deactivate R
-    AF->>AF: _save()
-    AF->>AC: createActivity(id, fecha, inicio, fin, descripcion)
-    activate AC
-    AC-->>AF: actividad creada
-    deactivate AC
-    AF->>R: pop(true)
-    deactivate AF
-    activate R
-    R-->>AS: saved = true
-    activate AS
-    deactivate R
-    AS->>AC: _load()
-    activate AC
-    AC-->>AS: actividades actualizadas
-    deactivate AC
-    AS-->>M: Agenda del día del hijo actualizada
-    deactivate AS
+    AC-->>TH: alumnos tutorizados
+    Note over TH: es familiar (!isTeacher): no pide clases ni muestra "Opciones"
+    TH-->>M: tarjeta del hijo con botones "Agenda" y "Tareas"
+    M->>TH: pulsa "Agenda"
+    TH->>R: context.go('/tutor/students/:id/agenda', extra: username)
+    R-->>AG: AgendaScreen(studentId, studentName)
+    AG->>AG: _load()
+    AG->>AC: getActivities(id)
+    AC-->>AG: actividades individuales
+    AG->>AC: getUser(id).classes -> getClasses() -> getClassActivities(classId)
+    AC-->>AG: tareas de sus clases (classId marcado)
+    AG->>AG: Activity.fromJson + copyWith(classId:) y mezcla por id
+    AG->>AG: _segmentsFor(_shownDay): omite done y reparte en columnas
+    AG-->>M: agenda del hijo (Hoy / Semana y flechas de franjas)
+    opt La familiar añade una actividad
+        M->>AG: pulsa "Añadir actividad"
+        AG->>AG: _enterTutorAdd() y _addAt(slot)
+        AG->>R: push('/activities/form', extra: ActivityFormArgs(studentId, slot, simple:false, tutor:true))
+        R-->>AF: ActivityFormScreen
+        M->>AF: completa título/pictogramas y pulsa guardar
+        AF->>AF: _save()
+        AF->>AC: createActivity(studentId, ...)
+        AC-->>AF: actividad creada
+        AF->>AG: pop(true)
+        AG->>AG: _load() recarga la agenda
+    end
+    opt Cambia entre Hoy y Semana
+        M->>AG: SegmentedButton
+        AG->>AG: _setTutorWeek(week) y _moveDay(delta)/_page(direction)
+    end

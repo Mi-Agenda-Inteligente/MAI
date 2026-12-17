@@ -4,42 +4,65 @@ sequenceDiagram
     participant TH as TutorHomeScreen
     participant R as GoRouter
     participant UF as UserFormScreen
+    participant PK as PictoSequencePicker
+    participant AS as StudentAccessibilityScreen
+    participant PS as StudentPersonalizationScreen
     participant AC as ApiClient
+    participant S as Session
 
-    P->>TH: Pulsa "añadir alumno"
-    activate TH
+    P->>TH: pulsa \"Añadir alumno\" (solo si session.isTeacher)
     TH->>TH: _addStudent()
-    TH->>R: abrirFormularioNuevoAlumno()
-    activate R
-    R->>R: redirect: esProfesor?
-    alt No es profesor
-        R-->>P: Admin va a lista de usuarios, familiar va a inicio del tutor
-    else Es profesor
-        R-->>UF: UserFormScreen(studentOnly: true)
-        activate UF
-        UF->>UF: initState: _role = UserRole.student (sin selector de rol)
-        P->>UF: Rellena usuario, contraseña y clase y pulsa siguiente
-        UF->>UF: _submit()
-        UF->>R: abre StudentAccessibilityScreen
-        R-->>UF: Selección de opciones de accesibilidad
-        P->>UF: Elige las opciones y continúa
-        UF->>R: abre StudentPersonalizationScreen
-        R-->>UF: Confeti, tamaño de letra y tema
-        P->>UF: Elige personalización y confirma
-        Note over UF,AC: El profesor no puede hacer GET /users, así que se salta la comprobación previa
-        UF->>AC: createUser(username, password, 'Alumno', accessibilityOptions)
-        activate AC
-        AC-->>UF: usuario creado
-        deactivate AC
-        alt 409 nombre repetido
-            AC-->>UF: ApiException("Ya existe un usuario con ese nombre.")
-            UF-->>P: Muestra el error
-        else 2xx
-            UF->>R: pop(true)
-            R-->>TH: created = true
-            TH-->>P: Snackbar "Cuenta creada. La administradora tiene que asignártelo..."
-        end
+    TH->>R: context.push('/tutor/users/new')
+    R->>R: redirect: solo profesores, admin -> /admin, otros -> /tutor
+    R-->>UF: UserFormScreen(studentOnly: true)
+
+    UF->>UF: initState(): _role = UserRole.student (selector de rol oculto)
+    UF-->>P: primero pregunta \"¿Cómo va a entrar el alumno?\"<br/>opciones pictogramas o texto
+
+    alt Con pictogramas
+        P->>UF: pulsa \"Con pictogramas\"
+        UF->>UF: _mode = _CredentialMode.pictos
+        UF-->>P: PictoSequencePicker (PictoSequencePicker value: _pictos)<br/>textLabel \"Usuario y contraseña\"
+        P->>PK: elige el pictograma (1)
+        PK-->>UF: _pictos actualizado
+        P->>UF: pulsa \"Siguiente\"
+        UF->>UF: _next(): valida _pictos.length == loginPictoLength<br/>si no: \"Elige el pictograma del alumno.\"
+        UF->>UF: _usernameValue = _passwordValue = loginTextOf(_pictos)
+    else Con texto
+        P->>UF: pulsa \"Con texto\"
+        UF->>UF: _mode = _CredentialMode.text
+        P->>UF: escribe usuario y contraseña (y clase opcional, no se envía)
+        P->>UF: pulsa \"Siguiente\"
+        UF->>UF: _next(): valida formulario y toma _username.text.trim() y _password.text
     end
-    deactivate UF
-    deactivate R
-    deactivate TH
+    Note over UF: _back() dentro de un modo vuelve a la elección (_mode = null).<br/>Como studentOnly, NO llama a _usernameTaken (GET /users es solo admin).
+
+    UF->>R: push('/tutor/users/new/accessibility', extra: AccessibilityArgs(username, confirmLabel:'Crear alumno', onConfirm))
+    Note over UF,R: onConfirm ejecuta api.createUser(username, password, role:'Alumno',<br/>accessibilityOptions: options) y traduce 409/400 a mensajes<br/>amables (pictograma o nombre repetido, datos no válidos).
+    R-->>AS: StudentAccessibilityScreen(args)
+    P->>AS: elige independencia, menos estímulos, pictogramas y contraste alto
+    P->>AS: pulsa \"Siguiente\"
+    AS->>AS: _next(): valida que ninguna opción quede en \"Vacío\"
+    AS->>R: push('$path/personalization', extra: PersonalizationArgs(...))
+    R-->>PS: StudentPersonalizationScreen(args)
+    P->>PS: elige confeti, letra, tema y recordatorios
+    P->>PS: pulsa \"Crear alumno\"
+    PS->>PS: _confirm(): resuelve tema y confeti, llama a args.onConfirm(options)
+    PS->>AC: createUser(...) (a través de onConfirm de UserFormScreen)
+    activate AC
+    alt 401
+        AC-->>PS: ApiException(401)
+        PS->>S: logout()
+    else 409 / 400
+        AC-->>PS: ApiException traducida por UserFormScreen
+        PS-->>P: muestra el error y permite volver atrás a corregir
+    else 2xx
+        AC-->>PS: alumno creado
+        PS->>R: context.pop(true)
+        R-->>AS: saved == true -> context.pop(true)
+        R-->>UF: created == true -> context.pop(true)
+        R-->>TH: created == true
+        TH->>TH: _load() y SnackBar verde<br/>\"Alumno creado correctamente. Se te ha asignado automáticamente\"
+        TH-->>P: lista actualizada con el alumno
+    end
+    deactivate AC

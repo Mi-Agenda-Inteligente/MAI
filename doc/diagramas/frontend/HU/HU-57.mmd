@@ -1,50 +1,45 @@
 sequenceDiagram
-    title "HU-57: Iniciar sesión como administrador"
-    actor Adm as Administradora
+    title "HU-57: Iniciar sesión como administrador, profesor o familiar"
+    actor U as Administradora / Profesor / Familiar
     participant LS as LoginStudentScreen
+    participant R as GoRouter
     participant LF as LoginStaffScreen
     participant S as Session
     participant AC as ApiClient
-    participant R as GoRouter
-    participant UL as UsersListScreen
+    participant HOME as UsersListScreen / TutorHomeScreen
 
-    Adm->>LS: Pulsa "No soy un alumno"
-    activate LS
-    LS->>R: irALoginStaff()
-    activate R
-    R-->>LF: Muestra LoginStaffScreen
-    activate LF
-    Adm->>LF: Escribe usuario y contraseña y pulsa "Iniciar sesión"
+    Note over U,LS: La pantalla /login solo ofrece las dos opciones<br/>del alumno (\"Con mi usuario\" y \"Con pictogramas\").<br/>El login del personal está en la ruta pública /login/staff.
+    U->>R: abre /login/staff
+    R-->>LF: LoginStaffScreen
+    U->>LF: escribe usuario y contraseña y pulsa \"Iniciar sesión\"
     LF->>LF: _submit()
-    alt Campos vacíos
-        LF-->>Adm: "Escribe tu usuario." / "Escribe tu contraseña."
+    alt Campos vacíos o inválidos
+        LF-->>U: \"Escribe tu usuario.\" / \"Escribe tu contraseña.\"
     else Campos válidos
-        LF->>S: login(username, password)
-        activate S
-        S->>AC: login(username, password)
+        LF->>S: login(_username.text.trim(), _password.text)
+        S->>AC: login(username, password) -> POST /auth/login
         activate AC
-        AC-->>S: token
-        deactivate AC
-        alt 401 credenciales incorrectas
-            AC-->>LF: ApiException("Revisa tu usuario y tu contraseña...")
-            LF-->>Adm: Muestra el error
-        else 200 OK
-            AC->>AC: guarda _token en memoria
-            S->>AC: me()
-            activate AC
+        alt Credenciales incorrectas (401) o error de red
+            AC-->>S: ApiException(message)
+            S->>S: clearToken()
+            S-->>LF: rethrow
+            LF-->>U: _error = e.message
+        else Token obtenido
+            AC-->>S: guarda _token en memoria
+            S->>AC: me() -> GET /auth/me
             AC-->>S: id, username, isAdmin
-            deactivate AC
-            S->>AC: getUser(id)
-            activate AC
-            AC-->>S: id, username, role, class
-            deactivate AC
-            S->>S: _user = AppUser.fromJson(data)
+            S->>AC: getUser(id) -> GET /users/{id}
+            AC-->>S: id, username, role, classes, opciones
+            S->>S: _user = AppUser.fromJson(data)<br/>_personalization, _capable, _lessStimuli, _highContrast,<br/>_showPictograms, _showText
             S->>R: notifyListeners() (refreshListenable)
-            R->>R: redirect: loggedIn y ruta pública, isAdmin
-            R-->>UL: navegarAListaUsuarios()
-            UL-->>Adm: Lista de usuarios
+            R->>R: redirect: loggedIn && isPublic ->
+            alt isAdmin
+                R-->>HOME: /admin -> UsersListScreen
+            else isTutor (profesor o familiar)
+                R-->>HOME: /tutor -> TutorHomeScreen
+            else Alumno
+                R-->>HOME: /welcome -> WelcomeScreen
+            end
         end
+        deactivate AC
     end
-    deactivate S
-    deactivate LF
-    deactivate LS

@@ -1,0 +1,84 @@
+sequenceDiagram
+    title "Flujo 06: Vista de una clase del profesor (TeacherClassScreen)"
+    actor P as Profesor
+    participant R as GoRouter
+    participant TC as TeacherClassScreen
+    participant AC as ApiClient
+    participant S as Session
+    participant AF as ActivityFormScreen
+
+    P->>R: desde TutorHomeScreen pulsa una clase o navega a<br/>/tutor/classes/detail con extra: SchoolClass
+    R->>R: redirect: si no es teacher o falta extra -> /tutor<br/>(en /admin -> /admin)
+    R-->>TC: TeacherClassScreen(schoolClass)
+    TC->>TC: initState(): _classStudents = schoolClass.students y _load()
+    TC->>AC: getClassStudents(classId) (si classId != null)
+    AC-->>TC: alumnos de la clase
+    TC->>AC: loadAllStudents(session) (alumnos tutorizados)
+    AC-->>TC: usuarios tutorizados -> _tutoredIds
+    TC->>AC: getClassActivities(classId)
+    AC-->>TC: tareas de la clase -> Activity.fromJson y sort()
+    alt 401
+        AC-->>TC: ApiException(401)
+        TC->>S: logout() (router -> /login)
+    else Error de carga
+        AC-->>TC: ApiException / excepción
+        TC-->>P: _error y botón "Reintentar" (_load)
+    else Correcto
+        TC-->>P: sección "Alumnos (N)" y "Tareas de <clase>"
+    end
+
+    opt Abrir la agenda de un alumno tutorizado
+        P->>TC: pulsa _ClassStudentTile (isTutored)
+        TC->>R: context.go('/tutor/students/:id/activities', extra: username)
+    end
+
+    opt Añadir tarea de clase
+        P->>TC: pulsa "Añadir tarea"
+        TC->>TC: _addClassActivity()
+        TC->>R: push('/activities/form', extra: ActivityFormArgs(classId: classId))
+        R-->>AF: ActivityFormScreen(simple:false, tutor:false)
+        P->>AF: rellena y guarda
+        AF->>AC: createClassActivity(classId, ...)
+        AC-->>AF: 2xx
+        AF->>R: context.pop(true)
+        R-->>TC: saved == true -> _load()
+    end
+
+    opt Editar tarea de clase
+        P->>TC: pulsa lápiz en ActivityCard
+        TC->>TC: _editClassActivity(activity)
+        TC->>R: push('/activities/form', extra: ActivityFormArgs(classId: classId, activity: activity))
+        R-->>AF: ActivityFormScreen
+        P->>AF: modifica y guarda
+        AF->>AC: updateClassActivity(classId, activity.id, ...)
+        AC-->>AF: 2xx
+        AF->>R: context.pop(true)
+        R-->>TC: saved == true -> _load()
+    end
+
+    opt Eliminar tarea de clase
+        P->>TC: pulsa papelera de una tarea
+        TC->>TC: _deleteClassActivity(activity)
+        TC-->>P: AlertDialog "Eliminar tarea de clase"<br/>'¿Seguro que quieres eliminar "<título>"?<br/>Desaparecerá de la agenda de todos los alumnos de <clase>.'<br/>Cancelar / Eliminar
+        alt Cancela
+            TC-->>P: no hace nada
+        else Confirma
+            TC->>AC: deleteClassActivity(classId, activity.id)
+            alt 2xx (204)
+                AC-->>TC: borrada
+                TC->>TC: _activities.removeWhere(id == activity.id)
+                TC-->>P: SnackBar "Tarea de clase eliminada."
+            else 401
+                AC-->>TC: ApiException(401)
+                TC->>S: logout()
+            else otro error
+                AC-->>TC: ApiException(message)
+                TC-->>P: SnackBar rojo con el mensaje
+            end
+        end
+    end
+
+    opt Volver
+        P->>TC: AppBackButton
+        TC->>R: context.go('/tutor')
+    end

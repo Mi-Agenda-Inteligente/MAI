@@ -1,0 +1,79 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class CompletedActivitiesScreen {
+        +createState()
+    }
+
+    class _CompletedActivitiesScreenState {
+        -_completed
+        -_loading
+        -_error
+        +initState()
+        +_load()
+        +build()
+        +_buildList()
+    }
+
+    class Activity {
+        +id
+        +title
+        +titlePictos
+        +description
+        +descriptionPictos
+        +startDate
+        +endDate
+        +start
+        +end
+        +done
+        +isCenterTask
+        +displayTitle
+        +dateLabel
+        +timeRange
+        +compareTo()
+        +fromJson()
+    }
+
+    class ActivityCard {
+        +activity
+        +showText
+        +showPictograms
+        +build()
+    }
+
+    class Session {
+        +user
+        +api
+        +showText
+        +showPictograms
+        +logout()
+    }
+
+    class ApiClient {
+        +getActivities(studentId)
+    }
+
+    class PictoLabel {
+        +picto
+        +text
+        +build()
+    }
+
+    class UiPictos <<module>> {
+        +completed
+        +retry
+        +nothing
+    }
+
+    CompletedActivitiesScreen ..> _CompletedActivitiesScreenState : createState
+    _CompletedActivitiesScreenState o-- Activity : _completed
+    _CompletedActivitiesScreenState *-- ActivityCard : tareas hechas
+    _CompletedActivitiesScreenState *-- PictoLabel : título / vacío / error
+    _CompletedActivitiesScreenState ..> UiPictos : iconos
+    _CompletedActivitiesScreenState ..> Session : user / logout / opciones
+    _CompletedActivitiesScreenState ..> ApiClient : getActivities
+    ActivityCard --> Activity : activity

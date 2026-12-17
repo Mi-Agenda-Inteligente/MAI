@@ -1,23 +1,54 @@
+---
+config:
+  layout: elk
+---
 classDiagram
     direction LR
+
     class Activity {
+        +pictoSeparator
+        +centerTaskPrefix
         +id
-        +date
+        +title
+        +titlePictos
+        +description
+        +descriptionPictos
+        +startDate
+        +endDate
         +start
         +end
-        +description
         +done
-        +title
+        +classId
+        +isCenterTask
+        +isClassTask
+        +isDiningRoomTask
+        +displayTitle
+        +isSingleDay
         +dateLabel
+        +occursOn(day)
         +timeRange
-        +fromJson()
-        +compareTo()
-        +copyWith()
+        +fromJson(json)
+        +encodeText(title, description, isCenterTask?)
+        +encodePictos(title, description)
+        -_parseIds(value)
+        -_parseDate(value)
+        -_parseDateTime(value)
+        -_hhmm(t)
+        +compareTo(other)
+        -_minutes(time)
+        -_short(time)
+        +copyWith(done?, classId?, isCenterTask?)
     }
 
     class ApiClient {
-        +formatDate()
+        +formatDate(date)
     }
 
-    Activity ..> ApiClient : usa formatDate
+    class AppUser {
+        +id
+        +username
+        +classes
+    }
 
+
+    Activity ..> ApiClient : formatDate

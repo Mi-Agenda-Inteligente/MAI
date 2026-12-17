@@ -3,28 +3,37 @@ sequenceDiagram
     autonumber
     actor Client as Cliente
     participant Handler as "alum::handlers"
+    participant AuthAccess as "auth::access"
     participant DbAlum as "db::alum"
 
     Client->>Handler: get_alum()
+    Note over Client,Handler: GET /alum
     activate Client
     activate Handler
     alt Sesión sin usuario
         Handler-->>Client: 401 Unauthorized
     else Usuario autenticado
-        Handler->>Handler: ensure_tutor(actor_id)<br/>SELECT EXISTS FROM Tutor
-        alt No es tutor (ni administrador, profesor o familiar)
+        Handler->>AuthAccess: require_tutor(actor_id)
+        activate AuthAccess
+        AuthAccess->>AuthAccess: SELECT EXISTS(SELECT 1 FROM Tutor WHERE idTutor = ?)
+        AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+        deactivate AuthAccess
+        alt Error de consulta
+            Handler-->>Client: 500 Internal Server Error
+        else No es tutor (ni administrador, profesor o familiar)
             Handler-->>Client: 403 Forbidden
         else Es tutor
             Handler->>DbAlum: get_students(tutor_id)
             activate DbAlum
+            DbAlum->>DbAlum: SELECT Tutoria JOIN Alumno JOIN Usuario<br/>+ classes_for_users
             alt Error de base de datos
-                DbAlum-->>Handler: Err(Database)
+                DbAlum-->>Handler: Err(Database / Classes)
                 Handler-->>Client: 500 Internal Server Error
             else Alumnos consultados
-                DbAlum-->>Handler: Ok(Vec<UserRecord> con clase)
-                deactivate DbAlum
-                Handler-->>Client: 200 Json<Vec<GetUsersResponse>>
+                DbAlum-->>Handler: Ok(Vec<UserRecord con classes>)
+                Handler-->>Client: 200 Json<Vec<GetUsersResponse>><br/>{id, username, role, classes}
             end
+            deactivate DbAlum
         end
     end
     deactivate Handler

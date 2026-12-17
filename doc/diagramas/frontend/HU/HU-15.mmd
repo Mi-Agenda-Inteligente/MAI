@@ -3,30 +3,45 @@ sequenceDiagram
     actor A as Alumno con discapacidad motriz
     participant W as AppBackButton
     participant AF as ActivityFormScreen
+    participant AG as AgendaScreen
     participant AS as ActivitiesScreen
-    participant D as Confirmaciones
+    participant D as Diálogos de confirmación
 
     A->>W: pulsa el botón grande "Volver"
     alt Formulario de actividad
         W->>AF: context.pop()
-        AF-->>AS: vuelve sin guardar
-        AS-->>A: conserva la lista anterior
-    else Completar tarea
-        A->>AS: pulsa completar
-        AS->>D: abre "¿Has terminado esta tarea?"
-        A->>D: pulsa "Volver"
-        D-->>AS: false
-        AS-->>A: la tarea no cambia
-    else Descartar tarea
-        A->>AS: pulsa descartar
-        AS->>D: primer aviso
+        AF-->>AG: vuelve sin guardar (no llama a _save)
+        AG-->>A: conserva la agenda anterior
+    else Agenda en modo añadir (?mode=add)
+        A->>AG: gesto o botón atrás
+        AG->>AG: PopScope: _exitAdd() y vuelve a /agenda o /week
+        AG-->>A: sale del modo añadir sin crear nada
+    else Completar tarea en la agenda (HU-23)
+        A->>AG: pulsa el check de la tarea
+        AG->>D: askStudentToComplete(context)
+        D-->>A: "¿Has terminado esta tarea?" con Confirmar / Volver
+        A->>D: pulsa "Volver", toca fuera o Escape
+        D-->>AG: false
+        AG-->>A: la tarea no cambia
+    else Descartar tarea en la agenda (HU-51)
+        A->>AG: pulsa descartar
+        AG->>D: askStudentToDiscard(context)
+        D-->>A: "¿Descartamos esta tarea?" con Descartar / Volver
         alt Pulsa "Volver" o cierra
-            D-->>AS: false
-            AS-->>A: la tarea no cambia
-        else Avanza
-            D-->>A: segundo aviso
-            A->>D: cierra o pulsa atrás
-            D-->>AS: false
-            AS-->>A: no se elimina nada
+            D-->>AG: false
+            AG-->>A: la tarea no cambia
+        else Pulsa "Descartar"
+            D-->>A: segundo aviso "Ok, vamos a quitarla." con Confirmar
+            alt Cierra sin confirmar
+                D-->>AG: false
+                AG-->>A: no se elimina nada
+            else Confirma
+                D-->>AG: true
+                AG->>AG: _discard(): deleteActivity o deleteClassActivity
+                AG-->>A: la tarea desaparece de la agenda
+            end
         end
+    else Volver de la vista de personal
+        W->>AS: ActivitiesScreen: go('/tutor') o go('/admin')
+        AS-->>A: vuelve al inicio del rol
     end

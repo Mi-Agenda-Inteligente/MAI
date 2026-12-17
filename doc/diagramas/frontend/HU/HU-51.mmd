@@ -1,35 +1,78 @@
 sequenceDiagram
     title "HU-51: Alumno descarta una tarea"
     actor A as Alumno
+    participant AG as AgendaScreen
     participant AS as ActivitiesScreen
-    participant D as Avisos de descarte
+    participant D as askStudentToDiscard
     participant AC as ApiClient
+    participant S as Session
 
-    A->>AS: Pulsa el botón de descartar una tarea
-    AS->>D: askStudentToDiscard()
-    D-->>A: "¿Descartamos esta tarea?"
-    alt Volver o cerrar
-        A->>D: Pulsa "Volver", toca fuera o pulsa Escape
-        D-->>AS: false
-        AS-->>A: La tarea no cambia
-    else Descartar
-        A->>D: Pulsa "Descartar"
-        D-->>A: "Ok, vamos a quitarla."
-        alt Confirmar
-            A->>D: Pulsa "Confirmar"
+    alt Desde la agenda (HU-51)
+        A->>AG: pulsa descartar en una actividad
+        AG->>AG: _discard(activity)
+        alt Es tarea de clase (activity.isClassTask)
+            Note over AG: Solo el profesor puede borrar tareas de clase<br/>(!_tutorView -> return)
+            AG-->>A: no hace nada
+        else Actividad individual o tarea de centro
+            AG->>D: askStudentToDiscard(context)
+            D-->>A: 1er aviso \"¿Descartamos esta tarea?\" con Descartar / Volver
+            alt Pulsa \"Volver\", toca fuera o Escape
+                D-->>AG: false
+                AG-->>A: la tarea no cambia
+            else Pulsa \"Descartar\"
+                D-->>A: 2º aviso \"Ok, vamos a quitarla.\" con Confirmar
+                alt Cierra sin confirmar
+                    D-->>AG: false
+                    AG-->>A: no se elimina nada
+                else Confirma
+                    D-->>AG: true
+                    AG->>AG: si había _actionError, lo limpia
+                    alt activity.isClassTask
+                        AG->>AC: deleteClassActivity(activity.classId, activity.id)
+                    else Actividad individual / tarea de centro
+                        AG->>AC: deleteActivity(studentId, activity.id)
+                    end
+                    activate AC
+                    alt 2xx (204)
+                        AC-->>AG: borrada
+                        AG->>AG: _activities.removeWhere(a.id == activity.id)
+                        AG-->>A: desaparece de la agenda (sin SnackBar)
+                    else 401
+                        AC-->>AG: ApiException(401)
+                        AG->>S: logout()
+                        Note over AG,S: el router vuelve a /login
+                    else otro error
+                        AC-->>AG: ApiException
+                        AG->>AG: _showError: _actionError = e.message
+                        AG-->>A: aviso fijo con el motivo, la tarea sigue
+                    end
+                    deactivate AC
+                end
+            end
+        end
+    else Desde ActivitiesScreen (vista alumno: staffView == false)
+        A->>AS: pulsa la X (o el botón de descartar) de una actividad
+        AS->>D: _confirmDelete(activity): _studentView -> askStudentToDiscard
+        D-->>A: dos avisos grandes de descarte
+        alt Cancela / cierra
+            D-->>AS: false
+            AS-->>A: no cambia nada
+        else Confirma
             D-->>AS: true
-            AS->>AC: deleteActivity(studentId, activityId)
+            AS->>AC: deleteActivity(studentId, activity.id)
             activate AC
-            alt 204
-                AC-->>AS: actividad borrada
-                AS->>AS: quitar la tarjeta de la lista
-                AS-->>A: Aviso "Actividad eliminada"
-            else Error
+            alt 204 borrada
+                AC-->>AS: borrada
+                AS->>AS: _activities.removeWhere(...)
+                AS-->>A: SnackBar rojo \"Actividad eliminada\"
+            else 401
+                AC-->>AS: ApiException(401)
+                AS->>S: logout()
+            else otro error
                 AC-->>AS: ApiException
-                AS-->>A: Aviso con el motivo
+                AS->>AS: _showError: _actionError = e.message
+                AS-->>A: aviso fijo, la actividad permanece
             end
             deactivate AC
-        else Cancelar o cerrar
-            D-->>AS: false
         end
     end

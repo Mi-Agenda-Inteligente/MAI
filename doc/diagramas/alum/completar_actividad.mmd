@@ -8,7 +8,7 @@ sequenceDiagram
     participant DbActivity as "db::activity"
 
     Client->>Handler: set_activity_completion(id, idAct, ActivityCompletionRequest)
-    Note over Client,Handler: HU-23/HU-18: recibe el estado de compleción.<br/>El alumno no necesita independencia para marcarla.
+    Note over Client,Handler: POST /alum/{id}/act/{idAct}/completa<br/>{completa: bool}. El alumno no necesita independencia.
     activate Client
     activate Handler
     alt Sesión sin usuario
@@ -16,18 +16,16 @@ sequenceDiagram
     else Usuario autenticado
         Handler->>Access: ensure_can_access_student(actor_id, id)
         activate Access
-        Access->>DbAlum: comprueba alumno e is_tutor_of(actor_id, id)
-        Access-->>Handler: Ok(()) / Err(403 Forbidden) / Err(404 Not Found)
+        Access->>DbAlum: comprueba existencia e is_tutor_of(actor_id, id)
+        DbAlum-->>Access: Ok(bool) / Err
+        Access-->>Handler: Ok(()) / Err(403) / Err(404) / Err(500)
         deactivate Access
-        alt Err(403 Forbidden)
-            Handler-->>Client: 403 Forbidden
-        else Err(404 Not Found)
-            Handler-->>Client: 404 Not Found
+        alt Acceso denegado
+            Handler-->>Client: 403 Forbidden / 404 Not Found / 500
         else Ok(())
-            Note over Handler: No se comprueba independencia: el alumno puede completar sus propias tareas.
             Handler->>DbActivity: set_completion(pool, id, id_act, completa)
             activate DbActivity
-            DbActivity->>DbActivity: get(pool, id, id_act) → verifica asociación
+            DbActivity->>DbActivity: get(pool, id, id_act) verifica asociación
             alt Actividad no asociada al alumno
                 DbActivity-->>Handler: Err(ActivityNotFound)
                 Handler-->>Client: 404 Not Found
@@ -39,7 +37,7 @@ sequenceDiagram
                 Handler-->>Client: 500 Internal Server Error
             else Estado actualizado
                 DbActivity->>DbActivity: UPDATE Alumno_Completa_Actividad.completa
-                DbActivity-->>Handler: Ok(ActivityResponse)
+                DbActivity-->>Handler: Ok(ActivityResponse con completa actualizada)
                 Handler-->>Client: 200 Json<ActivityResponse>
             end
             deactivate DbActivity

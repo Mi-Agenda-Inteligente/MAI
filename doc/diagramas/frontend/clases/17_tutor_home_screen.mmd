@@ -4,25 +4,59 @@ config:
 ---
 classDiagram
     direction LR
+
     class TutorHomeScreen {
         +createState()
     }
 
     class _TutorHomeScreenState {
         -_students
+        -_classes
         -_loading
         -_error
         -_openingOptions
         +initState()
         +_load()
         +_addStudent()
-        +_editOptions()
-        +_showMessage()
+        +_editOptions(student)
+        +_showMessage(message, error?)
+        +build()
+        +_buildContent(session, text)
+    }
+
+    class _SectionBox {
+        +children
+        +build()
+    }
+
+    class _SectionTitle {
+        +icon
+        +label
+        +build()
+    }
+
+    class _AvatarIcon {
+        +icon
+        +background
+        +foreground
+        +build()
+    }
+
+    class _EmptyMessage {
+        +message
         +build()
     }
 
     class _StudentCard {
         +student
+        +showOptions
+        +onOptions
+        +build()
+    }
+
+    class _TeacherClassCard {
+        +schoolClass
+        +onTap
         +build()
     }
 
@@ -30,9 +64,53 @@ classDiagram
         +id
         +username
         +role
+        +classes
+    }
+
+    class SchoolClass {
+        +id
+        +name
+        +students
+        +teachers
+    }
+
+    class TeacherClassScreen {
+        +schoolClass
+        +createState()
+    }
+
+    class UserFormScreen {
+        +studentOnly
+        +createState()
+    }
+
+    class StudentAccessibilityScreen {
+        +args
+        +createState()
+    }
+
+    class ApiClient {
+        +getStudents()
+        +getClasses()
+        +getClassStudents(classId)
+    }
+
+    class accessibility_personalization_options <<module>> {
+        +accessibilityFromApi()
+        +personalizationFromApi()
     }
 
     TutorHomeScreen ..> _TutorHomeScreenState : createState
-    _TutorHomeScreenState o-- AppUser : alumnos
-    _TutorHomeScreenState *-- _StudentCard : tarjetas
-
+    _TutorHomeScreenState o-- AppUser : _students
+    _TutorHomeScreenState o-- SchoolClass : _classes
+    _TutorHomeScreenState *-- _SectionBox : secciones
+    _TutorHomeScreenState *-- _SectionTitle : títulos
+    _TutorHomeScreenState *-- _AvatarIcon : avatares
+    _TutorHomeScreenState *-- _EmptyMessage : vacíos
+    _TutorHomeScreenState *-- _StudentCard : alumnos
+    _TutorHomeScreenState *-- _TeacherClassCard : clases
+    _TutorHomeScreenState ..> ApiClient : getStudents / getClasses / getClassStudents
+    _TutorHomeScreenState ..> UserFormScreen : /tutor/users/new
+    _TutorHomeScreenState ..> StudentAccessibilityScreen : /tutor/students/{id}/accessibility
+    _TutorHomeScreenState ..> accessibility_personalization_options : lee opciones
+    _TeacherClassCard ..> TeacherClassScreen : /tutor/classes/detail

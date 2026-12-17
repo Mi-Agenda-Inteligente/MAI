@@ -1,0 +1,91 @@
+sequenceDiagram
+    title "Flujo 05: Gestión de clases (ClassesScreen)"
+    actor Adm as Administradora
+    participant UL as UsersListScreen
+    participant CS as ClassesScreen
+    participant AC as ApiClient
+    participant D1 as _ClassNameDialog
+    participant D2 as _MembersDialog
+    participant D3 as _PickRoleMembersDialog
+
+    Adm->>UL: pulsa \"Clases\"
+    UL->>CS: Navigator.push(ClassesScreen)
+    CS->>CS: initState() -> _load()
+    CS->>AC: loadAllStudents(session) y loadAllTeachers(session)
+    AC-->>CS: alumnos y profesores
+    CS->>AC: getClasses()
+    AC-->>CS: [{id, nombre, ...}]
+    CS->>CS: buildClasses(data, students, teachers) y _withoutClass
+    alt Error 401
+        AC-->>CS: ApiException(401)
+        CS->>CS: session.logout()
+    else Error de carga
+        AC-->>CS: ApiException / excepción
+        CS-->>Adm: _error y botón \"Reintentar\"
+    else Correcto
+        CS-->>Adm: lista de _ClassCard con profesores y alumnos
+    end
+
+    opt Crear una clase
+        Adm->>CS: pulsa \"Nueva clase\"
+        CS->>CS: _newClass(): existing = nombres classKey(_classes)
+        CS->>D1: showDialog(_ClassNameDialog(existing))
+        Adm->>D1: escribe nombre y pulsa \"Crear\"
+        D1->>D1: valida no vacío, <=30 y no duplicado (classKey)
+        alt Inválido
+            D1-->>Adm: \"Escribe un nombre.\" / \"Es demasiado largo.\" /<br/>\"Ya existe una clase con ese nombre.\"
+        else Válido
+            D1-->>CS: name
+            CS->>AC: createClass(name)
+            activate AC
+            alt 2xx
+                AC-->>CS: creada
+                CS->>CS: _saving = true, await _load()
+                CS->>CS: localiza la clase nueva por classKey(name)
+                CS->>D2: _editMembers(created)
+            else 401
+                AC-->>CS: ApiException(401)
+                CS->>CS: session.logout()
+            else 400 / 409 / otro error
+                AC-->>CS: ApiException(message)
+                CS-->>Adm: SnackBar rojo con el mensaje
+            end
+            deactivate AC
+        end
+    end
+
+    opt Editar miembros de una clase existente
+        Adm->>CS: pulsa \"Miembros\" en _ClassCard
+        CS->>D2: _editMembers(c): _MembersDialog(initialTeachers/Students)
+        D2-->>Adm: secciones Profesores y Alumnos con lápiz de edición
+        opt Editar profesores o alumnos
+            Adm->>D2: pulsa lápiz (_pickTeachers/_pickStudents)
+            D2->>D3: showDialog(_PickRoleMembersDialog(title, users, initial))
+            Adm->>D3: busca y marca/desmarca checkboxes y pulsa \"Guardar\"
+            D3-->>D2: Set<String> de ids seleccionados
+        end
+        Adm->>D2: pulsa \"Guardar\"
+        D2-->>CS: _MembersSelection(teacherIds, studentIds)
+        CS->>CS: _applyMembers(c, selected): calcula toAdd y toRemove
+        alt Sin cambios
+            CS-->>Adm: no llama a la API
+        else Hay cambios
+            CS->>AC: runBatch(toAdd, addUserToClass(u.id, classId))
+            CS->>AC: runBatch(toRemove, removeUserFromClass(u.id, classId))
+            AC-->>CS: resultados y fallos por usuario
+            alt Fallo 401 en algún elemento
+                CS->>CS: session.logout()
+            else Sin fallos
+                CS-->>Adm: SnackBar verde \"Clase guardada correctamente.\"
+                CS->>CS: await _load()
+            else Algunos fallos
+                CS-->>Adm: SnackBar rojo \"No se ha podido actualizar a: ...\" con motivo
+                CS->>CS: await _load()
+            end
+        end
+    end
+
+    opt Volver
+        Adm->>CS: AppBackButton (deshabilitado si _saving)
+        CS->>UL: Navigator.maybePop() y UsersListScreen._load()
+    end

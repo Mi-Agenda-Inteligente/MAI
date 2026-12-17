@@ -1,52 +1,47 @@
 sequenceDiagram
     title "HU-58a: Iniciar sesión con usuario y contraseña"
-    actor Al as Alumno
+    actor A as Alumno
     participant LS as LoginStudentScreen
+    participant R as GoRouter
     participant LU as LoginUsernameScreen
     participant S as Session
     participant AC as ApiClient
-    participant R as GoRouter
-    participant AS as ActivitiesScreen
+    participant W as WelcomeScreen
 
-    Al->>LS: Pulsa "Con mi usuario"
-    activate LS
-    LS->>R: irALoginUsuario()
-    activate R
-    R-->>LU: Muestra LoginUsernameScreen
-    activate LU
-    deactivate R
-    Al->>LU: Escribe usuario y contraseña y pulsa "Entrar"
+    A->>LS: pulsa \"Con mi usuario\"
+    LS->>R: context.go('/login/username')
+    R-->>LU: LoginUsernameScreen
+    A->>LU: escribe usuario y contraseña y pulsa \"Entrar\"
     LU->>LU: _enter()
-    alt Algún campo vacío
-        LU-->>Al: "Escribe tu usuario y tu contraseña."
+    alt Usuario o contraseña vacíos
+        LU-->>A: _error = \"Escribe tu usuario y tu contraseña.\"
     else Datos rellenos
-        LU->>S: login(name, password)
-        activate S
-        S->>AC: login(name, password)
+        LU->>S: login(name, _password.text)
+        S->>AC: login(username, password) -> POST /auth/login
         activate AC
-        AC-->>S: token
-        deactivate AC
         alt Error (401, red, timeout)
-            AC-->>LU: ApiException(message)
-            LU-->>Al: Muestra el mensaje de error
-        else Correcto
+            AC-->>S: ApiException(message)
+            S->>S: clearToken()
+            S-->>LU: rethrow
+            LU-->>A: _error = e.message
+        else Login correcto
+            AC-->>S: token
             S->>AC: me()
-            activate AC
             AC-->>S: id, username, isAdmin
-            deactivate AC
             S->>AC: getUser(id)
-            activate AC
-            AC-->>S: id, username, role, class
-            deactivate AC
+            AC-->>S: datos y opciones de accesibilidad
+            S->>S: _user, _personalization y flags de sesión
             S->>R: notifyListeners()
-            activate R
-            R->>R: redirect: no es admin ni tutor
-            R-->>AS: navegarAActividades()
-            activate AS
-            AS-->>Al: Muestra su agenda
+            R->>R: redirect según rol
+            alt Alumno
+                R-->>W: /welcome (WelcomeScreen)
+                W-->>A: botón \"Continuar a tus tareas\"
+            else Administradora
+                R-->>A: /admin
+            else Tutor
+                R-->>A: /tutor
+            end
         end
+        deactivate AC
     end
-    deactivate S
-    deactivate R
-    deactivate AS
-    deactivate LU
+    Note over LU: Botón \"Volver\" (AppBackButton) -> context.go('/login')

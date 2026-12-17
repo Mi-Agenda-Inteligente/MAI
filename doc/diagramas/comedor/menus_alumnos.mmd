@@ -1,0 +1,88 @@
+sequenceDiagram
+    title "Menús asignados a alumnos"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "activities::comedor::handlers"
+    participant Access as "activities::comedor::access"
+    participant AuthAccess as "auth::access"
+    participant DbActivity as "db::activity"
+    participant Repo as "db::comedor"
+
+    Note over Client,Handler: GET /act/comedor?clase=...<br/>POST /act/comedor/{id_alum} {id_menu}
+    alt Listar menús
+        Client->>Handler: list_student_menus(StudentMenuQuery)
+        Note over Client,Handler: GET /act/comedor?clase=...
+    else Asignar menú
+        Client->>Handler: assign_student_menu(id_alum, AssignStudentMenuRequest)
+        Note over Client,Handler: POST /act/comedor/{id_alum}<br/>{id_menu}
+    end
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>Access: ensure_comedor_access(actor_id)
+        activate Access
+        Access->>AuthAccess: has_role(actor_id, Admin)
+        activate AuthAccess
+        AuthAccess-->>Access: Ok(bool) / Err
+        deactivate AuthAccess
+        alt Es administrador
+            Access-->>Handler: Ok(())
+        else No es administrador
+            Access->>DbActivity: student_has_activity_type(pool, actor_id, "comedor")
+            activate DbActivity
+            DbActivity-->>Access: Ok(bool) / Err
+            deactivate DbActivity
+            alt Tiene actividad tipo comedor
+                Access-->>Handler: Ok(())
+            else Error de base de datos
+                Access-->>Handler: Err(500)
+            else No tiene permiso
+                Access-->>Handler: Err(403)
+            end
+        end
+        deactivate Access
+        alt Sin permiso
+            Handler-->>Client: 403 Forbidden
+        else Error de acceso
+            Handler-->>Client: 500 Internal Server Error
+        else Acceso permitido
+            alt Listar menús
+                Handler->>Repo: list_student_menus(pool, filter.clase)
+                activate Repo
+                Repo->>Repo: SELECT Alumno + Alumno_Menu + alias/username<br/>opcionalmente filtrado por clase
+                Repo-->>Handler: Ok(Vec<StudentMenuRecord>) / Err
+                deactivate Repo
+                alt Error de base de datos
+                    Handler-->>Client: 500 Internal Server Error
+                else
+                    Handler-->>Client: 200 Json<Vec<StudentMenuResponse>><br/>{id_alum, id_menu?, alias}
+                end
+            else Asignar menú
+                Handler->>Handler: menu_id = request.id_menu.trim()
+                alt menu_id vacío
+                    Handler-->>Client: 400 Bad Request
+                else menu_id válido
+                    Handler->>Repo: assign_student_menu(pool, id_alum, menu_id)
+                    activate Repo
+                    Repo->>Repo: Inicia transacción, comprueba Alumno y Tipo_Menu
+                    Repo->>Repo: INSERT INTO Alumno_Menu ... ON CONFLICT UPDATE
+                    Repo->>Repo: Confirma transacción
+                    Repo-->>Handler: Ok(()) / Err(StudentMenuDbError)
+                    deactivate Repo
+                    alt Alumno inexistente
+                        Handler-->>Client: 404 Not Found
+                    else Tipo de menú inexistente
+                        Handler-->>Client: 422 Unprocessable Entity
+                    else Error de base de datos
+                        Handler-->>Client: 500 Internal Server Error
+                    else Asignado
+                        Handler-->>Client: 204 No Content
+                    end
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

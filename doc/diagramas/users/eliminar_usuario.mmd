@@ -1,0 +1,58 @@
+sequenceDiagram
+    title "Eliminación de usuario"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "users::handlers"
+    participant DbAuth as "db::auth"
+    participant DbUsers as "db::users"
+
+    Client->>Handler: delete_user(id)
+    Note over Client,Handler: DELETE /users/{id}. Solo administradores.<br/>Las sesiones abiertas del usuario dejan de ser válidas.
+    activate Client
+    activate Handler
+    alt Token ausente, inválido o caducado
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>DbAuth: has_role(actor_id, Admin)
+        activate DbAuth
+        DbAuth-->>Handler: Ok(true) / Ok(false) / Err
+        deactivate DbAuth
+        alt Error de base de datos
+            Handler-->>Client: 500 Internal Server Error
+        else Actor no administrador
+            Handler-->>Client: 403 Forbidden
+        else Administrador
+            Handler->>DbUsers: delete_user(id)
+            activate DbUsers
+            DbUsers->>DbUsers: Inicia transacción
+            DbUsers->>DbUsers: Comprueba que existe Usuario
+            alt Usuario inexistente
+                DbUsers-->>Handler: Err(UserNotFound)
+                Handler-->>Client: 404 Not Found
+            else Existe
+                DbUsers->>DbUsers: Comprueba si es último administrador
+                alt Es el último administrador
+                    DbUsers-->>Handler: Err(LastAdministrator)
+                    Handler-->>Client: 409 Conflict
+                else
+                    DbUsers->>DbUsers: UPDATE Actividad SET idPlan = NULL de sus Plan B
+                    DbUsers->>DbUsers: DELETE PlanB del tutor
+                    DbUsers->>DbUsers: DELETE Profesor, Familiar y Administrador
+                    DbUsers->>DbUsers: DELETE Tutor
+                    DbUsers->>DbUsers: DELETE Alumno (cascada de tutorías,<br/>clases, opciones y actividades)
+                    DbUsers->>DbUsers: DELETE Usuario
+                    DbUsers->>DbUsers: Confirma transacción
+                    alt Error de base de datos
+                        DbUsers-->>Handler: Err(Database)
+                        Handler-->>Client: 500 Internal Server Error
+                    else Eliminado
+                        DbUsers-->>Handler: Ok(())
+                        Handler-->>Client: 204 No Content
+                    end
+                end
+            end
+            deactivate DbUsers
+        end
+    end
+    deactivate Handler
+    deactivate Client

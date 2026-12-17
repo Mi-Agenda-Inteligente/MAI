@@ -1,48 +1,45 @@
 sequenceDiagram
     title "HU-25: Añadir actividad propia del alumno"
-    actor Al as Alumna
-    participant AS as ActivitiesScreen
-    participant S as Session
+    actor Al as Alumna con independencia
+    participant HOME as StudentHomeScreen
+    participant AG as AgendaScreen
     participant R as GoRouter
     participant AF as ActivityFormScreen
     participant AC as ApiClient
 
-    AS->>AS: _load()
-    activate AS
-    activate S
-    AS->>AC: getActivities(user.id)
-    activate AC
-    AC-->>AS: sus actividades
-    deactivate AC
-    AS-->>Al: Agenda ordenada por fecha y hora
-    AS->>R: abrirFormularioActividad(user.id)
-    deactivate AS
-    activate R
-    R-->>AF: ActivityFormScreen(studentId = su id)
-    activate AF
-    deactivate R
-    AF->>AF: _save()
-    AF->>AC: createActivity(user.id, fecha, inicio, fin, descripcion)
-    activate AC
-    alt Datos inválidos
-        AC-->>AF: Mensaje de validación
-    else Datos válidos
-        AC-->>AF: actividad creada
+    Al->>HOME: en /home pulsa "Añadir actividad"
+    HOME->>HOME: _createTask()
+    HOME->>R: context.go('/agenda?mode=add')
+    R-->>AG: AgendaScreen(week: false, adding: true)
+    AG->>AG: _load() y _adding = widget.adding && session.isCapable
+    alt El alumno no es "Capaz"
+        AG-->>Al: no muestra huecos de añadir
+    else Es "Capaz"
+        AG-->>Al: cada franja libre muestra botón de añadir
+        Al->>AG: pulsa un hueco libre
+        AG->>AG: _addAt(slot) calcula day y DateTimeRange(start, end)
+        AG->>R: context.push('/activities/form', extra: ActivityFormArgs(studentId, slot, simple:true, tutor:false))
+        R-->>AF: ActivityFormScreen(simple: true)
+        Al->>AF: elige título/pictogramas y pulsa guardar
+        AF->>AF: _save(): valida título y datos (horario fijado por el hueco)
+        AF->>AC: createActivity(studentId, pictogramas, description, start, end)
+        activate AC
         alt 401 sesión caducada
-            AF-->>Al: "Tu sesión ha caducada. Vuelve a entrar."
-            AF->>S: logout() y el router vuelve a login
-        else 2xx
-            AF->>R: pop(true)
-            activate R
-            R-->>AS: saved = true
-            deactivate R
-            AS->>AC: _load()
-            activate AC
-            AC-->>AS: actividades actualizadas
-            deactivate AC
-            AS-->>Al: La actividad aparece junto a las demás
+            AC-->>AF: ApiException(401)
+            AF->>AF: session.logout() y el router vuelve a /login
+        else 403 sin independencia / otro error
+            AC-->>AF: ApiException
+            AF-->>Al: muestra el motivo en pantalla
+        else 201 creada
+            AC-->>AF: actividad creada
+            AF->>R: context.pop(true)
+            R-->>AG: saved = true
+            AG->>AG: _load() recarga actividades y tareas de clase
+            AG-->>Al: la actividad aparece en su agenda
+        end
+        deactivate AC
+        opt Pulsa "Terminar de añadir"
+            Al->>AG: botón Terminar de añadir
+            AG->>R: _exitAdd(): go('/week') o go('/agenda')
         end
     end
-    deactivate AC
-    deactivate AF
-    deactivate S

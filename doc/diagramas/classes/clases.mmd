@@ -1,0 +1,201 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    namespace classes.dto {
+        class ClassResponse {
+            +i64 id
+            +String nombre
+        }
+
+        class ClassMemberResponse {
+            +String id
+            +String username
+        }
+
+        class ClassRequest {
+            +String nombre
+        }
+    }
+
+    namespace classes.handlers {
+        class ClassesHandlers {
+            <<module>>
+            +list_classes(&AppState) Result
+            +create_class(&AppState, ClassRequest) Result
+            +get_class(&AppState, i64) Result
+            +get_class_professors(&AppState, i64) Result
+            +add_class_professors(&AppState, i64, Vec~String~) Result
+            +remove_class_professors(&AppState, i64, Vec~String~) Result
+            +get_class_students(&AppState, i64) Result
+            +add_class_students(&AppState, i64, Vec~String~) Result
+            +remove_class_students(&AppState, i64, Vec~String~) Result
+            +rename_class(&AppState, i64, ClassRequest) Result
+            +update_class(&AppState, i64, ClassRequest) Result
+            +delete_class(&AppState, i64) Result
+            -get_class_members(&AppState, AuthSession, i64, UserRole) Result
+            -rename_class_for_admin(&AppState, String, i64, ClassRequest) Result
+            -map_db_error(ClassDbError) StatusCode
+        }
+    }
+
+    namespace classes.activities {
+        class ClassActivitiesHandlers {
+            <<module>>
+            +list_class_activities(&AppState, i64, ActivityDateQuery) Result
+            +create_class_activity(&AppState, i64, ActivityRequest) Result
+            +get_class_activity(&AppState, i64, i64) Result
+            +update_class_activity(&AppState, i64, i64, ActivityRequest) Result
+            +delete_class_activity(&AppState, i64, i64) Result
+            -ensure_class_access(&AppState, String, i64, Access) Result
+            -map_class_error(ClassDbError) StatusCode
+        }
+
+        class Access {
+            <<enumeration>>
+            Read
+            Manage
+        }
+    }
+
+    namespace auth.entity {
+        class UserRole {
+            <<enumeration>>
+            Admin
+            Alumno
+            Profesor
+            Familiar
+        }
+    }
+
+    namespace auth.access {
+        class AuthAccess {
+            <<module>>
+            +has_role(&AppState, String, UserRole) Result~bool~
+            +require_admin(&AppState, String) Result
+        }
+    }
+
+    namespace alum.activities.dto {
+        class ActivityRequest {
+            +Option~String~ tipo
+            +PlainDateTime fecha_inicio
+            +PlainDateTime fecha_fin
+            +Option~String~ descripcion
+            +Option~i64~ planb_id
+            +Vec~u32~ pictogramas
+        }
+
+        class ActivityResponse {
+            +i64 id
+            +Option~String~ tipo
+            +PlainDateTime fecha_inicio
+            +PlainDateTime fecha_fin
+            +Option~String~ descripcion
+            +Option~i64~ planb_id
+            +bool completa
+            +Vec~u32~ pictogramas
+        }
+
+        class ActivityDateQuery {
+            +Option~PlainDateTime~ fecha_inicio
+            +Option~PlainDateTime~ fecha_fin
+        }
+    }
+
+    namespace alum.activities.support {
+        class AlumSupport {
+            <<module>>
+            +resolve_create_type(Option~String~, bool) Result~Option~String~~
+            +resolve_update_type(Option~String~, bool) Result~Option~String~~
+            +map_activity_error(ActivityDbError) StatusCode
+        }
+    }
+
+    namespace db.classes {
+        class ClassesRepository {
+            <<module>>
+            +list_classes(&SqlitePool, Option~&str~) Result~Vec~ClassRecord~~
+            +get_class(&SqlitePool, i64) Result~Option~ClassRecord~~
+            +professor_belongs_to_class(&SqlitePool, &str, i64) Result~bool~
+            +student_belongs_to_class(&SqlitePool, &str, i64) Result~bool~
+            +class_members(&SqlitePool, i64, UserRole) Result~Vec~ClassMemberRecord~~
+            +add_members_to_class(&SqlitePool, i64, UserRole, &[String]) Result
+            +remove_members_from_class(&SqlitePool, i64, UserRole, &[String]) Result
+            +classes_for_user(&SqlitePool, &str) Result~Vec~String~~
+            +classes_for_users(&SqlitePool, &[String]) Result~HashMap~String, Vec~String~~~
+            +add_user_to_class(&SqlitePool, &str, UserRole, i64) Result
+            +add_user_to_classes(&SqlitePool, &str, UserRole, &[i64]) Result
+            +remove_user_from_class(&SqlitePool, &str, UserRole, i64) Result
+            +remove_user_from_all_classes(&SqlitePool, &str, UserRole) Result
+            +create_class(&SqlitePool, &str) Result~i64~
+            +rename_class(&SqlitePool, i64, &str) Result
+            +delete_class(&SqlitePool, i64) Result
+        }
+
+        class ClassDbError {
+            <<enumeration>>
+            NotFound
+            MemberNotFound
+            WrongMemberRole
+            UnsupportedRole
+            Database
+        }
+    }
+
+    namespace db.activity {
+        class ActivityDbModule {
+            <<module>>
+            +list_for_class(&SqlitePool, i64, Option~PlainDateTime~, Option~PlainDateTime~) Result~Vec~ActivityResponse~~
+            +create_for_class(&SqlitePool, i64, &ActivityRequest) Result~ActivityResponse~
+            +get_for_class(&SqlitePool, i64, i64) Result~ActivityResponse~
+            +update_for_class(&SqlitePool, i64, i64, &ActivityRequest) Result~ActivityResponse~
+            +delete_for_class(&SqlitePool, i64, i64) Result
+        }
+
+        class ActivityDbError {
+            <<enumeration>>
+            Database
+            InvalidDateTime
+            StudentNotFound
+            ClassNotFound
+            ActivityNotFound
+            ActivityTypeNotFound
+            PlanBNotFound
+        }
+    }
+
+    class AppState {
+        +SqlitePool pool
+        +EncryptionKey encryption_key
+    }
+
+    ClassesHandlers --> AppState
+    ClassesHandlers --> AuthAccess
+    ClassesHandlers --> ClassesRepository
+    ClassesHandlers ..> ClassRequest
+    ClassesHandlers ..> ClassResponse
+    ClassesHandlers ..> ClassMemberResponse
+    ClassesHandlers ..> ClassDbError
+    ClassesHandlers --> UserRole
+
+    ClassActivitiesHandlers --> AppState
+    ClassActivitiesHandlers --> AuthAccess
+    ClassActivitiesHandlers --> ClassesRepository
+    ClassActivitiesHandlers --> ActivityDbModule
+    ClassActivitiesHandlers --> AlumSupport
+    ClassActivitiesHandlers ..> ActivityRequest
+    ClassActivitiesHandlers ..> ActivityResponse
+    ClassActivitiesHandlers ..> ActivityDateQuery
+    ClassActivitiesHandlers ..> Access
+    ClassActivitiesHandlers ..> ClassDbError
+    ClassActivitiesHandlers ..> ActivityDbError
+
+    ClassesRepository --> ClassDbError
+    ClassesRepository --> UserRole
+    ActivityDbModule ..> ActivityDbError
+    ActivityDbModule ..> ActivityRequest
+    ActivityDbModule ..> ActivityResponse

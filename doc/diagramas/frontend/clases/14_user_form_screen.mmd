@@ -4,9 +4,16 @@ config:
 ---
 classDiagram
     direction LR
+
     class UserFormScreen {
         +studentOnly
         +createState()
+    }
+
+    class _CredentialMode {
+        <<enumeration>>
+        +pictos
+        +text
     }
 
     class _UserFormScreenState {
@@ -14,16 +21,33 @@ classDiagram
         -_username
         -_password
         -_className
+        -_pictos
+        -_mode
         -_role
         -_showPassword
         -_saving
         -_error
         +_asksClass
+        +_isStudent
+        +_usesPictos
+        +_centerLayout
+        +_inModeStep
+        +_usernameValue
+        +_passwordValue
         +initState()
         +dispose()
+        +_back()
+        +_usernameTaken(api, username)
+        +_next()
         +_submit()
-        +abrirOpcionesAlumno()
         +build()
+        +_buildPictoCredentials(theme)
+        +_buildModeChooser(theme)
+        +_buildRoleField()
+        +_buildUsernameField()
+        +_buildPasswordField()
+        +_buildClassField()
+        +_buildButtons()
     }
 
     class UserRole {
@@ -32,8 +56,35 @@ classDiagram
         +student
         +teacher
         +family
+        +apiName
+        +label
+        +fromApi()
+        +isTutor
+    }
+
+    class AccessibilityArgs {
+        +username
+        +confirmLabel
+        +onConfirm()
+        +initialValues
+        +initialPersonalization
+    }
+
+    class StudentAccessibilityScreen {
+        +args
+        +createState()
+    }
+
+    class ApiClient {
+        +getUsers(username?, role?)
+        +createUser(username, password, role, foto?, accessibilityOptions?)
+        +addUserToClass(userId, classId)
+        +getClasses()
     }
 
     UserFormScreen ..> _UserFormScreenState : createState
     _UserFormScreenState --> UserRole : _role
-
+    _UserFormScreenState --> _CredentialMode : _mode
+    _UserFormScreenState ..> StudentAccessibilityScreen : accessibility
+    _UserFormScreenState ..> AccessibilityArgs : crea
+    _UserFormScreenState ..> ApiClient : getUsers / createUser / addUserToClass / getClasses
