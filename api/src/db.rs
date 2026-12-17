@@ -20,6 +20,7 @@ pub mod activity;
 pub mod alum;
 pub mod auth;
 pub mod classes;
+pub mod comedor;
 pub mod menu;
 pub mod planb;
 pub mod users;

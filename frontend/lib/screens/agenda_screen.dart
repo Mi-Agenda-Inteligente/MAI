@@ -9,7 +9,7 @@ import '../state/session.dart';
 import '../widgets/back_button.dart';
 import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/discard_activity_dialogs.dart';
-import '../widgets/pet.dart';
+import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'activity_form_screen.dart';
