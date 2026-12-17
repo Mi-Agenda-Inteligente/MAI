@@ -31,7 +31,9 @@ class ApiClient {
   // Emulador Android: http://10.0.2.2:3000
   // Móvil físico: http://IP-DE-TU-PC:3000
   // Escritorio, iOS simulator y web: http://localhost:3000
+
   static const baseUrl = 'http://localhost:3000';
+  //static const baseUrl = 'http://192.168.1.128:3000';
 
   /// Token de la sesión actual. Solo vive en memoria: al cerrar la app se pierde.
   String? _token;

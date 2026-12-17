@@ -1,16 +1,3 @@
-// ╔══════════════════════════════════════════════════════════════════╗
-// ║                                                                  ║
-// ║               P R O V I S I O N A L                              ║
-// ║                                                                  ║
-// ║   Esta pantalla NO está prototipada ni diseñada.                 ║
-// ║   Es solo un marcador de sitio para que el router tenga          ║
-// ║   un destino válido cuando entra un tutor (profesor/familiar).   ║
-// ║                                                                  ║
-// ║   TODO: sustituir por el diseño real cuando el grupo lo defina   ║
-// ║         y la API tenga un endpoint de "mis alumnos".             ║
-// ║                                                                  ║
-// ╚══════════════════════════════════════════════════════════════════╝
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -25,6 +12,9 @@ import '../widgets/logout_button.dart';
 // Inicio del tutor (profesor o familiar): lista de sus alumnos (con acceso a
 // su agenda/tareas y, si es profesor, a sus opciones de accesibilidad y
 // personalización, HU-36) y, si es profesor, apartado con sus clases debajo.
+// Cada apartado va dentro de un recuadro con borde.
+// TODO: confirmar con el grupo el diseño definitivo de esta pantalla (no hay
+// prototipo; el aspecto sigue el de las pantallas de administración).
 class TutorHomeScreen extends StatefulWidget {
   const TutorHomeScreen({super.key});
 
@@ -241,6 +231,12 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        title: const Text('Inicio'),
+        // Mismo estilo que la barra del listado de usuarios: color fijo y
+        // sin cambio al hacer scroll.
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         actions: [
           AppLogoutButton(onPressed: session.logout),
         ],
@@ -293,69 +289,83 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
             style: text.headlineMedium,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
 
-        // --- Sección Alumnos ---
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // region Sección Alumnos
+        _SectionBox(
           children: [
-            Semantics(
-              header: true,
-              child: Text('Tus alumnos', style: text.titleLarge),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: _SectionTitle(
+                    icon: Icons.school,
+                    label: 'Tus alumnos',
+                  ),
+                ),
+                // Solo los profesores pueden crear cuentas de alumnos
+                // (HU-59).
+                if (session.isTeacher)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 56),
+                    ),
+                    onPressed: _addStudent,
+                    icon: const Icon(Icons.person_add),
+                    label: const Text('Añadir alumno'),
+                  ),
+              ],
             ),
-            // Solo los profesores pueden crear cuentas de alumnos (HU-59).
-            if (session.isTeacher)
-              FilledButton.icon(
-                onPressed: _addStudent,
-                icon: const Icon(Icons.person_add),
-                label: const Text('Añadir alumno'),
-              ),
+            const SizedBox(height: 16),
+            if (_students.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: _EmptyMessage('Todavía no tienes alumnos asignados.'),
+              )
+            else
+              for (final student in _students)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _StudentCard(
+                    student: student,
+                    onOptions: canEditOptions && !_openingOptions
+                        ? () => _editOptions(student)
+                        : null,
+                    showOptions: canEditOptions,
+                  ),
+                ),
           ],
         ),
-        const SizedBox(height: 16),
+        // endregion
 
-        if (_students.isEmpty)
-          Text(
-            'Todavía no tienes alumnos asignados.',
-            style: theme.textTheme.titleMedium,
-          )
-        else
-          for (final student in _students) ...[
-            _StudentCard(
-              student: student,
-              onOptions: canEditOptions && !_openingOptions
-                  ? () => _editOptions(student)
-                  : null,
-              showOptions: canEditOptions,
-            ),
-            const SizedBox(height: 12),
-          ],
-
-        // --- Sección Clases (solo profesores) ---
+        // region Sección Clases (solo profesores)
         if (session.isTeacher) ...[
-          const SizedBox(height: 32),
-          Semantics(
-            header: true,
-            child: Text('Tus clases', style: text.titleLarge),
-          ),
-          const SizedBox(height: 16),
-          if (_classes.isEmpty)
-            Text(
-              'Todavía no tienes clases asignadas.',
-              style: theme.textTheme.titleMedium,
-            )
-          else
-            for (final schoolClass in _classes) ...[
-              _TeacherClassCard(
-                schoolClass: schoolClass,
-                onTap: () => context.go(
-                  '/tutor/classes/detail',
-                  extra: schoolClass,
-                ),
-              ),
-              const SizedBox(height: 12),
+          const SizedBox(height: 24),
+          _SectionBox(
+            children: [
+              const _SectionTitle(icon: Icons.groups, label: 'Tus clases'),
+              const SizedBox(height: 16),
+              if (_classes.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: _EmptyMessage('Todavía no tienes clases asignadas.'),
+                )
+              else
+                for (final schoolClass in _classes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _TeacherClassCard(
+                      schoolClass: schoolClass,
+                      onTap: () => context.go(
+                        '/tutor/classes/detail',
+                        extra: schoolClass,
+                      ),
+                    ),
+                  ),
             ],
+          ),
         ],
+        // endregion
       ],
     );
   }
@@ -363,10 +373,108 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
 // endregion
 }
 
+// region Piezas visuales comunes
+
+// Recuadro con borde que agrupa una sección (alumnos o clases).
+// El relleno de abajo es menor porque cada tarjeta de dentro ya deja 12 px
+// de separación por debajo.
+class _SectionBox extends StatelessWidget {
+  final List<Widget> children;
+  const _SectionBox({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outlineVariant, width: 2),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+}
+
+// Título de sección: icono + texto, anunciado como cabecera.
+class _SectionTitle extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _SectionTitle({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      header: true,
+      child: Row(
+        children: [
+          Icon(icon, size: 28, color: scheme.primary),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(label, style: Theme.of(context).textTheme.titleLarge),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Cuadro pastel con un icono dentro (hace de "foto" de la tarjeta).
+class _AvatarIcon extends StatelessWidget {
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+  const _AvatarIcon({
+    required this.icon,
+    required this.background,
+    required this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Icon(icon, size: 32, color: foreground),
+    );
+  }
+}
+
+// Mensaje cuando una lista está vacía, dentro de una tarjeta suave.
+class _EmptyMessage extends StatelessWidget {
+  final String message;
+  const _EmptyMessage(this.message);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(message, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+}
+
+// endregion
+
 // region Tarjeta de alumno
 
-// Una tarjeta de la lista: datos a la izquierda y los botones "Opciones" (solo
-// profesores) y "Agenda" / "Tareas" a la derecha.
+// Una tarjeta de la lista: arriba, icono y datos del alumno; debajo, los
+// botones "Opciones" (solo profesores), "Agenda" y "Tareas".
 class _StudentCard extends StatelessWidget {
   final AppUser student;
 
@@ -387,6 +495,9 @@ class _StudentCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
+    // Botones grandes (mínimo 56 px de alto).
+    final buttonStyle = FilledButton.styleFrom(minimumSize: const Size(0, 56));
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -395,46 +506,77 @@ class _StudentCard extends StatelessWidget {
         color: scheme.primaryContainer.withAlpha(110),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Alumno: ${student.username}', style: text.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  student.classes.isEmpty
-                      ? 'Clases: ninguna'
-                      : 'Clases: ${student.classes.join(', ')}',
-                  style: text.bodyLarge,
+          // region Datos del alumno
+          Row(
+            children: [
+              _AvatarIcon(
+                icon: Icons.person,
+                background: scheme.primaryContainer,
+                foreground: scheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Alumno: ${student.username}',
+                        style: text.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      student.classes.isEmpty
+                          ? 'Clases: ninguna'
+                          : 'Clases: ${student.classes.join(', ')}',
+                      style: text.bodyLarge,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          // Opciones de accesibilidad y personalización del alumno (HU-36).
-          if (showOptions) ...[
-            TextButton(onPressed: onOptions, child: const Text('Opciones')),
-            const SizedBox(width: 8),
-          ],
-          // Abre la agenda del alumno (el nombre viaja en `extra`).
-          FilledButton.tonal(
-            onPressed: () => context.go(
-              '/tutor/students/${student.id}/agenda',
-              extra: student.username,
-            ),
-            child: const Text('Agenda'),
+          // endregion
+
+          const SizedBox(height: 16),
+
+          // region Botones (pasan a otra línea si no caben)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              // Opciones de accesibilidad y personalización del alumno
+              // (HU-36).
+              if (showOptions)
+                FilledButton.tonalIcon(
+                  style: buttonStyle,
+                  onPressed: onOptions,
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Opciones'),
+                ),
+              // Abre la agenda del alumno (el nombre viaja en `extra`).
+              FilledButton.tonalIcon(
+                style: buttonStyle,
+                onPressed: () => context.go(
+                  '/tutor/students/${student.id}/agenda',
+                  extra: student.username,
+                ),
+                icon: const Icon(Icons.calendar_month),
+                label: const Text('Agenda'),
+              ),
+              // Abre las tareas del alumno (el nombre viaja en `extra`).
+              FilledButton.tonalIcon(
+                style: buttonStyle,
+                onPressed: () => context.go(
+                  '/tutor/students/${student.id}/activities',
+                  extra: student.username,
+                ),
+                icon: const Icon(Icons.checklist),
+                label: const Text('Tareas'),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          // Abre las tareas del alumno (el nombre viaja en `extra`).
-          FilledButton.tonal(
-            onPressed: () => context.go(
-              '/tutor/students/${student.id}/activities',
-              extra: student.username,
-            ),
-            child: const Text('Tareas'),
-          ),
+          // endregion
         ],
       ),
     );
@@ -473,6 +615,12 @@ class _TeacherClassCard extends StatelessWidget {
         ),
         child: Row(
           children: [
+            _AvatarIcon(
+              icon: Icons.groups,
+              background: scheme.secondaryContainer,
+              foreground: scheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,4 +639,5 @@ class _TeacherClassCard extends StatelessWidget {
     );
   }
 }
+
 // endregion
