@@ -469,12 +469,15 @@ class ApiClient {
         required String start,
         required String end,
         String? description,
+        String? tipo, // <-- AÑADIR ESTA LÍNEA
       }) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act'),
         headers: _headers,
-        body: jsonEncode(_activityBody(pictogramas, start, end, description)),
+        body: jsonEncode(
+          _activityBody(pictogramas, start, end, description, tipo: tipo), // <-- PASAR tipo: tipo
+        ),
       ),
     );
     _check(res);
@@ -540,8 +543,10 @@ class ApiClient {
       List<int> pictogramas,
       String start,
       String end,
-      String? description,
-      ) {
+      String? description, {
+        String? tipo, // <-- AÑADIR ESTA LÍNEA
+      }) {
+    final normalizedTipo = tipo?.trim().toLowerCase(); // <-- AÑADIR ESTA LÍNEA
     return {
       // Se envía siempre, aunque esté vacía, para que al editar se puedan
       // quitar todos los pictogramas.
@@ -552,9 +557,10 @@ class ApiClient {
       // La descripción es opcional: solo se envía si tiene texto.
       if (description != null && description.isNotEmpty)
         'descripcion': description,
+      if (normalizedTipo != null && normalizedTipo.isNotEmpty) // <-- AÑADIR
+        'tipo': normalizedTipo,                                // <-- AÑADIR
     };
   }
-
   /// GET /class/{id}/act. Actividades asignadas a una clase.
   Future<List> getClassActivities(int classId) async {
     final res = await _send(
@@ -612,6 +618,32 @@ class ApiClient {
           () => http.delete(
         Uri.parse('$baseUrl/class/$classId/act/$activityId'),
         headers: _headers,
+      ),
+    );
+    _check(res);
+  }
+
+  // endregion
+
+  // region Comedor
+
+  /// GET /act/comedor?clase={classId} -> [{ id_alum, id_menu, alias }]
+  Future<List> getComedorMenus({int? classId}) async {
+    final uri = Uri.parse('$baseUrl/act/comedor').replace(
+      queryParameters: classId != null ? {'clase': '$classId'} : null,
+    );
+    final res = await _send(() => http.get(uri, headers: _headers));
+    _check(res);
+    return jsonDecode(res.body) as List;
+  }
+
+  /// POST /act/comedor/{id_alum} -> asigna o actualiza el tipo de menú.
+  Future<void> assignComedorMenu(String studentId, String menuId) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/act/comedor/${Uri.encodeComponent(studentId)}'),
+        headers: _headers,
+        body: jsonEncode({'id_menu': menuId.trim()}),
       ),
     );
     _check(res);
@@ -700,6 +732,32 @@ class ApiClient {
         statusCode: 409,
       );
     }
+    _check(res);
+  }
+
+  // endregion
+
+  // region Reparto de menús
+
+  /// GET /act/menu?clase={classId} -> [{ id_alum, alias, entregado }]
+  Future<List> getDeliveredMenus({int? classId}) async {
+    final uri = Uri.parse('$baseUrl/act/menu').replace(
+      queryParameters: classId != null ? {'clase': '$classId'} : null,
+    );
+    final res = await _send(() => http.get(uri, headers: _headers));
+    _check(res);
+    return jsonDecode(res.body) as List;
+  }
+
+  /// POST /act/menu/{id_alum} -> guarda si el menú está entregado o no.
+  Future<void> setDeliveredMenu(String studentId, bool delivered) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/act/menu/${Uri.encodeComponent(studentId)}'),
+        headers: _headers,
+        body: jsonEncode({'entregado': delivered}),
+      ),
+    );
     _check(res);
   }
 

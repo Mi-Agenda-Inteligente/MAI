@@ -14,6 +14,7 @@ import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'activity_form_screen.dart';
 import 'dining_room_classes_screen.dart';
+import 'menu_delivery_classes_screen.dart';
 
 // Agenda del alumno. En la vista de alumno se abre desde la barra de abajo
 // (StudentShell) con una ruta para cada pestaña:
@@ -480,6 +481,25 @@ class _AgendaScreenState extends State<AgendaScreen>
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => DiningRoomClassesScreen(
+          studentId: studentId,
+          activity: activity,
+        ),
+      ),
+    );
+
+    if (completed == true && mounted) {
+      await _load();
+    }
+  }
+
+  // Abre la pantalla de reparto de menú mensual para marcar entregas por clase.
+  Future<void> _openMenuDelivery(Activity activity) async {
+    final studentId = _studentId;
+    if (studentId == null) return;
+
+    final completed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => MenuDeliveryClassesScreen(
           studentId: studentId,
           activity: activity,
         ),
@@ -1093,6 +1113,10 @@ class _AgendaScreenState extends State<AgendaScreen>
                     showPictograms: showPictos,
                     onAnnotate: seg.activity.isDiningRoomTask
                         ? () => _openDiningRoom(seg.activity)
+                        : (seg.activity.isCenterTask &&
+                        seg.activity.title.toLowerCase().trim() ==
+                            'repartir menú mensual')
+                        ? () => _openMenuDelivery(seg.activity)
                         : null,
                     onDone: () => _markDone(seg.activity),
                     onEdit:

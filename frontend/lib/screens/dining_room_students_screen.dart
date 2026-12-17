@@ -48,13 +48,13 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
 
     try {
       final api = context.read<Session>().api;
-      final data = await api.getClassStudents(widget.classId);
+      final data = await api.getComedorMenus(classId: widget.classId);
       if (!mounted) return;
 
       final sorted = List.from(data)
-        ..sort((a, b) => (a['username']?.toString() ?? '')
+        ..sort((a, b) => (a['alias']?.toString() ?? '')
             .toLowerCase()
-            .compareTo((b['username']?.toString() ?? '').toLowerCase()));
+            .compareTo((b['alias']?.toString() ?? '').toLowerCase()));
 
       setState(() => _students = sorted);
     } on ApiException catch (e) {
@@ -276,8 +276,8 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
       }) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final studentId = student['id']?.toString() ?? '';
-    final username = student['username']?.toString() ?? 'Alumno';
+    final studentId = student['id_alum']?.toString() ?? '';
+    final username = student['alias']?.toString() ?? 'Alumno';
     final selectedMenu = _selections[studentId]?.toString();
 
     return Container(

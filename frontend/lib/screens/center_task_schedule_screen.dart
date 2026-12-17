@@ -104,6 +104,12 @@ class _AssignCenterTaskScheduleScreenState
         isCenterTask: true,
       );
 
+      final taskTipo = switch (widget.task) {
+        CenterTaskType.diningRoom => 'comedor',
+        CenterTaskType.monthlyMenu => 'menu',
+        _ => 'personal',
+      };
+
       for (final day in days) {
         final startText = ApiClient.formatApiDateTime(
           day,
@@ -122,6 +128,7 @@ class _AssignCenterTaskScheduleScreenState
           description: encodedText,
           start: startText,
           end: endText,
+          tipo: taskTipo,
         );
       }
 

@@ -6,6 +6,8 @@ import '../models/app_user.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 import 'assign_center_tasks_screen.dart';
+import 'admin_dining_annotations_screen.dart';
+import 'admin_menu_delivery_screen.dart';
 
 enum CenterTaskType {
   reprography(
@@ -219,11 +221,19 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
   }
 
   void _onOpenDiningAnnotations() {
-    // TODO: conectar vista de anotaciones de comedor en el siguiente paso.
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const AdminDiningAnnotationsScreen(),
+      ),
+    );
   }
 
   void _onOpenMenuDelivery() {
-    // TODO: conectar vista de reparto de menús en el siguiente paso.
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const AdminMenuDeliveryScreen(),
+      ),
+    );
   }
 
   @override

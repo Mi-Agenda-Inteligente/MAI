@@ -111,6 +111,19 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
     final session = context.read<Session>();
 
     try {
+      // Enviar todas las anotaciones de menú recogidas en cada clase.
+      for (final classMap in _selectionsByClass.values) {
+        if (classMap is! Map) continue;
+        for (final entry in classMap.entries) {
+          final studentId = entry.key?.toString() ?? '';
+          final menuId = entry.value?.toString() ?? '';
+          if (studentId.isNotEmpty && menuId.isNotEmpty) {
+            await session.api.assignComedorMenu(studentId, menuId);
+          }
+        }
+      }
+
+      // Marcar la tarea de comedor como completada.
       await session.api.setActivityCompletion(
         widget.studentId,
         widget.activity.id,
