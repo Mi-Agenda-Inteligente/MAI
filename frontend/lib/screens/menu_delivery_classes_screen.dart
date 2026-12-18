@@ -171,8 +171,8 @@ class _MenuDeliveryClassesScreenState extends State<MenuDeliveryClassesScreen> {
                   Semantics(
                     header: true,
                     child: PictoLabel(
-                      picto: const TaskPicto('Repartir menú', search: 'menú'),
-                      text: 'Repartir menú mensual',
+                      picto: const TaskPicto('Clases', search: 'aula'),
+                      text: 'Clases del centro',
                       pictoSize: 40,
                       gap: 12,
                       showText: showText,
@@ -268,13 +268,9 @@ class _MenuDeliveryClassesScreenState extends State<MenuDeliveryClassesScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         const paginationHeight = 64.0;
-        const rowMinHeight = 84.0;
         const gap = 12.0;
+        const perPage = 2;
 
-        final availableForList = constraints.maxHeight - paginationHeight - 12;
-        final perPage = ((availableForList + gap) / (rowMinHeight + gap))
-            .floor()
-            .clamp(1, 8);
         final totalPages = (_classes.length + perPage - 1) ~/ perPage;
         final currentPage = _page.clamp(0, totalPages - 1);
 

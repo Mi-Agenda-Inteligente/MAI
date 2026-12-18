@@ -8,6 +8,7 @@ import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'dining_room_classes_screen.dart';
+import 'menu_delivery_classes_screen.dart';
 
 class StudentHomeScreen extends StatefulWidget {
   const StudentHomeScreen({super.key});
@@ -101,6 +102,24 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => DiningRoomClassesScreen(
+          studentId: id,
+          activity: activity,
+        ),
+      ),
+    );
+
+    if (completed == true && mounted) {
+      await _load();
+    }
+  }
+
+  Future<void> _openMenuDelivery(Activity activity) async {
+    final id = _studentId;
+    if (id == null) return;
+
+    final completed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => MenuDeliveryClassesScreen(
           studentId: id,
           activity: activity,
         ),
@@ -271,6 +290,16 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           when: _whenLabel(_upcoming[i]),
           onAnnotate: _upcoming[i].isDiningRoomTask
               ? () => _openDiningRoom(_upcoming[i])
+              : (_upcoming[i].isCenterTask &&
+              (_upcoming[i]
+                  .title
+                  .toLowerCase()
+                  .contains('repartir menú') ||
+                  _upcoming[i]
+                      .title
+                      .toLowerCase()
+                      .contains('repartir menu')))
+              ? () => _openMenuDelivery(_upcoming[i])
               : null,
         ),
       ],
