@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
+import '../models/plan_b.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
+import 'plan_b_form_screen.dart' show PlanBFormArgs;
 
 // region Datos de entrada
 
@@ -93,6 +95,17 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   // Mensaje de error: de validación o de la API (null = sin error).
   String? _error;
 
+  // Plan B de la actividad (null = sin plan B). Solo lo eligen los tutores.
+  int? _planId;
+  List<PlanB> _plans = [];
+  bool _plansLoading = false;
+  String? _plansError;
+
+  // La sección de plan B solo existe para tutores y solo en actividades de
+  // un alumno. Los alumnos, aunque creen sus propias actividades, no la ven.
+  bool get _showPlanB =>
+      context.read<Session>().isTutor && widget.studentId != null && !_simple;
+
   // true si se está editando una actividad que ya existe.
   bool get _editing => widget.activity != null;
 
@@ -115,6 +128,11 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   void initState() {
     super.initState();
     final a = widget.activity;
+    _planId = a?.planId;
+    if (_showPlanB) {
+      _plansLoading = true;
+      _loadPlans();
+    }
     final slot = widget.slot;
     if (a != null) {
       // Edición: se rellena con los datos de la actividad. El modelo ya
@@ -153,6 +171,51 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     _title.dispose();
     _description.dispose();
     super.dispose();
+  }
+
+  // endregion
+
+  // region Plan B
+
+  Future<void> _loadPlans() async {
+    final session = context.read<Session>();
+    try {
+      final data = await session.api.getPlansB();
+      final plans = data.map(PlanB.fromJson).toList()
+        ..sort((a, b) =>
+            a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
+      if (!mounted) return;
+      setState(() {
+        _plans = plans;
+        _plansError = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _plansError = e.message);
+    } catch (e) {
+      debugPrint('Error al cargar los planes B: $e');
+      if (!mounted) return;
+      setState(() => _plansError = 'No he podido cargar tus planes B.');
+    } finally {
+      if (mounted) setState(() => _plansLoading = false);
+    }
+  }
+
+  Future<void> _reloadPlans() {
+    setState(() {
+      _plansLoading = true;
+      _plansError = null;
+    });
+    return _loadPlans();
+  }
+
+  // Abre el formulario de planes B para crear uno sin salir de la actividad.
+  Future<void> _createPlanB() async {
+    final created = await context.push<bool>(
+      '/tutor/planb/form',
+      extra: const PlanBFormArgs(),
+    );
+    if (created == true && mounted) _reloadPlans();
   }
 
   // endregion
@@ -300,6 +363,8 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
             description: text,
             start: startText,
             end: endText,
+            planId: _planId,
+            includePlanB: _showPlanB,
           );
         } else {
           await api.updateActivity(
@@ -309,6 +374,8 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
             description: text,
             start: startText,
             end: endText,
+            planId: _planId,
+            includePlanB: _showPlanB,
           );
         }
       }
@@ -447,6 +514,22 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                         setState(() => _descriptionPictos = list),
                   ),
                   if (showDateTimePickers) const SizedBox(height: 24),
+                ],
+
+                // Plan B (opcional): solo lo eligen los tutores.
+                if (_showPlanB) ...[
+                  if (!showDateTimePickers) const SizedBox(height: 24),
+                  _PlanBPicker(
+                    plans: _plans,
+                    selectedId: _planId,
+                    loading: _plansLoading,
+                    error: _plansError,
+                    enabled: !_saving,
+                    onChanged: (id) => setState(() => _planId = id),
+                    onCreate: _createPlanB,
+                    onRetry: _reloadPlans,
+                  ),
+                  const SizedBox(height: 24),
                 ],
 
                 // Selectores manuales de días y horas (solo fuera de _simple y
@@ -1214,6 +1297,92 @@ class PictoImage extends StatelessWidget {
         Icons.broken_image_outlined,
         size: size,
       ),
+    );
+  }
+}
+
+// endregion
+
+// region Selector de plan B
+
+// Lista de los planes B del tutor para asociar uno a la actividad. "Sin plan B"
+// quita el que hubiera.
+class _PlanBPicker extends StatelessWidget {
+  final List<PlanB> plans;
+  final int? selectedId;
+  final bool loading;
+  final String? error;
+  final bool enabled;
+  final ValueChanged<int?> onChanged;
+  final VoidCallback onCreate;
+  final VoidCallback onRetry;
+
+  const _PlanBPicker({
+    required this.plans,
+    required this.selectedId,
+    required this.loading,
+    required this.error,
+    required this.enabled,
+    required this.onChanged,
+    required this.onCreate,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    // El plan de la actividad puede ser de otro tutor: no está en la lista,
+    // pero se muestra marcado para no perderlo al guardar.
+    final foreignPlan =
+        selectedId != null && !plans.any((p) => p.id == selectedId);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('Plan B (opcional)', style: text.titleMedium),
+        ),
+        const SizedBox(height: 8),
+        if (loading)
+          const LinearProgressIndicator()
+        else ...[
+          if (error != null)
+            Row(
+              children: [
+                Expanded(child: Text(error!, style: text.bodyLarge)),
+                TextButton(onPressed: onRetry, child: const Text('Reintentar')),
+              ],
+            )
+          else if (plans.isEmpty && !foreignPlan)
+            Text('Todavía no tienes planes B.', style: text.bodyLarge),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('Sin plan B'),
+                selected: selectedId == null,
+                onSelected: enabled ? (_) => onChanged(null) : null,
+              ),
+              for (final plan in plans)
+                ChoiceChip(
+                  label: Text(plan.nombre),
+                  selected: selectedId == plan.id,
+                  onSelected: enabled ? (_) => onChanged(plan.id) : null,
+                ),
+              if (foreignPlan)
+                const ChoiceChip(label: Text('Plan B asignado'), selected: true),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: enabled ? onCreate : null,
+            icon: const Icon(Icons.add),
+            label: const Text('Crear plan B'),
+          ),
+        ],
+      ],
     );
   }
 }

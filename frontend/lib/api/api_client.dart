@@ -470,13 +470,25 @@ class ApiClient {
         required String end,
         String? description,
         String? tipo, // <-- AÑADIR ESTA LÍNEA
+        // Plan B de la actividad. Solo se envía si `includePlanB` es true
+        // (formulario del tutor); `planId` null quita el plan B.
+        int? planId,
+        bool includePlanB = false,
       }) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act'),
         headers: _headers,
         body: jsonEncode(
-          _activityBody(pictogramas, start, end, description, tipo: tipo), // <-- PASAR tipo: tipo
+          _activityBody(
+            pictogramas,
+            start,
+            end,
+            description,
+            tipo: tipo,
+            planId: planId,
+            includePlanB: includePlanB,
+          ),
         ),
       ),
     );
@@ -493,12 +505,24 @@ class ApiClient {
         required String start,
         required String end,
         String? description,
+        // Ver createActivity.
+        int? planId,
+        bool includePlanB = false,
       }) async {
     final res = await _send(
           () => http.post(
         Uri.parse('$baseUrl/alum/$studentId/act/$activityId'),
         headers: _headers,
-        body: jsonEncode(_activityBody(pictogramas, start, end, description)),
+        body: jsonEncode(
+          _activityBody(
+            pictogramas,
+            start,
+            end,
+            description,
+            planId: planId,
+            includePlanB: includePlanB,
+          ),
+        ),
       ),
     );
     _check(res);
@@ -545,6 +569,8 @@ class ApiClient {
       String end,
       String? description, {
         String? tipo, // <-- AÑADIR ESTA LÍNEA
+        int? planId,
+        bool includePlanB = false,
       }) {
     final normalizedTipo = tipo?.trim().toLowerCase(); // <-- AÑADIR ESTA LÍNEA
     return {
@@ -559,6 +585,9 @@ class ApiClient {
         'descripcion': description,
       if (normalizedTipo != null && normalizedTipo.isNotEmpty) // <-- AÑADIR
         'tipo': normalizedTipo,                                // <-- AÑADIR
+      // Plan B (planb_id): si no se envía, la API conserva el que tenía.
+      // Con null explícito se quita.
+      if (includePlanB) 'planb_id': planId,
     };
   }
   /// GET /class/{id}/act. Actividades asignadas a una clase.

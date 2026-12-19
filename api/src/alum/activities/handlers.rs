@@ -6,8 +6,12 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     AppState,
     alum::access::{ensure_can_access_student, map_alum_error},
-    auth::{UserRole, access::has_role, backend::Backend},
-    db::{activity, alum},
+    auth::{
+        UserRole,
+        access::{has_role, require_tutor},
+        backend::Backend,
+    },
+    db::{activity, alum, planb},
 };
 
 use super::{
@@ -87,6 +91,7 @@ pub async fn create_activity(
     let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
     ensure_can_access_student(&state, &actor.id, &id).await?;
     ensure_independence(&state, &actor.id, &id).await?;
+    ensure_can_assign_plan(&state, &actor.id, request.planb_id, None).await?;
     let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
     let mut request = request;
     request.tipo = resolve_create_type(request.tipo, is_admin)?;
@@ -168,6 +173,19 @@ pub async fn update_activity(
     let is_admin = has_role(&state, &actor.id, UserRole::Admin).await?;
     let mut request = request;
     request.tipo = resolve_update_type(request.tipo, is_admin)?;
+
+    // Solo los tutores cambian el plan B. Quien no lo es (alumno o
+    // administrador) conserva el que ya tuviera la actividad, para no
+    // borrarlo sin querer al editar.
+    let current_plan = activity::get(&state.pool, &id, id_act)
+        .await
+        .map_err(map_activity_error)?
+        .planb_id;
+    let is_tutor = require_tutor(&state, &actor.id).await.is_ok();
+    ensure_can_assign_plan(&state, &actor.id, request.planb_id, current_plan).await?;
+    if !is_tutor {
+        request.planb_id = current_plan;
+    }
     Ok(Json(
         activity::update(&state.pool, &id, id_act, &request)
             .await
@@ -248,6 +266,34 @@ pub async fn delete_activity(
         .await
         .map_err(map_activity_error)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Comprueba que el actor puede asignar el plan B indicado a una actividad.
+///
+/// Solo los tutores pueden asignar planes B y solo uno de los suyos. Si el plan
+/// es el que la actividad ya tenía (`current`), no se vuelve a comprobar: así
+/// un tutor puede editar una actividad cuyo plan puso otro tutor.
+async fn ensure_can_assign_plan(
+    state: &AppState,
+    actor_id: &str,
+    planb_id: Option<i64>,
+    current: Option<i64>,
+) -> Result<(), StatusCode> {
+    let Some(plan_id) = planb_id else {
+        return Ok(());
+    };
+    if Some(plan_id) == current {
+        return Ok(());
+    }
+    require_tutor(state, actor_id).await?;
+    planb::get(&state.pool, actor_id, plan_id)
+        .await
+        .map(|_| ())
+        .map_err(|error| match error {
+            planb::PlanBDbError::NotFound => StatusCode::UNPROCESSABLE_ENTITY,
+            planb::PlanBDbError::TutorNotFound => StatusCode::FORBIDDEN,
+            planb::PlanBDbError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        })
 }
 
 /// Un alumno solo puede gestionar sus propias actividades si tiene activada la

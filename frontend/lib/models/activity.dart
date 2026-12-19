@@ -18,6 +18,9 @@ class Activity implements Comparable<Activity> {
   final int? classId;
   final bool isCenterTask;
 
+  // Plan B asignado por un tutor (null = sin plan B).
+  final int? planId;
+
   const Activity({
     required this.id,
     this.title = '',
@@ -31,6 +34,7 @@ class Activity implements Comparable<Activity> {
     this.done = false,
     this.classId,
     this.isCenterTask = false,
+    this.planId,
   });
 
   bool get isClassTask => classId != null;
@@ -94,6 +98,7 @@ class Activity implements Comparable<Activity> {
       done: json['completa'] == true,
       classId: (json['id_clase'] as num?)?.toInt(),
       isCenterTask: isCenter,
+      planId: (json['planb_id'] as num?)?.toInt(),
     );
   }
 
@@ -178,6 +183,7 @@ class Activity implements Comparable<Activity> {
       done: done ?? this.done,
       classId: classId ?? this.classId,
       isCenterTask: isCenterTask ?? this.isCenterTask,
+      planId: planId,
     );
   }
 }
