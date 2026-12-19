@@ -12,6 +12,7 @@ import 'screens/login_student_screen.dart';
 import 'screens/login_username_screen.dart';
 import 'screens/plan_b_form_screen.dart';
 import 'screens/plan_b_screen.dart';
+import 'screens/plan_b_view_screen.dart';
 import 'screens/student_accessibility_screen.dart';
 import 'screens/student_home_screen.dart';
 import 'screens/student_personalization_screen.dart';
@@ -258,6 +259,18 @@ GoRouter buildRouter(Session session) {
         path: '/activities',
         builder: (_, _) => const ActivitiesScreen(),
         routes: [
+          // Plan B de una actividad, para el alumno. El id va en la ruta.
+          GoRoute(
+            path: 'planb/:id',
+            redirect: (_, state) =>
+            int.tryParse(state.pathParameters['id'] ?? '') == null
+                ? (session.reminders ? '/home' : '/agenda')
+                : null,
+            builder: (_, state) => PlanBViewScreen(
+              planId: int.parse(state.pathParameters['id']!),
+            ),
+          ),
+
           // HU-31 y HU-25: formulario para crear (o editar) una actividad.
           // Lo pueden abrir alumnos, tutores y administración. Los datos
           // (alumno y, si se edita, la actividad) llegan en `extra`.

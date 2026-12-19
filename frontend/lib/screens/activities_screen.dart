@@ -815,6 +815,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
           onAnnotate: (!staffView && activity.isDiningRoomTask)
               ? () => _openDiningRoom(activity)
               : null,
+          onPlanB: (!staffView && activity.planId != null)
+              ? () => context.push('/activities/planb/${activity.planId}')
+              : null,
           onDone: () => _markDone(activity),
           onEdit: (activity.classId == null && !activity.isCenterTask)
               ? () => _editActivity(activity)
@@ -845,6 +848,7 @@ class ActivityCard extends StatelessWidget {
   final bool showText;
   final bool showPictograms;
   final VoidCallback? onAnnotate;
+  final VoidCallback? onPlanB;
   final VoidCallback? onDone;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -855,6 +859,7 @@ class ActivityCard extends StatelessWidget {
     this.showText = true,
     this.showPictograms = true,
     this.onAnnotate,
+    this.onPlanB,
     this.onDone,
     this.onEdit,
     this.onDelete,
@@ -863,8 +868,12 @@ class ActivityCard extends StatelessWidget {
   // Medidas de la fila inferior (hora + botones).
   // Separación mínima entre el recuadro de la hora y los botones.
   static const _gap = 12.0;
-  // Ancho de los dos botones de 64 px y los 20 px que hay entre ellos.
-  static const _actionsWidth = 64 + 20 + 64.0;
+  // Ancho de los botones de 64 px y los 20 px que hay entre ellos (como
+  // mínimo, el de dos botones; con plan B, el de tres).
+  double get _actionsWidth {
+    final count = onPlanB != null ? 3 : 2;
+    return 64.0 * count + 20.0 * (count - 1);
+  }
 
   bool get _hasVisibleTitleText => showText && activity.title.isNotEmpty;
   bool get _hasVisibleTitlePictos =>
@@ -1087,6 +1096,19 @@ class ActivityCard extends StatelessWidget {
       spacing: 20,
       runSpacing: 12,
       children: [
+        // Plan B: botón naranja con exclamación.
+        if (onPlanB != null)
+          IconButton.filled(
+            tooltip: 'Ver plan B de "$_name"',
+            iconSize: 32,
+            constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFFFF9800),
+              foregroundColor: Colors.black,
+            ),
+            onPressed: onPlanB,
+            icon: const Icon(Icons.priority_high),
+          ),
         if (activity.done)
           Semantics(
             label: 'Actividad hecha',

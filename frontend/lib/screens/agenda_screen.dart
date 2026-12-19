@@ -1121,6 +1121,13 @@ class _AgendaScreenState extends State<AgendaScreen>
                             'repartir menú mensual')
                         ? () => _openMenuDelivery(seg.activity)
                         : null,
+                    // Plan B (naranja): solo lo ve el alumno, y solo si la
+                    // actividad tiene uno.
+                    onPlanB: (!_tutorView && seg.activity.planId != null)
+                        ? () => context.push(
+                      '/activities/planb/${seg.activity.planId}',
+                    )
+                        : null,
                     onDone: seg.activity.isClassTask
                         ? null
                         : () => _markDone(seg.activity),
@@ -1298,6 +1305,7 @@ class _ActivityBlock extends StatelessWidget {
   final bool showText;
   final bool showPictograms;
   final VoidCallback? onAnnotate;
+  final VoidCallback? onPlanB;
   final VoidCallback? onDone;
   final VoidCallback? onEdit;
   final VoidCallback? onDiscard;
@@ -1307,6 +1315,7 @@ class _ActivityBlock extends StatelessWidget {
     required this.showText,
     required this.showPictograms,
     this.onAnnotate,
+    this.onPlanB,
     this.onDone,
     this.onEdit,
     this.onDiscard,
@@ -1464,6 +1473,19 @@ class _ActivityBlock extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
+                  ],
+
+                  // Plan B: botón naranja con exclamación.
+                  if (onPlanB != null) ...[
+                    _ActionButton(
+                      tooltip: 'Ver plan B',
+                      icon: Icons.priority_high,
+                      size: buttonSize,
+                      background: const Color(0xFFFF9800),
+                      foreground: Colors.black,
+                      onPressed: onPlanB!,
+                    ),
+                    const SizedBox(width: 6),
                   ],
 
                   // Hecha (verde, como el "Confirmar" de los avisos).

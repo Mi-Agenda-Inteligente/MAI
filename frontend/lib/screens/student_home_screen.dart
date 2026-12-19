@@ -351,6 +351,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         _UpcomingItem(
           activity: _upcoming[i],
           when: _whenLabel(_upcoming[i]),
+          // Plan B (botón naranja): solo si la actividad tiene uno.
+          onPlanB: _upcoming[i].planId != null
+              ? () => context.push('/activities/planb/${_upcoming[i].planId}')
+              : null,
           onAnnotate: _upcoming[i].isDiningRoomTask
               ? () => _openDiningRoom(_upcoming[i])
               : (_upcoming[i].isCenterTask &&
@@ -390,11 +394,13 @@ class _UpcomingItem extends StatelessWidget {
   final Activity activity;
   final String when;
   final VoidCallback? onAnnotate;
+  final VoidCallback? onPlanB;
 
   const _UpcomingItem({
     required this.activity,
     required this.when,
     this.onAnnotate,
+    this.onPlanB,
   });
 
   @override
@@ -581,6 +587,23 @@ class _UpcomingItem extends StatelessWidget {
                     ),
                   ),
                 ],
+
+                // Plan B: botón naranja con exclamación.
+                if (onPlanB != null) ...[
+                  const SizedBox(width: 12),
+                  IconButton.filled(
+                    tooltip: 'Ver plan B',
+                    iconSize: 32,
+                    constraints:
+                    const BoxConstraints(minWidth: 56, minHeight: 56),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF9800),
+                      foregroundColor: Colors.black,
+                    ),
+                    onPressed: onPlanB,
+                    icon: const Icon(Icons.priority_high),
+                  ),
+                ],
               ],
             ),
           ),
@@ -589,4 +612,3 @@ class _UpcomingItem extends StatelessWidget {
     );
   }
 }
-

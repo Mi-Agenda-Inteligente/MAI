@@ -364,7 +364,9 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
             start: startText,
             end: endText,
             planId: _planId,
-            includePlanB: _showPlanB,
+            // Quien no es tutor reenvía el plan B que ya tenía la actividad
+            // (sin poder cambiarlo) para que no se pierda al editar.
+            includePlanB: _showPlanB || _planId != null,
           );
         } else {
           await api.updateActivity(
@@ -375,7 +377,9 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
             start: startText,
             end: endText,
             planId: _planId,
-            includePlanB: _showPlanB,
+            // Quien no es tutor reenvía el plan B que ya tenía la actividad
+            // (sin poder cambiarlo) para que no se pierda al editar.
+            includePlanB: _showPlanB || _planId != null,
           );
         }
       }

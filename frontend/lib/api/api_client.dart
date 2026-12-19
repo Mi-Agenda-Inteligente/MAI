@@ -667,6 +667,12 @@ class ApiClient {
     return list.cast<Map<String, dynamic>>();
   }
 
+  /// GET /act/planb/{id}. Un plan B concreto: lo puede pedir cualquier usuario
+  /// registrado (el alumno lo abre desde una actividad).
+  Future<Map<String, dynamic>> getPlanB(int id) {
+    return _getJson('/act/planb/$id');
+  }
+
   /// POST /act/planb. Crea un plan B (201) y devuelve el plan creado.
   /// `pictogramas` son ids de ARASAAC, en orden. La API exige siempre
   /// `descripcion` (puede ir vacía).
