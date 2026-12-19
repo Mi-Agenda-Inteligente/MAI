@@ -5,6 +5,7 @@ import '../models/activity.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
+import '../widgets/complete_activity_dialogs.dart';
 
 class AdminDiningAnnotationsScreen extends StatefulWidget {
   const AdminDiningAnnotationsScreen({super.key});
@@ -22,7 +23,14 @@ class _AdminDiningAnnotationsScreenState
   List _menuTypes = [];
   String? _lastAnnotationText;
 
+  // Cambios pendientes por id_alum (valor null = desasignado / sin menú).
+  final Map _pendingChanges = {};
+
+  // Alumno cuya fila tiene ahora mismo abierto el desplegable de edición.
+  String? _editingStudentId;
+
   bool _loading = true;
+  bool _saving = false;
   String? _error;
 
   @override
@@ -103,6 +111,8 @@ class _AdminDiningAnnotationsScreenState
         _menus = menus;
         _menuTypes = menuTypes;
         _lastAnnotationText = lastText;
+        _pendingChanges.clear();
+        _editingStudentId = null;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -115,6 +125,70 @@ class _AdminDiningAnnotationsScreenState
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _saveChanges() async {
+    if (_pendingChanges.isEmpty || _saving) return;
+
+    setState(() => _saving = true);
+    final session = context.read<Session>();
+
+    try {
+      final entries = _pendingChanges.entries.toList();
+      for (final entry in entries) {
+        final studentId = entry.key.toString();
+        final menuId = entry.value?.toString() ?? '';
+        await session.api.assignComedorMenu(studentId, menuId);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _pendingChanges.clear();
+        _editingStudentId = null;
+      });
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Asignaciones de comedor guardadas.'),
+          ),
+        );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      if (e.isUnauthorized) session.logout();
+    } catch (e) {
+      debugPrint('Error guardando asignaciones de comedor: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('No se pudieron guardar los cambios.'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String? _effectiveMenuFor(Map item) {
+    final studentId = item['id_alum']?.toString() ?? '';
+    if (_pendingChanges.containsKey(studentId)) {
+      return _pendingChanges[studentId]?.toString();
+    }
+    final raw = item['id_menu']?.toString().trim();
+    return (raw == null || raw.isEmpty) ? null : raw;
   }
 
   List get _filtered {
@@ -134,7 +208,7 @@ class _AdminDiningAnnotationsScreenState
     var sinMenu = 0;
 
     for (final m in _menus) {
-      final idMenu = m['id_menu']?.toString().trim();
+      final idMenu = _effectiveMenuFor(m as Map);
       if (idMenu == null || idMenu.isEmpty) {
         sinMenu++;
       } else {
@@ -151,6 +225,7 @@ class _AdminDiningAnnotationsScreenState
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
+    final hasChanges = _pendingChanges.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -160,10 +235,31 @@ class _AdminDiningAnnotationsScreenState
         ),
         title: const Text('Anotaciones comedor'),
         actions: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: completedGreen,
+              foregroundColor: Colors.black,
+            ),
+            onPressed: (_loading || _saving || !hasChanges)
+                ? null
+                : _saveChanges,
+            icon: _saving
+                ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.black,
+              ),
+            )
+                : const Icon(Icons.save_outlined),
+            label: const Text('Guardar'),
+          ),
+          const SizedBox(width: 8),
           IconButton(
             tooltip: 'Actualizar',
             icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : _load,
+            onPressed: (_loading || _saving) ? null : _load,
           ),
         ],
       ),
@@ -300,9 +396,17 @@ class _AdminDiningAnnotationsScreenState
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (_, i) {
               final item = students[i] as Map;
+              final studentId = item['id_alum']?.toString() ?? '';
               final alias = item['alias']?.toString() ?? 'Alumno';
-              final menu = item['id_menu']?.toString().trim();
+              final originalRaw = item['id_menu']?.toString().trim();
+              final originalMenu =
+              (originalRaw == null || originalRaw.isEmpty)
+                  ? null
+                  : originalRaw;
+              final menu = _effectiveMenuFor(item);
               final hasMenu = menu != null && menu.isNotEmpty;
+              final isEditing = _editingStudentId == studentId;
+              final isModified = _pendingChanges.containsKey(studentId);
 
               return Container(
                 padding: const EdgeInsets.symmetric(
@@ -310,7 +414,9 @@ class _AdminDiningAnnotationsScreenState
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withAlpha(110),
+                  color: isModified
+                      ? const Color(0xFFFFE082)
+                      : scheme.primaryContainer.withAlpha(110),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
@@ -330,25 +436,87 @@ class _AdminDiningAnnotationsScreenState
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: hasMenu
-                            ? scheme.primary
-                            : scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        hasMenu ? menu : 'Sin menú',
-                        style: text.labelLarge?.copyWith(
-                          color: hasMenu
-                              ? scheme.onPrimary
-                              : scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
+                    if (isEditing)
+                      Container(
+                        width: 210,
+                        padding:
+                        const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: scheme.outline,
+                            width: 1.5,
+                          ),
                         ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String?>(
+                            value: _menuTypes.contains(menu)
+                                ? menu
+                                : null,
+                            isExpanded: true,
+                            hint: const Text('Elegir menú'),
+                            items: [
+                              const DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text('Sin menú'),
+                              ),
+                              for (final m in _menuTypes)
+                                DropdownMenuItem<String?>(
+                                  value: m.toString(),
+                                  child: Text(m.toString()),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              setState(() {
+                                if (value == originalMenu) {
+                                  _pendingChanges.remove(studentId);
+                                } else {
+                                  _pendingChanges[studentId] = value;
+                                }
+                                _editingStudentId = null;
+                              });
+                            },
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: hasMenu
+                              ? scheme.primary
+                              : scheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          hasMenu ? menu : 'Sin menú',
+                          style: text.labelLarge?.copyWith(
+                            color: hasMenu
+                                ? scheme.onPrimary
+                                : scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      tooltip: isEditing
+                          ? 'Cerrar edición'
+                          : 'Modificar menú de $alias',
+                      onPressed: _saving
+                          ? null
+                          : () {
+                        setState(() {
+                          _editingStudentId =
+                          isEditing ? null : studentId;
+                        });
+                      },
+                      icon: Icon(
+                        isEditing ? Icons.close : Icons.edit_outlined,
                       ),
                     ),
                   ],

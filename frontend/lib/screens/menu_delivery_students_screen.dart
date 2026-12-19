@@ -132,13 +132,16 @@ class _MenuDeliveryStudentsScreenState
                       ),
                     ),
                     onPressed: _loading ? null : _saveAndReturn,
-                    child: PictoLabel(
-                      picto: UiPictos.done,
-                      text: 'Guardar',
-                      pictoSize: 34,
-                      gap: 12,
-                      showText: showText,
-                      showPictos: showPictos,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showPictos) ...[
+                          const Icon(Icons.check_circle_outline, size: 32),
+                          if (showText) const SizedBox(width: 12),
+                        ],
+                        if (showText || !showPictos)
+                          const Text('Guardar'),
+                      ],
                     ),
                   ),
                 ],
@@ -345,13 +348,20 @@ class _MenuDeliveryStudentsScreenState
                     ),
                     DropdownMenuItem<bool>(
                       value: true,
-                      child: PictoLabel(
-                        picto: UiPictos.done,
-                        text: 'Repartido',
-                        pictoSize: 32,
-                        gap: 8,
-                        showText: showText,
-                        showPictos: showPictos,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showPictos) ...[
+                            const Icon(
+                              Icons.check_rounded,
+                              size: 28,
+                              color: Colors.green,
+                            ),
+                            if (showText) const SizedBox(width: 8),
+                          ],
+                          if (showText || !showPictos)
+                            const Text('Repartido'),
+                        ],
                       ),
                     ),
                   ],

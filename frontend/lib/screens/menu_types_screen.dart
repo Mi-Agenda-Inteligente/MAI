@@ -1,21 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
-import '../models/app_user.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
-import 'center_task_schedule_screen.dart';
-import 'center_tasks_screen.dart';
 
 class MenuTypesScreen extends StatefulWidget {
-  final CenterTaskType task;
-  final AppUser student;
-
-  const MenuTypesScreen({
-    super.key,
-    required this.task,
-    required this.student,
-  });
+  const MenuTypesScreen({super.key});
 
   @override
   State<MenuTypesScreen> createState() => _MenuTypesScreenState();
@@ -91,6 +81,64 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
     }
   }
 
+  Future<void> _editMenuType(String oldId) async {
+    final controller = TextEditingController(text: oldId);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Editar tipo de menú'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Nombre del tipo de menú',
+          ),
+          onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    // Retrasamos el dispose para que no choque con la animación de cierre del AlertDialog.
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+
+    if (newName == null ||
+        newName.isEmpty ||
+        newName == oldId ||
+        !mounted) {
+      return;
+    }
+
+    setState(() => _submitting = true);
+    final session = context.read<Session>();
+
+    try {
+      await session.api.renameMenuType(oldId, newName);
+      if (!mounted) return;
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Tipo de menú actualizado a "$newName".')),
+        );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _showSnackError(e, session);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
   Future<void> _deleteMenuType(String typeId) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -149,17 +197,6 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
     if (e.isUnauthorized) session.logout();
   }
 
-  void _continueToSchedule() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AssignCenterTaskScheduleScreen(
-          task: widget.task,
-          student: widget.student,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -171,7 +208,7 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
         leading: AppBackButton(
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: Text(widget.task.title),
+        title: const Text('Gestión de menús'),
       ),
       body: SafeArea(
         child: Align(
@@ -194,8 +231,7 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
                   child: Text(
-                    'Alumno seleccionado: ${widget.student.username}. '
-                        'Añade o elimina los tipos de menú antes de elegir el horario.',
+                    'Añade, edita o elimina los tipos de menú disponibles en el centro.',
                     style: text.bodyLarge,
                   ),
                 ),
@@ -229,26 +265,6 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
                 ),
 
                 Expanded(child: _buildBody()),
-
-                // Barra inferior con botón para pasar a elegir días y horas
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        child: const Text('Cancelar'),
-                      ),
-                      const SizedBox(width: 12),
-                      FilledButton.icon(
-                        onPressed: _loading ? null : _continueToSchedule,
-                        icon: const Icon(Icons.arrow_forward),
-                        label: const Text('Continuar al horario'),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),
@@ -313,6 +329,12 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
               Expanded(
                 child: Text(typeId, style: text.titleMedium),
               ),
+              IconButton.filledTonal(
+                tooltip: 'Editar "$typeId"',
+                onPressed: _submitting ? null : () => _editMenuType(typeId),
+                icon: const Icon(Icons.edit_outlined),
+              ),
+              const SizedBox(width: 8),
               IconButton.filledTonal(
                 tooltip: 'Eliminar "$typeId"',
                 style: IconButton.styleFrom(

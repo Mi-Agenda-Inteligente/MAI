@@ -207,13 +207,16 @@ class _MenuDeliveryClassesScreenState extends State<MenuDeliveryClassesScreen> {
                         color: Colors.black,
                       ),
                     )
-                        : PictoLabel(
-                      picto: UiPictos.done,
-                      text: 'Guardar',
-                      pictoSize: 34,
-                      gap: 12,
-                      showText: showText,
-                      showPictos: showPictos,
+                        : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showPictos) ...[
+                          const Icon(Icons.check_circle_outline, size: 32),
+                          if (showText) const SizedBox(width: 12),
+                        ],
+                        if (showText || !showPictos)
+                          const Text('Guardar'),
+                      ],
                     ),
                   ),
                 ],
@@ -300,52 +303,65 @@ class _MenuDeliveryClassesScreenState extends State<MenuDeliveryClassesScreen> {
                           final visited =
                               cid != null && _visitedClasses.contains(cid);
 
-                          return Material(
-                            color: visited
-                                ? const Color(0xFFFFE082)
-                                : scheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(20),
-                            clipBehavior: Clip.hardEdge,
-                            child: InkWell(
-                              onTap: () => _openClass(item),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 12,
-                                ),
-                                child: Row(
-                                  children: [
-                                    if (showPictos) ...[
-                                      const TaskPictoImage(
-                                        TaskPicto('Clase', search: 'aula'),
-                                        size: 40,
-                                      ),
-                                      const SizedBox(width: 14),
-                                    ],
-                                    Expanded(
-                                      child: Text(
-                                        cname,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: text.headlineSmall?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: visited
+                                  ? const Color(0xFFFFE082)
+                                  : scheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              children: [
+                                if (showPictos) ...[
+                                  const Icon(
+                                    Icons.groups_rounded,
+                                    size: 44,
+                                    color: Colors.black87,
+                                  ),
+                                  const SizedBox(width: 14),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    cname,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w700,
                                     ),
-                                    if (visited)
-                                      const Icon(
-                                        Icons.check_circle,
-                                        color: Colors.black87,
-                                        size: 32,
-                                      )
-                                    else
-                                      const Icon(
-                                        Icons.arrow_forward_ios,
-                                        size: 24,
-                                      ),
-                                  ],
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 12),
+                                FilledButton(
+                                  onPressed: () => _openClass(item),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF004D5E),
+                                    foregroundColor: Colors.white,
+                                    minimumSize: const Size(0, 56),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
+                                  child: PictoLabel(
+                                    picto: UiPictos.edit,
+                                    text: 'Anotar',
+                                    pictoSize: 30,
+                                    gap: 8,
+                                    showText: showText,
+                                    showPictos: showPictos,
+                                    style: text.titleMedium?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         },

@@ -32,7 +32,7 @@ import 'menu_delivery_classes_screen.dart';
 // arriba y abajo suben y bajan por las horas del día, de franja en franja.
 // Cada actividad lleva a su lado tres botones: marcarla como hecha,
 // editarla o descartarla (salvo si es una tarea de clase, que solo se puede
-// marcar como hecha).
+// ver y, en vista de tutor, descartar).
 class AgendaScreen extends StatefulWidget {
   // false = pestaña Hoy; true = pestaña Semana (valor inicial).
   final bool week;
@@ -517,6 +517,9 @@ class _AgendaScreenState extends State<AgendaScreen>
   // lo tiene activado). La actividad deja de verse en la agenda y pasa a la
   // pestaña "Completadas".
   Future<void> _markDone(Activity activity) async {
+    // Seguridad extra: las tareas de clase no tienen endpoint para completarse.
+    if (activity.isClassTask) return;
+
     final confirmed = await askStudentToComplete(context);
     if (!confirmed || !mounted) return;
     // Un intento nuevo quita el aviso del fallo anterior.
@@ -1118,7 +1121,9 @@ class _AgendaScreenState extends State<AgendaScreen>
                             'repartir menú mensual')
                         ? () => _openMenuDelivery(seg.activity)
                         : null,
-                    onDone: () => _markDone(seg.activity),
+                    onDone: seg.activity.isClassTask
+                        ? null
+                        : () => _markDone(seg.activity),
                     onEdit:
                     (seg.activity.isClassTask || seg.activity.isCenterTask)
                         ? null
@@ -1293,7 +1298,7 @@ class _ActivityBlock extends StatelessWidget {
   final bool showText;
   final bool showPictograms;
   final VoidCallback? onAnnotate;
-  final VoidCallback onDone;
+  final VoidCallback? onDone;
   final VoidCallback? onEdit;
   final VoidCallback? onDiscard;
 
@@ -1302,7 +1307,7 @@ class _ActivityBlock extends StatelessWidget {
     required this.showText,
     required this.showPictograms,
     this.onAnnotate,
-    required this.onDone,
+    this.onDone,
     this.onEdit,
     this.onDiscard,
   });
@@ -1462,14 +1467,15 @@ class _ActivityBlock extends StatelessWidget {
                   ],
 
                   // Hecha (verde, como el "Confirmar" de los avisos).
-                  _ActionButton(
-                    tooltip: 'Hecha',
-                    icon: Icons.check,
-                    size: buttonSize,
-                    background: completedGreen,
-                    foreground: Colors.black,
-                    onPressed: onDone,
-                  ),
+                  if (onDone != null)
+                    _ActionButton(
+                      tooltip: 'Hecha',
+                      icon: Icons.check,
+                      size: buttonSize,
+                      background: completedGreen,
+                      foreground: Colors.black,
+                      onPressed: onDone!,
+                    ),
 
                   // Editar.
                   if (onEdit != null) ...[

@@ -124,13 +124,16 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
                       ),
                     ),
                     onPressed: _loading ? null : _saveAndReturn,
-                    child: PictoLabel(
-                      picto: UiPictos.done,
-                      text: 'Guardar',
-                      pictoSize: 34,
-                      gap: 12,
-                      showText: showText,
-                      showPictos: showPictos,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showPictos) ...[
+                          const Icon(Icons.check_circle_outline, size: 32),
+                          if (showText) const SizedBox(width: 12),
+                        ],
+                        if (showText || !showPictos)
+                          const Text('Guardar'),
+                      ],
                     ),
                   ),
                 ],
@@ -337,29 +340,41 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                   items: [
-                    DropdownMenuItem<String>(
-                      value: null,
-                      child: PictoLabel(
-                        picto: UiPictos.nothing,
-                        text: 'No come',
-                        pictoSize: 32,
-                        gap: 8,
-                        showText: showText,
-                        showPictos: showPictos,
-                      ),
-                    ),
                     for (final m in widget.menuTypes)
-                      DropdownMenuItem<String>(
-                        value: m.toString(),
-                        child: PictoLabel(
-                          picto: TaskPicto(m.toString()),
-                          text: m.toString(),
-                          pictoSize: 32,
-                          gap: 8,
-                          showText: showText,
-                          showPictos: showPictos,
+                      if (m.toString().trim().toLowerCase() == 'no come')
+                        DropdownMenuItem<String>(
+                          value: m.toString(),
+                          child: PictoLabel(
+                            picto: UiPictos.nothing,
+                            text: m.toString(),
+                            pictoSize: 32,
+                            gap: 8,
+                            showText: showText,
+                            showPictos: showPictos,
+                          ),
+                        )
+                      else
+                        DropdownMenuItem<String>(
+                          value: m.toString(),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.local_dining,
+                                color: scheme.primary,
+                                size: 28,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  m.toString(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
                   ],
                   onChanged: (value) {
                     setState(() {

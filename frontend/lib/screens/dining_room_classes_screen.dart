@@ -212,13 +212,16 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
                     onPressed: (_loading || _saving) ? null : _finishAndSave,
                     child: _saving
                         ? const CircularProgressIndicator()
-                        : PictoLabel(
-                      picto: UiPictos.done,
-                      text: 'Guardar',
-                      pictoSize: 34,
-                      gap: 12,
-                      showText: showText,
-                      showPictos: showPictos,
+                        : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showPictos) ...[
+                          const Icon(Icons.check_circle_outline, size: 32),
+                          if (showText) const SizedBox(width: 12),
+                        ],
+                        if (showText || !showPictos)
+                          const Text('Guardar'),
+                      ],
                     ),
                   ),
                 ],
@@ -380,9 +383,10 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
       child: Row(
         children: [
           if (showPictos) ...[
-            const TaskPictoImage(
-              TaskPicto('Clase', search: 'aula'),
+            const Icon(
+              Icons.groups_rounded,
               size: 44,
+              color: Colors.black87,
             ),
             const SizedBox(width: 14),
           ],

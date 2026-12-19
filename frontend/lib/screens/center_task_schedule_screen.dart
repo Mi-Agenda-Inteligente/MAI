@@ -143,12 +143,10 @@ class _AssignCenterTaskScheduleScreenState
             ),
           ),
         );
-      // Cierra todas las pantallas intermedias del flujo de asignación
-      // (horario, tipos de menú si los hay y selección de alumno)
-      // para volver directamente a Tareas del centro.
+      // Cierra las dos pantallas del flujo de asignación (horario y selección
+      // de alumno) para volver directamente a Tareas del centro.
       var popped = 0;
-      final screensToPop = widget.task == CenterTaskType.diningRoom ? 3 : 2;
-      Navigator.of(context).popUntil((route) => popped++ >= screensToPop || route.isFirst);
+      Navigator.of(context).popUntil((route) => popped++ >= 2 || route.isFirst);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);

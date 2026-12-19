@@ -6,6 +6,7 @@ import '../models/app_user.dart';
 import '../state/session.dart';
 import 'class_screen.dart';
 import 'center_tasks_screen.dart';
+import 'menu_types_screen.dart';
 
 // Listado de usuarios para la administradora (HU-56).
 // Estilo "SIBW": buscador arriba y lista de tarjetas debajo.
@@ -50,6 +51,12 @@ class _UsersListScreenState extends State<UsersListScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _openMenuTypes() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const MenuTypesScreen()),
+    );
   }
 
   Future<void> _openCenterTasks() async {
@@ -287,6 +294,11 @@ class _UsersListScreenState extends State<UsersListScreen> {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         actions: [
+          TextButton.icon(
+            onPressed: _openMenuTypes,
+            icon: const Icon(Icons.restaurant_menu_outlined),
+            label: const Text('Gestión de menús'),
+          ),
           TextButton.icon(
             onPressed: _openCenterTasks,
             icon: const Icon(Icons.assignment_ind_outlined),

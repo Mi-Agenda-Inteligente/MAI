@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
+import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
@@ -48,13 +49,75 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       _error = null;
     });
 
+    final session = context.read<Session>();
+    final api = session.api;
+
     try {
-      final api = context.read<Session>().api;
+      // 1. Actividades individuales del alumno.
       final data = await api.getActivities(id);
+      final byId = <int, Activity>{};
+      for (final item in data) {
+        final act = Activity.fromJson(item);
+        byId[act.id] = act;
+      }
+
+      // 2. Tareas de las clases a las que pertenece el alumno.
+      try {
+        final classIds = <int>{};
+        final userData = await api.getUser(id);
+        final rawClasses = userData['classes'] ?? userData['clases'];
+        final classNames = rawClasses is List
+            ? rawClasses.map((e) => e.toString().trim()).toSet()
+            : <String>{};
+
+        if (classNames.isNotEmpty) {
+          try {
+            final allClasses = await api.getClasses();
+            for (final c in allClasses) {
+              final cid = (c['id'] as num?)?.toInt();
+              final cname = c['nombre']?.toString().trim();
+              if (cid != null && cname != null && classNames.contains(cname)) {
+                classIds.add(cid);
+              }
+            }
+          } on ApiException catch (e) {
+            // Si GET /class da 403 al alumno, probamos GET /class/{cid}/act.
+            if (e.statusCode == 403) {
+              for (var cid = 1;
+              cid <= 30 && classIds.length < classNames.length;
+              cid++) {
+                try {
+                  final rawClassActs = await api.getClassActivities(cid);
+                  classIds.add(cid);
+                  for (final item in rawClassActs) {
+                    final act = Activity.fromJson(item as Map<String, dynamic>)
+                        .copyWith(classId: cid);
+                    byId.putIfAbsent(act.id, () => act);
+                  }
+                } catch (_) {
+                  // Clase inexistente o sin permiso: seguimos probando.
+                }
+              }
+              classIds.clear();
+            }
+          }
+        }
+
+        for (final classId in classIds) {
+          final rawClassActs = await api.getClassActivities(classId);
+          for (final item in rawClassActs) {
+            final act = Activity.fromJson(item as Map<String, dynamic>)
+                .copyWith(classId: classId);
+            byId.putIfAbsent(act.id, () => act);
+          }
+        }
+      } catch (e) {
+        debugPrint('Error cargando tareas de clase: $e');
+      }
+
       if (!mounted) return;
       final now = DateTime.now();
-      final upcoming = data
-          .map(Activity.fromJson)
+      final upcoming = byId.values
           .where((a) => !a.done && _endOf(a).isAfter(now))
           .toList()
         ..sort();
@@ -62,7 +125,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
-      if (e.isUnauthorized) context.read<Session>().logout();
+      if (e.isUnauthorized) session.logout();
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = 'No he podido leer las actividades.');
@@ -348,11 +411,16 @@ class _UpcomingItem extends StatelessWidget {
     final needsDefaultPicto = showPictos && !hasPicto;
     final needsTextFallback = !hasText && !hasPicto && !needsDefaultPicto;
 
+    final isClassTask = activity.isClassTask;
+    final isCenterTask = activity.isCenterTask;
     final spokenLabel = activity.title.isNotEmpty ? activity.title : 'Actividad';
+    final spokenClass = isClassTask
+        ? '. Tarea de clase'
+        : (isCenterTask ? '. Tarea del centro' : '');
 
     return Semantics(
       container: true,
-      label: '$when. $spokenLabel',
+      label: '$when. $spokenLabel$spokenClass',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -384,12 +452,10 @@ class _UpcomingItem extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: activity.isCenterTask
-                  ? const Color(0xFFFFE082)
-                  : scheme.surface,
+              color: isCenterTask ? const Color(0xFFFFE082) : scheme.surface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: activity.isCenterTask
+                color: isCenterTask
                     ? const Color(0xFFFFB300)
                     : scheme.outlineVariant,
                 width: 1.5,
@@ -426,28 +492,64 @@ class _UpcomingItem extends StatelessWidget {
                     child: TaskPictoImage(UiPictos.activity, size: 72),
                   ),
 
-                if ((hasPicto || needsDefaultPicto) && hasText)
+                if ((hasPicto || needsDefaultPicto) &&
+                    (hasText || needsTextFallback || isClassTask))
                   const SizedBox(width: 16),
 
-                if (hasText)
+                if (hasText || needsTextFallback || isClassTask)
                   Expanded(
                     flex: (hasPicto || needsDefaultPicto) ? 2 : 1,
                     child: ExcludeSemantics(
-                      child: Text(
-                        activity.title,
-                        textAlign: TextAlign.center,
-                        style: text.titleLarge,
-                      ),
-                    ),
-                  ),
-
-                if (needsTextFallback)
-                  Expanded(
-                    child: ExcludeSemantics(
-                      child: Text(
-                        'Actividad',
-                        textAlign: TextAlign.center,
-                        style: text.titleLarge,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          if (hasText || needsTextFallback)
+                            Text(
+                              hasText ? activity.title : 'Actividad',
+                              textAlign: TextAlign.center,
+                              style: text.titleLarge,
+                            ),
+                          if (isClassTask)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: completedGreen,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.black,
+                                  width: 2,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.groups_rounded,
+                                    color: Colors.black,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Tarea de clase',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.titleSmall?.copyWith(
+                                        color: Colors.black,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -487,3 +589,4 @@ class _UpcomingItem extends StatelessWidget {
     );
   }
 }
+
