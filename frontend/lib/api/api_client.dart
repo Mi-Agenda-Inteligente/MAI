@@ -625,6 +625,93 @@ class ApiClient {
 
   // endregion
 
+  // region Planes B
+
+  /// GET /act/planb -> [{ id, nombre, descripcion, pictogramas }]. Solo los
+  /// planes B del tutor que ha iniciado sesión.
+  Future<List<Map<String, dynamic>>> getPlansB() async {
+    final res = await _send(
+          () => http.get(Uri.parse('$baseUrl/act/planb'), headers: _headers),
+    );
+    _check(res);
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  /// POST /act/planb. Crea un plan B (201) y devuelve el plan creado.
+  /// `pictogramas` son ids de ARASAAC, en orden. La API exige siempre
+  /// `descripcion` (puede ir vacía).
+  Future<Map<String, dynamic>> createPlanB({
+    required String nombre,
+    required String descripcion,
+    required List<int> pictogramas,
+  }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/act/planb'),
+        headers: _headers,
+        body: jsonEncode(_planBBody(nombre, descripcion, pictogramas)),
+      ),
+    );
+    _checkPlanB(res);
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// POST /act/planb/{id}. Modifica un plan B propio y devuelve el plan ya
+  /// actualizado.
+  Future<Map<String, dynamic>> updatePlanB(
+      int id, {
+        required String nombre,
+        required String descripcion,
+        required List<int> pictogramas,
+      }) async {
+    final res = await _send(
+          () => http.post(
+        Uri.parse('$baseUrl/act/planb/$id'),
+        headers: _headers,
+        body: jsonEncode(_planBBody(nombre, descripcion, pictogramas)),
+      ),
+    );
+    _checkPlanB(res);
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// DELETE /act/planb/{id}. Elimina un plan B propio (204, sin cuerpo). Las
+  /// actividades que lo usaban se conservan, pero sin plan B.
+  Future<void> deletePlanB(int id) async {
+    final res = await _send(
+          () => http.delete(Uri.parse('$baseUrl/act/planb/$id'), headers: _headers),
+    );
+    _check(res);
+  }
+
+  /// Cuerpo común de crear y modificar (PlanBRequest).
+  Map<String, dynamic> _planBBody(
+      String nombre,
+      String descripcion,
+      List<int> pictogramas,
+      ) {
+    return {
+      'nombre': nombre.trim(),
+      'descripcion': descripcion.trim(),
+      'pictogramas': pictogramas,
+    };
+  }
+
+  /// Errores propios de crear o modificar un plan B.
+  void _checkPlanB(http.Response res) {
+    // 400: el nombre está vacío.
+    if (res.statusCode == 400) {
+      throw ApiException(
+        'El nombre del plan B no puede estar vacío.',
+        statusCode: 400,
+      );
+    }
+    _check(res);
+  }
+
+  // endregion
+
   // region Comedor
 
   /// GET /act/comedor?clase={classId} -> [{ id_alum, id_menu, alias }]

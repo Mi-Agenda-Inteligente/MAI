@@ -10,6 +10,8 @@ import 'screens/login_pictograms_screen.dart';
 import 'screens/login_staff_screen.dart';
 import 'screens/login_student_screen.dart';
 import 'screens/login_username_screen.dart';
+import 'screens/plan_b_form_screen.dart';
+import 'screens/plan_b_screen.dart';
 import 'screens/student_accessibility_screen.dart';
 import 'screens/student_home_screen.dart';
 import 'screens/student_personalization_screen.dart';
@@ -301,6 +303,25 @@ GoRouter buildRouter(Session session) {
             builder: (_, state) => TeacherClassScreen(
               schoolClass: state.extra as SchoolClass,
             ),
+          ),
+
+          // Planes B del tutor: lista y formulario de alta/edición. El
+          // formulario devuelve true al volver si se guardó algo.
+          GoRoute(
+            path: 'planb',
+            builder: (_, _) => const PlanBScreen(),
+            routes: [
+              GoRoute(
+                path: 'form',
+                // Si se recarga la página (web), `extra` se pierde: se vuelve
+                // a la lista.
+                redirect: (_, state) =>
+                state.extra is PlanBFormArgs ? null : '/tutor/planb',
+                builder: (_, state) => PlanBFormScreen(
+                  plan: (state.extra as PlanBFormArgs).plan,
+                ),
+              ),
+            ],
           ),
 
           // Agenda de un alumno del tutor. El id va en la ruta y el nombre

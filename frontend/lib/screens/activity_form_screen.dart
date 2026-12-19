@@ -907,6 +907,11 @@ class Picto {
 // - `simple`: versión del formulario sencillo del alumno. El pictograma se ve
 //   grande y, si no hay ninguno, el campo enseña "Elegir pictograma" con su
 //   dibujo (según las opciones del alumno).
+
+//cosa claude
+// Alias público para reutilizar el campo en el formulario de planes B.
+typedef PictoField = _PictoField;
+//
 class _PictoField extends StatelessWidget {
   final String label;
   final List<Picto> pictos;
