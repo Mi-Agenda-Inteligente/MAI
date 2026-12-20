@@ -175,15 +175,15 @@ pub async fn update_activity(
     request.tipo = resolve_update_type(request.tipo, is_admin)?;
 
     // Solo los tutores cambian el plan B. Quien no lo es (alumno o
-    // administrador) conserva el que ya tuviera la actividad, para no
-    // borrarlo sin querer al editar.
+    // administrador) conserva el que ya tuviera la actividad, aunque envíe
+    // otro valor: se ignora, para no borrarlo sin querer al editar.
     let current_plan = activity::get(&state.pool, &id, id_act)
         .await
         .map_err(map_activity_error)?
         .planb_id;
-    let is_tutor = require_tutor(&state, &actor.id).await.is_ok();
-    ensure_can_assign_plan(&state, &actor.id, request.planb_id, current_plan).await?;
-    if !is_tutor {
+    if require_tutor(&state, &actor.id).await.is_ok() {
+        ensure_can_assign_plan(&state, &actor.id, request.planb_id, current_plan).await?;
+    } else {
         request.planb_id = current_plan;
     }
     Ok(Json(
