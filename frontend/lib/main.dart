@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'api/api_client.dart';
 import 'models/accessibility_personalization_options.dart';
@@ -12,21 +13,28 @@ import 'theme/theme_controller.dart';
 void main() => runApp(const MaiApp());
 
 class MaiApp extends StatefulWidget {
-  const MaiApp({super.key});
+  /// Cliente HTTP opcional para tests; en producción se crea uno normal.
+  final ApiClient? api;
+
+  const MaiApp({super.key, this.api});
 
   @override
   State<MaiApp> createState() => _MaiAppState();
 }
 
 class _MaiAppState extends State<MaiApp> {
-  final _api = ApiClient();
-  late final _session = Session(_api);
-  final _theme = ThemeController();
-  late final _router = buildRouter(_session);
+  late final ApiClient _api;
+  late final Session _session;
+  late final ThemeController _theme;
+  late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
+    _api = widget.api ?? ApiClient();
+    _session = Session(_api);
+    _theme = ThemeController();
+    _router = buildRouter(_session);
     _session.addListener(_applyUserTheme);
   }
 
