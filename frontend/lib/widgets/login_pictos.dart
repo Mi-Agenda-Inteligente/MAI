@@ -73,6 +73,7 @@ class LoginCategory {
 
   /// Nombre del archivo dentro de assets/pictos/.
   final String? image;
+
   /// Pictogramas que componen la categoría.
   final List<LoginPicto> pictos;
 
@@ -454,7 +455,7 @@ int loginCategoryOf(int index) {
 }
 
 /// Convierte una secuencia de posiciones de `loginPictos` en su texto.
-/// Ejemplo: [Perro] -> "perro".
+/// Ejemplo: `[Perro]` -> "perro".
 String loginTextOf(List<int> indexes) {
   return indexes.map((i) => loginPictos[i].text).join(loginPictoSeparator);
 }
@@ -673,6 +674,7 @@ const _shortHeight = 500.0;
 class PictoSequencePicker extends StatefulWidget {
   /// Posiciones elegidas hasta ahora (máximo `loginPictoLength`).
   final List<int> value;
+
   /// Se invoca cuando cambia la secuencia de pictogramas elegida.
   final ValueChanged<List<int>> onChanged;
 

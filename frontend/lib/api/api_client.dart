@@ -281,7 +281,7 @@ class ApiClient {
 
   // region Clases
 
-  /// GET /class -> [{ id, nombre }]. Todas las clases, tengan alumnos o no.
+  /// GET /class -> `[{ id, nombre }]`. Todas las clases, tengan alumnos o no.
   Future<List<Map<String, dynamic>>> getClasses() async {
     final res = await _send(
       () => _client.get(Uri.parse('$baseUrl/class'), headers: _headers),
@@ -291,7 +291,7 @@ class ApiClient {
     return list.cast<Map<String, dynamic>>();
   }
 
-  /// GET /class/{id}/alum -> [{ id, username }]. Alumnos asignados a la clase.
+  /// GET /class/{id}/alum -> `[{ id, username }]`. Alumnos asignados a la clase.
   Future<List> getClassStudents(int classId) async {
     final res = await _send(
       () => _client.get(
@@ -303,7 +303,7 @@ class ApiClient {
     return jsonDecode(res.body) as List;
   }
 
-  /// GET /class/{id}/prof -> [{ id, username }]. Profesores asignados a la clase.
+  /// GET /class/{id}/prof -> `[{ id, username }]`. Profesores asignados a la clase.
   Future<List> getClassProfessors(int classId) async {
     final res = await _send(
       () => _client.get(
@@ -665,7 +665,7 @@ class ApiClient {
 
   // region Planes B
 
-  /// GET /act/planb -> [{ id, nombre, descripcion, pictogramas }]. Solo los
+  /// GET /act/planb -> `[{ id, nombre, descripcion, pictogramas }]`. Solo los
   /// planes B del tutor que ha iniciado sesión.
   Future<List<Map<String, dynamic>>> getPlansB() async {
     final res = await _send(
@@ -761,7 +761,7 @@ class ApiClient {
 
   // region Comedor
 
-  /// GET /act/comedor?clase={classId} -> [{ id_alum, id_menu, alias }]
+  /// GET /act/comedor?clase={classId} -> `[{ id_alum, id_menu, alias }]`
   Future<List> getComedorMenus({int? classId}) async {
     final uri = Uri.parse(
       '$baseUrl/act/comedor',
@@ -787,7 +787,7 @@ class ApiClient {
 
   // region Tipos de menú
 
-  /// GET /act/menu/types -> [{ id }]
+  /// GET /act/menu/types -> `[{ id }]`
   Future<List> getMenuTypes() async {
     final res = await _send(
       () =>
@@ -871,7 +871,7 @@ class ApiClient {
 
   // region Reparto de menús
 
-  /// GET /act/menu?clase={classId} -> [{ id_alum, alias, entregado }]
+  /// GET /act/menu?clase={classId} -> `[{ id_alum, alias, entregado }]`
   Future<List> getDeliveredMenus({int? classId}) async {
     final uri = Uri.parse(
       '$baseUrl/act/menu',
