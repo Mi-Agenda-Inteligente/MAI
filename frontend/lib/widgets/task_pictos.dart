@@ -625,8 +625,7 @@ class TaskPictoKeyboard extends StatelessWidget {
         // el id que se guarda es el del dibujo que se ha pulsado.
         TaskPicto(p.label, id: p.id, search: p.keyword),
       ),
-      ),
-    );
+      );
   }
 }
 
