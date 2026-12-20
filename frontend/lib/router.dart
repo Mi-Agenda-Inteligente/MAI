@@ -16,6 +16,7 @@ import 'screens/plan_b_view_screen.dart';
 import 'screens/student_accessibility_screen.dart';
 import 'screens/student_home_screen.dart';
 import 'screens/student_personalization_screen.dart';
+import 'screens/student_settings_screen.dart';
 import 'screens/student_tutors_screen.dart';
 import 'screens/teacher_class_screen.dart';
 import 'screens/tutor_home_screen.dart';
@@ -100,6 +101,15 @@ GoRouter buildRouter(Session session) {
         return '/agenda';
       }
 
+      // "Ajustes" (personalización del alumno): solo para alumnos con la
+      // independencia en "Avanzado" (`isCapable`). Los demás van a su inicio.
+      if (session.loggedIn &&
+          !session.isStaff &&
+          !session.isCapable &&
+          loc == '/settings') {
+        return studentHome;
+      }
+
       // La bienvenida, la pantalla de inicio, la agenda, la semana y las
       // completadas son solo para alumnos: el personal va a la suya.
       if (session.loggedIn &&
@@ -108,7 +118,8 @@ GoRouter buildRouter(Session session) {
               loc == '/home' ||
               loc == '/agenda' ||
               loc == '/week' ||
-              loc == '/activities/completed')) {
+              loc == '/activities/completed' ||
+              loc == '/settings')) {
         return session.isAdmin ? '/admin' : '/tutor';
       }
 
@@ -246,6 +257,13 @@ GoRouter buildRouter(Session session) {
           GoRoute(
             path: '/activities/completed',
             builder: (_, _) => const CompletedActivitiesScreen(),
+          ),
+
+          // Ajustes: personalización del alumno (solo con independencia
+          // "Avanzado"; lo vigila el redirect de arriba).
+          GoRoute(
+            path: '/settings',
+            builder: (_, _) => const StudentSettingsScreen(),
           ),
         ],
       ),

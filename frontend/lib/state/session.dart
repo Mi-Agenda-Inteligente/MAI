@@ -131,6 +131,18 @@ class Session extends ChangeNotifier {
 
   // endregion
 
+  // region Personalización
+
+  // Actualiza las opciones de personalización del alumno que ha entrado (por
+  // ejemplo, tras guardarlas en la pestaña "Ajustes") y avisa a la app para
+  // que las aplique al momento (tema, tamaño de letra, recordatorios...).
+  void updatePersonalization(Map<String, dynamic> values) {
+    _personalization = {..._personalization, ...values};
+    notifyListeners();
+  }
+
+  // endregion
+
   // region Cerrar sesión
 
   // Avisa a la API, borra el token y limpia el usuario.

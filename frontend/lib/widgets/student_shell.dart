@@ -13,6 +13,8 @@ import '../widgets/logout_button.dart';
 //  - Hoy (/agenda): el día de hoy por franjas.
 //  - Semana (/week): un día cada vez, de lunes a domingo.
 //  - Completadas (/activities/completed): tareas ya hechas.
+//  - Ajustes (/settings): su personalización (solo si tiene la independencia
+//    en "Avanzado").
 // Si el alumno tiene pictogramas activados, cada apartado lleva su pictograma
 // (ver widgets/ui_pictos.dart) en lugar del icono, siempre con el texto debajo.
 // Lo monta el router (ShellRoute). Cada pestaña es una ruta, así que al
@@ -77,6 +79,16 @@ class StudentShell extends StatelessWidget {
         label: 'Completadas',
       ),
       ),
+      // Solo los alumnos con independencia "Avanzado" cambian su personalización.
+      if (session.isCapable)
+        (
+        route: '/settings',
+        destination: NavigationDestination(
+          icon: icon(UiPictos.settings, Icons.settings_outlined),
+          selectedIcon: icon(UiPictos.settings, Icons.settings),
+          label: 'Ajustes',
+        ),
+        ),
     ];
 
     int selectedIndex = items.indexWhere((item) => path.startsWith(item.route));

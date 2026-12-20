@@ -25,6 +25,7 @@ class UiPictos {
   static const today = TaskPicto('Hoy', search: 'hoy');
   static const week = TaskPicto('Semana', search: 'calendario');
   static const completed = TaskPicto('Completadas', search: 'terminar');
+  static const settings = TaskPicto('Ajustes', search: 'botón de configuración');
 
   // Navegación.
   static const back = TaskPicto('Volver', search: 'volver');
@@ -59,6 +60,7 @@ class UiPictos {
     today,
     week,
     completed,
+    settings,
     back,
     exit,
     add,
@@ -75,6 +77,41 @@ class UiPictos {
     nothing,
     problem,
   ];
+
+  // region Iconos de reserva
+
+  // Icono de Material de cada concepto, para cuando el alumno NO tiene
+  // activados los pictogramas: así el concepto sigue llevando un símbolo
+  // (siempre el mismo) junto al texto. Los de la barra inferior son los mismos
+  // que usa StudentShell, y el de salir, el del botón "Salir".
+  // Es `final` y no `const` porque no sé si TaskPicto redefine `==`.
+  static final Map<TaskPicto, IconData> _fallbackIcons = {
+    home: Icons.home_outlined,
+    today: Icons.today_outlined,
+    week: Icons.calendar_view_week_outlined,
+    completed: Icons.check_circle_outline,
+    settings: Icons.settings_outlined,
+    back: Icons.arrow_back,
+    exit: Icons.logout_rounded,
+    add: Icons.add,
+    finish: Icons.task_alt,
+    done: Icons.check,
+    edit: Icons.edit_outlined,
+    discard: Icons.close,
+    retry: Icons.refresh,
+    save: Icons.save_outlined,
+    cancel: Icons.cancel_outlined,
+    ready: Icons.done_all,
+    activity: Icons.assignment_outlined,
+    clock: Icons.schedule,
+    nothing: Icons.inbox_outlined,
+    problem: Icons.error_outline,
+  };
+
+  // Icono de reserva de un pictograma (null si no tiene).
+  static IconData? iconFor(TaskPicto picto) => _fallbackIcons[picto];
+
+// endregion
 }
 
 // endregion
@@ -84,11 +121,14 @@ class UiPictos {
 // Un pictograma y su texto, según las opciones del alumno (Session):
 //  - con pictogramas activados: se dibuja el pictograma (y el texto, que
 //    siempre se muestra junto a él);
-//  - sin pictogramas: solo el texto.
+//  - sin pictogramas: el texto, con un icono de Material al lado (ver
+//    UiPictos.iconFor) para que el concepto no se quede sin símbolo.
 // El texto va siempre en `Semantics`, para los lectores de pantalla, y el
 // pictograma no se lee (así no se dice dos veces).
 // El personal (tutores y administración) siempre tiene pictogramas y texto.
 // `showPictos` y `showText` permiten forzar uno u otro en un caso concreto.
+// Si se fuerza `showPictos`, no se pone icono de reserva (se respeta lo pedido).
+// `fallbackIcon: false` lo quita también cuando se sigue la opción del alumno.
 class PictoLabel extends StatelessWidget {
   final TaskPicto picto;
   final String text;
@@ -107,6 +147,9 @@ class PictoLabel extends StatelessWidget {
   final bool? showPictos;
   final bool? showText;
 
+  // true = sin pictogramas se enseña un icono de Material en su lugar.
+  final bool fallbackIcon;
+
   const PictoLabel({
     super.key,
     required this.picto,
@@ -118,6 +161,7 @@ class PictoLabel extends StatelessWidget {
     this.direction = Axis.horizontal,
     this.showPictos,
     this.showText,
+    this.fallbackIcon = true,
   });
 
   @override
@@ -128,9 +172,18 @@ class PictoLabel extends StatelessWidget {
     // Si no hay pictogramas, siempre sale el texto (nunca un botón vacío).
     final drawText = textOn || !pictos;
 
+    // Sin pictogramas (y solo si se sigue la opción del alumno), se usa el
+    // icono de reserva del concepto, si lo tiene.
+    final IconData? icon =
+    (!pictos && fallbackIcon && showPictos == null)
+        ? UiPictos.iconFor(picto)
+        : null;
+    final hasSymbol = pictos || icon != null;
+
     final children = <Widget>[
       if (pictos) TaskPictoImage(picto, size: pictoSize),
-      if (pictos && drawText)
+      if (icon != null) Icon(icon, size: pictoSize * 0.8, color: style?.color),
+      if (hasSymbol && drawText)
         SizedBox(
           width: direction == Axis.horizontal ? gap : 0,
           height: direction == Axis.vertical ? gap : 0,

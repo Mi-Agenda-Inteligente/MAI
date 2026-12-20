@@ -281,10 +281,15 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     final title = _title.text.trim();
     final description = _description.text.trim();
 
-    // El título es obligatorio: hace falta texto, pictogramas o ambos.
+    // El título es obligatorio: hace falta texto, pictogramas o ambos. Si el
+    // alumno no tiene activados los pictogramas (formulario sencillo), el
+    // mensaje solo habla de escribir.
     if (title.isEmpty && _titlePictos.isEmpty) {
+      final canPickPictos = !_simple || context.read<Session>().showPictograms;
       setState(
-            () => _error = 'Pon un título: escribe algo o elige un pictograma.',
+            () => _error = canPickPictos
+            ? 'Pon un título: escribe algo o elige un pictograma.'
+            : 'Pon un título: escribe algo.',
       );
       return;
     }
@@ -412,6 +417,11 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     final showDescription = !_simple;
     final showDateTimePickers = !_fixedSchedule;
 
+    // En el formulario sencillo del alumno, el campo de pictogramas del título
+    // solo se ofrece si tiene activada la opción "Alumno con pictogramas".
+    // Los formularios del tutor y el completo lo muestran siempre.
+    final showTitlePictos = !_simple || context.watch<Session>().showPictograms;
+
     // Título de la pantalla. En el formulario sencillo lleva pictograma
     // (el de actividad para crear, el lápiz para editar); en los demás, solo texto.
     final screenTitle = _editing ? 'Editar actividad' : 'Nueva actividad';
@@ -488,8 +498,10 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 // campos separados. En el formulario sencillo del alumno, un
                 // solo pictograma (arriba y grande) y después el texto.
                 if (_simple) ...[
-                  pictoField,
-                  const SizedBox(height: 16),
+                  if (showTitlePictos) ...[
+                    pictoField,
+                    const SizedBox(height: 16),
+                  ],
                   titleField,
                 ] else ...[
                   titleField,

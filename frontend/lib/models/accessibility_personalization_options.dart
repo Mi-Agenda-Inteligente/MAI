@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 // Las pantallas construyen un único mapa con todas las claves y
 // `splitOptionsForApi` (más abajo) lo reparte al enviarlo.
 // En pantalla, las de accesibilidad se muestran como un desplegable con tres
-// valores: Vacío y dos más. Según la opción, son Capaz / No capaz
+// valores: Vacío y dos más. Según la opción, son Avanzado / Básico
 // (independencia) o Sí / No (el resto); ver `AccessibilityKind`.
 //
 // Nota: el texto se muestra SIEMPRE al alumno (decisión del equipo), así que
@@ -64,8 +64,8 @@ class PersonalizationArgs {
 
 // Cómo se llaman las dos respuestas de una opción en pantalla.
 enum AccessibilityKind {
-  // Independencia: Capaz / No capaz.
-  ability('Capaz', 'No capaz'),
+  // Nivel de independencia: Avanzado / Básico.
+  ability('Avanzado', 'Básico'),
 
   // Resto de opciones: Sí / No.
   yesNo('Sí', 'No');
@@ -121,7 +121,7 @@ class AccessibilityOption {
   // Nombre del campo dentro de su objeto de la API ("independencia").
   final String key;
 
-  // Texto que se muestra en pantalla ("Independencia").
+  // Texto que se muestra en pantalla ("Nivel de independencia").
   final String label;
 
   // Explicación breve de qué hace esta opción.
@@ -132,7 +132,7 @@ class AccessibilityOption {
   // conoce). Cuando el backend la añada, basta con ponerlo a true.
   final bool inApi;
 
-  // Cómo se llaman las respuestas: Capaz / No capaz o Sí / No.
+  // Cómo se llaman las respuestas: Avanzado / Básico o Sí / No.
   final AccessibilityKind kind;
 
   const AccessibilityOption({
@@ -151,7 +151,7 @@ class AccessibilityOption {
 const accessibilityOptions = [
   AccessibilityOption(
     key: 'independencia',
-    label: 'Independencia',
+    label: 'Nivel de independencia',
     description:
     'Permite al alumno crear y descartar sus propias actividades en la agenda.',
     inApi: true,

@@ -16,7 +16,16 @@ import '../widgets/back_button.dart';
 class StudentPersonalizationScreen extends StatefulWidget {
   final PersonalizationArgs args;
 
-  const StudentPersonalizationScreen({super.key, required this.args});
+  // true = la pantalla va dentro de una pestaña (la de "Ajustes" del alumno):
+  // sin barra superior propia, sin botón "Atrás" y, al guardar, se queda en
+  // la pantalla y avisa en lugar de cerrarse.
+  final bool embedded;
+
+  const StudentPersonalizationScreen({
+    super.key,
+    required this.args,
+    this.embedded = false,
+  });
 
   @override
   State<StudentPersonalizationScreen> createState() =>
@@ -32,6 +41,9 @@ class _StudentPersonalizationScreenState
 
   // Mensaje de error de la API (null = sin error).
   String? _error;
+
+  // Opción que se está viendo en el modo `embedded` (0 = la primera).
+  int _page = 0;
 
   // Confeti al completar una tarea. Por defecto, desactivado.
   late bool _confetti =
@@ -91,7 +103,13 @@ class _StudentPersonalizationScreenState
         remindersKey: _reminders,
       });
       if (!mounted) return;
-      context.pop(true);
+      if (widget.embedded) {
+        // En la pestaña de ajustes no hay pantalla a la que volver: se avisa
+        // de que se ha guardado y se queda aquí.
+        _showSaved();
+      } else {
+        context.pop(true);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
@@ -100,6 +118,28 @@ class _StudentPersonalizationScreenState
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  // Aviso de "guardado" abajo (verde; el lector de pantalla lo anuncia).
+  void _showSaved() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.green.shade700,
+          duration: const Duration(seconds: 4),
+          content: Semantics(
+            liveRegion: true,
+            child: const Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: Colors.white),
+                SizedBox(width: 12),
+                Expanded(child: Text('Cambios guardados.')),
+              ],
+            ),
+          ),
+        ),
+      );
   }
 
   // endregion
@@ -116,9 +156,14 @@ class _StudentPersonalizationScreenState
     final selectedTheme = themeById(_themeId, highContrast: highContrast);
 
     return Scaffold(
-      appBar: AppBar(
+      // Dentro de la pestaña de ajustes, la barra superior es la del marco.
+      appBar: widget.embedded
+          ? null
+          : AppBar(
         leadingWidth: AppBackButton.width,
-        leading: AppBackButton(onPressed: _saving ? null : () => context.pop()),
+        leading: AppBackButton(
+          onPressed: _saving ? null : () => context.pop(),
+        ),
         title: const Text('Opciones de personalización'),
       ),
       body: SafeArea(
@@ -126,15 +171,36 @@ class _StudentPersonalizationScreenState
           alignment: Alignment.center,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: SingleChildScrollView(
+            // En la pestaña de ajustes del alumno no hay scroll: se ve una
+            // opción cada vez, con flechas para pasar de una a otra.
+            child: widget.embedded
+                ? _buildPager(
+              blockConfetti: blockConfetti,
+              effectiveConfetti: effectiveConfetti,
+              availableThemes: availableThemes,
+              selectedTheme: selectedTheme,
+              highContrast: highContrast,
+            )
+                : SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Personalización de ${widget.args.username}.',
-                    style: theme.textTheme.bodyLarge,
-                  ),
+                  if (widget.embedded)
+                  // TODO: confirmar este título con el grupo (no hay
+                  // prototipo de la pestaña de ajustes).
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Mi personalización',
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    )
+                  else
+                    Text(
+                      'Personalización de ${widget.args.username}.',
+                      style: theme.textTheme.bodyLarge,
+                    ),
                   const SizedBox(height: 24),
 
                   // Una fila por opción: nombre y control al lado, más su
@@ -178,6 +244,130 @@ class _StudentPersonalizationScreenState
       ),
     );
   }
+
+  // region Pase de opciones (modo embedded)
+
+  // Pestaña de ajustes del alumno, sin scroll: se ve una opción cada vez, con
+  // flechas para ir a la anterior y a la siguiente, y el botón de guardar
+  // siempre debajo. Si una opción no cupiera en la pantalla (por ejemplo, con
+  // letra grande), se reduce un poco en lugar de hacer scroll.
+  Widget _buildPager({
+    required bool blockConfetti,
+    required bool effectiveConfetti,
+    required List<AppThemeOption> availableThemes,
+    required AppThemeOption selectedTheme,
+    required bool highContrast,
+  }) {
+    final theme = Theme.of(context);
+    final options = personalizationOptions;
+    final option = options[_page];
+    final isFirst = _page == 0;
+    final isLast = _page == options.length - 1;
+
+    // Botones de flecha grandes (64 px).
+    final arrowStyle = IconButton.styleFrom(minimumSize: const Size(64, 64));
+
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          // TODO: confirmar este título con el grupo (no hay prototipo de la
+          // pestaña de ajustes).
+          Semantics(
+            header: true,
+            child: Text(
+              'Mi personalización',
+              style: theme.textTheme.headlineMedium,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // La opción actual ocupa el espacio que queda, centrada.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) => Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(
+                    width: constraints.maxWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildOption(
+                          option,
+                          blockConfetti: blockConfetti,
+                          effectiveConfetti: effectiveConfetti,
+                          availableThemes: availableThemes,
+                          selectedThemeId: selectedTheme.id,
+                        ),
+                        if (option.key == largeTextKey) _buildTextPreview(),
+                        if (option.key == themeKey)
+                          _buildThemePreview(
+                            selectedTheme,
+                            highContrast: highContrast,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          if (_error != null) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _error!,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Flechas y "2 de 4".
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton.filledTonal(
+                tooltip: 'Opción anterior',
+                style: arrowStyle,
+                onPressed: (isFirst || _saving)
+                    ? null
+                    : () => setState(() => _page--),
+                icon: const Icon(Icons.arrow_back, size: 32),
+              ),
+              const SizedBox(width: 24),
+              Semantics(
+                liveRegion: true,
+                label: '${option.label}, ${_page + 1} de ${options.length}',
+                excludeSemantics: true,
+                child: Text(
+                  '${_page + 1} de ${options.length}',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 24),
+              IconButton.filledTonal(
+                tooltip: 'Opción siguiente',
+                style: arrowStyle,
+                onPressed: (isLast || _saving)
+                    ? null
+                    : () => setState(() => _page++),
+                icon: const Icon(Icons.arrow_forward, size: 32),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildButtons(),
+        ],
+      ),
+    );
+  }
+
+  // endregion
 
   // Una opción: su nombre a la izquierda, el control a la derecha y su
   // descripción debajo.
@@ -406,6 +596,9 @@ class _StudentPersonalizationScreenState
   // Botones de confirmar y volver atrás (altura mínima de 56 px).
   Widget _buildButtons() {
     return Row(
+      mainAxisAlignment: widget.embedded
+          ? MainAxisAlignment.center
+          : MainAxisAlignment.start,
       children: [
         FilledButton(
           onPressed: _saving ? null : _confirm,
@@ -418,12 +611,15 @@ class _StudentPersonalizationScreenState
           )
               : Text(widget.args.confirmLabel),
         ),
-        const SizedBox(width: 12),
-        TextButton(
-          onPressed: _saving ? null : () => context.pop(),
-          style: TextButton.styleFrom(minimumSize: const Size(0, 56)),
-          child: const Text('Atrás'),
-        ),
+        // "Atrás" no tiene sentido dentro de la pestaña de ajustes.
+        if (!widget.embedded) ...[
+          const SizedBox(width: 12),
+          TextButton(
+            onPressed: _saving ? null : () => context.pop(),
+            style: TextButton.styleFrom(minimumSize: const Size(0, 56)),
+            child: const Text('Atrás'),
+          ),
+        ],
       ],
     );
   }

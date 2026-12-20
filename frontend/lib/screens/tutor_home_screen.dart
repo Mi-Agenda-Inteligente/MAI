@@ -6,7 +6,6 @@ import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 import '../utils/class_utils.dart';
-import 'plan_b_form_screen.dart' show PlanBFormArgs;
 import 'student_accessibility_screen.dart';
 import '../widgets/logout_button.dart';
 
@@ -144,18 +143,6 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
             ),
           ),
         );
-    }
-  }
-
-  // Abre el formulario de alta de planes B. Si se creó, el formulario
-  // devuelve true y se avisa con un mensaje.
-  Future<void> _addPlanB() async {
-    final created = await context.push<bool>(
-      '/tutor/planb/form',
-      extra: const PlanBFormArgs(),
-    );
-    if (created == true && mounted) {
-      _showMessage('Plan B creado correctamente.');
     }
   }
 
@@ -307,15 +294,16 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
         // region Sección Alumnos
         _SectionBox(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Wrap en vez de Row: si en pantallas estrechas no caben el
+            // título y el botón en la misma línea, el botón baja a la
+            // siguiente en lugar de aplastar el título.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
               children: [
-                const Expanded(
-                  child: _SectionTitle(
-                    icon: Icons.school,
-                    label: 'Tus alumnos',
-                  ),
-                ),
+                const _SectionTitle(icon: Icons.school, label: 'Tus alumnos'),
                 // Solo los profesores pueden crear cuentas de alumnos
                 // (HU-59).
                 if (session.isTeacher)
@@ -347,44 +335,6 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
                     showOptions: canEditOptions,
                   ),
                 ),
-          ],
-        ),
-        // endregion
-
-        // region Sección Planes B (profesores y familiares)
-        const SizedBox(height: 24),
-        _SectionBox(
-          children: [
-            const _SectionTitle(
-              icon: Icons.lightbulb_outline,
-              label: 'Planes B',
-            ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 56),
-                    ),
-                    onPressed: _addPlanB,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Añadir plan B'),
-                  ),
-                  FilledButton.tonalIcon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 56),
-                    ),
-                    onPressed: () => context.push('/tutor/planb'),
-                    icon: const Icon(Icons.list_alt),
-                    label: const Text('Mis planes B'),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
         // endregion
@@ -452,6 +402,8 @@ class _SectionBox extends StatelessWidget {
 }
 
 // Título de sección: icono + texto, anunciado como cabecera.
+// El Row ocupa solo lo que necesita (min) para convivir con otros widgets
+// dentro de un Wrap.
 class _SectionTitle extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -463,6 +415,7 @@ class _SectionTitle extends StatelessWidget {
     return Semantics(
       header: true,
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 28, color: scheme.primary),
           const SizedBox(width: 12),
