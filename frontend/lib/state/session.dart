@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
+
 import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 
-// Guarda quién ha iniciado sesión y avisa a la app cuando cambia.
-// El router la vigila: al cambiar, redirige a la pantalla que toque.
+/// Guarda quién ha iniciado sesión y avisa a la app cuando cambia.
+/// El router la vigila: al cambiar, redirige a la pantalla que toque.
 class Session extends ChangeNotifier {
+  /// Cliente API compartido por la sesión.
   final ApiClient api;
+  /// Crea la sesión usando el cliente API indicado.
   Session(this.api);
 
   // region Estado
@@ -32,58 +35,58 @@ class Session extends ChangeNotifier {
   bool _showPictograms = true;
   bool _showText = true;
 
-  // Hay sesión iniciada.
+  /// Hay sesión iniciada.
   bool get loggedIn => _user != null;
 
-  // El alumno ha elegido letra grande (false para el resto de usuarios).
+  /// El alumno ha elegido letra grande (false para el resto de usuarios).
   bool get largeText => _personalization[largeTextKey] == true;
 
-  // El alumno tiene activados los recordatorios / pantalla de inicio.
+  /// El alumno tiene activados los recordatorios / pantalla de inicio.
   bool get reminders => (_personalization[remindersKey] as bool?) ?? true;
 
-  // Id del tema de color del alumno (null si no tiene o no ha entrado nadie).
+  /// Id del tema de color del alumno (null si no tiene o no ha entrado nadie).
   String? get themeId => _personalization[themeKey] as String?;
 
-  // El alumno es "Capaz" (independencia). Si no tiene la opción elegida o es
-  // "No capaz", es false.
+  /// El alumno es "Capaz" (independencia). Si no tiene la opción elegida o es
+  /// "No capaz", es false.
   bool get isCapable => _capable;
 
-  // El alumno tiene activado "menos_estimulos".
+  /// El alumno tiene activado "menos_estimulos".
   bool get lessStimuli => _lessStimuli;
 
-  // El alumno tiene activado "contraste_alto".
+  /// El alumno tiene activado "contraste_alto".
   bool get highContrast => _highContrast;
 
-  // Si se deben mostrar pictogramas.
+  /// Si se deben mostrar pictogramas.
   bool get showPictograms => _showPictograms;
 
-  // Si se debe mostrar texto.
+  /// Si se debe mostrar texto.
   bool get showText => _showText;
 
-  // Es administradora.
+  /// Es administradora.
   bool get isAdmin => _user?.role == UserRole.admin;
 
-  // Es tutor (profesor o familiar).
+  /// Es tutor (profesor o familiar).
   bool get isTutor => _user?.role.isTutor ?? false;
 
-  // Es profesor (un tutor que no es familiar). Puede crear cuentas de alumnos.
+  /// Es profesor (un tutor que no es familiar). Puede crear cuentas de alumnos.
   bool get isTeacher => _user?.role == UserRole.teacher;
 
-  // Es personal (administradora o tutor): usa el menú de lista a la izquierda.
+  /// Es personal (administradora o tutor): usa el menú de lista a la izquierda.
   bool get isStaff => isAdmin || isTutor;
 
-  // Nombre para mostrar en pantalla (la API solo tiene "username").
+  /// Nombre para mostrar en pantalla (la API solo tiene "username").
   String get displayName => _user?.username ?? '';
 
-  // Usuario completo, por si una pantalla necesita su id o su rol.
+  /// Usuario completo, por si una pantalla necesita su id o su rol.
   AppUser? get user => _user;
 
   // endregion
 
   // region Iniciar sesión
 
-  // Login de personal (HU-57) y, más adelante, también del alumno.
-  // Lanza ApiException con un mensaje amable si algo falla.
+  /// Login de personal (HU-57) y, más adelante, también del alumno.
+  /// Lanza ApiException con un mensaje amable si algo falla.
   Future<void> login(String username, String password) async {
     // 1. Pide el token (la API lo guarda dentro de ApiClient).
     await api.login(username, password);
@@ -103,8 +106,7 @@ class Session extends ChangeNotifier {
       final parsedAccessibility = accessibilityFromApi(
         accessibility is Map<String, dynamic> ? accessibility : null,
       );
-      _capable =
-          parsedAccessibility['independencia'] == AccessibilityValue.yes;
+      _capable = parsedAccessibility['independencia'] == AccessibilityValue.yes;
       _lessStimuli =
           parsedAccessibility['menos_estimulos'] == AccessibilityValue.yes;
       _highContrast =
@@ -133,9 +135,9 @@ class Session extends ChangeNotifier {
 
   // region Personalización
 
-  // Actualiza las opciones de personalización del alumno que ha entrado (por
-  // ejemplo, tras guardarlas en la pestaña "Ajustes") y avisa a la app para
-  // que las aplique al momento (tema, tamaño de letra, recordatorios...).
+  /// Actualiza las opciones de personalización del alumno que ha entrado (por
+  /// ejemplo, tras guardarlas en la pestaña "Ajustes") y avisa a la app para
+  /// que las aplique al momento (tema, tamaño de letra, recordatorios...).
   void updatePersonalization(Map<String, dynamic> values) {
     _personalization = {..._personalization, ...values};
     notifyListeners();
@@ -145,7 +147,7 @@ class Session extends ChangeNotifier {
 
   // region Cerrar sesión
 
-  // Avisa a la API, borra el token y limpia el usuario.
+  /// Avisa a la API, borra el token y limpia el usuario.
   Future<void> logout() async {
     await api.logout();
     _user = null;
@@ -158,5 +160,5 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-// endregion
+  // endregion
 }

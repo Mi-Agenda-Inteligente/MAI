@@ -414,7 +414,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await choose(0, 'Capaz');
+      await choose(0, 'Avanzado');
       await choose(1, 'Sí');
       await choose(2, 'No');
       await choose(3, 'No');

@@ -19,7 +19,7 @@ pub struct Credentials {
 /// El handler devuelve este modelo después de crear la sesión para que el
 /// cliente pueda enviar el token en las siguientes peticiones:
 ///
-/// ```text
+/// ```
 /// # use api::auth::dto::LoginResponse;
 /// let response = LoginResponse {
 ///     token: "token-de-sesion".to_owned(),
@@ -31,6 +31,7 @@ pub struct Credentials {
 pub struct LoginResponse {
     /// Token Bearer opaco que debe enviarse en `Authorization`.
     pub token: String,
+    /// Tipo de autenticación que debe usarse en la cabecera; actualmente `Bearer`.
     #[serde(rename = "tokenType")]
     pub token_type: String,
 }
@@ -42,7 +43,7 @@ pub struct LoginResponse {
 /// El handler construye esta respuesta cuando el cliente presenta un token
 /// válido en `Authorization`:
 ///
-/// ```text
+/// ```
 /// # use api::auth::dto::MeResponse;
 /// let response = MeResponse {
 ///     id: "user-uuid".to_owned(),
@@ -57,6 +58,7 @@ pub struct MeResponse {
     pub id: String,
     /// Nombre del usuario autenticado.
     pub username: String,
+    /// Indica si el usuario autenticado tiene el rol de administrador.
     #[serde(rename = "isAdmin")]
     pub is_admin: bool,
 }

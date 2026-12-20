@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../models/plan_b.dart';
@@ -13,30 +14,32 @@ import 'plan_b_form_screen.dart' show PlanBFormArgs;
 
 // region Datos de entrada
 
+/// Datos de entrada del formulario de actividad (llegan por la ruta).
 class ActivityFormArgs {
-  // Alumno al que pertenece la actividad (null si es de una clase).
+  /// Alumno al que pertenece la actividad (null si es de una clase).
   final String? studentId;
 
-  // Clase a la que pertenece la actividad (null si es de un alumno).
+  /// Clase a la que pertenece la actividad (null si es de un alumno).
   final int? classId;
 
-  // Actividad que se edita. Si es null, el formulario es de alta.
+  /// Actividad que se edita. Si es null, el formulario es de alta.
   final Activity? activity;
 
-  // Hueco de la agenda en el que se crea la actividad (inicio y fin). Si es
-  // null, el alta empieza en la próxima hora en punto.
+  /// Hueco de la agenda en el que se crea la actividad (inicio y fin). Si es
+  /// null, el alta empieza en la próxima hora en punto.
   final DateTimeRange? slot;
 
-  // true = formulario sencillo de la agenda del alumno: solo título y UN
-  // pictograma. No se puede cambiar el día ni la hora: los pone el hueco (o
-  // los que ya tenía la actividad). La descripción, si la tenía, se conserva.
+  /// true = formulario sencillo de la agenda del alumno: solo título y UN
+  /// pictograma. No se puede cambiar el día ni la hora: los pone el hueco (o
+  /// los que ya tenía la actividad). La descripción, si la tenía, se conserva.
   final bool simple;
 
-  // true = formulario del tutor desde la agenda: título y descripción (con
-  // texto y pictogramas), tomando día y hora del hueco o de la actividad
-  // sin selectores manuales de fecha/hora.
+  /// true = formulario del tutor desde la agenda: título y descripción (con
+  /// texto y pictogramas), tomando día y hora del hueco o de la actividad
+  /// sin selectores manuales de fecha/hora.
   final bool tutor;
 
+  /// Crea los argumentos del formulario de actividad.
   const ActivityFormArgs({
     this.studentId,
     this.classId,
@@ -47,14 +50,22 @@ class ActivityFormArgs {
   }) : assert(studentId != null || classId != null);
 }
 
+/// Formulario para crear o editar una actividad de un alumno o de una clase.
 class ActivityFormScreen extends StatefulWidget {
+  /// Alumno al que pertenece la actividad, si es personal.
   final String? studentId;
+  /// Clase a la que pertenece la actividad, si es de clase.
   final int? classId;
+  /// Actividad que se edita, o null para crear una nueva.
   final Activity? activity;
+  /// Hueco de la agenda usado como inicio y fin propuestos.
   final DateTimeRange? slot;
+  /// Activa el formulario sencillo de la agenda del alumno.
   final bool simple;
+  /// Activa el formulario reducido para tutores.
   final bool tutor;
 
+  /// Crea el formulario con los datos de la actividad y el modo de edición.
   const ActivityFormScreen({
     super.key,
     this.studentId,
@@ -182,8 +193,9 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     try {
       final data = await session.api.getPlansB();
       final plans = data.map(PlanB.fromJson).toList()
-        ..sort((a, b) =>
-            a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
+        ..sort(
+          (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+        );
       if (!mounted) return;
       setState(() {
         _plans = plans;
@@ -265,7 +277,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   String get _whenSummary {
     String hhmm(TimeOfDay t) =>
         '${t.hour.toString().padLeft(2, '0')}:'
-            '${t.minute.toString().padLeft(2, '0')}';
+        '${t.minute.toString().padLeft(2, '0')}';
     final day = ApiClient.formatDate(_startDate);
     if (_endDate == _startDate) return '$day, ${hhmm(_start)} - ${hhmm(_end)}';
     return '$day ${hhmm(_start)} - '
@@ -287,7 +299,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     if (title.isEmpty && _titlePictos.isEmpty) {
       final canPickPictos = !_simple || context.read<Session>().showPictograms;
       setState(
-            () => _error = canPickPictos
+        () => _error = canPickPictos
             ? 'Pon un título: escribe algo o elige un pictograma.'
             : 'Pon un título: escribe algo.',
       );
@@ -297,15 +309,15 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     if (!_fixedSchedule) {
       if (_endDate.isBefore(_startDate)) {
         setState(
-              () => _error = 'El día de fin no puede ser antes del de inicio.',
+          () => _error = 'El día de fin no puede ser antes del de inicio.',
         );
         return;
       }
       // La hora de fin solo se compara con la de inicio si es el mismo día.
       if (_endDate == _startDate && _minutes(_end) <= _minutes(_start)) {
         setState(
-              () => _error =
-          'La hora de fin tiene que ser después de la de inicio.',
+          () =>
+              _error = 'La hora de fin tiene que ser después de la de inicio.',
         );
         return;
       }
@@ -460,14 +472,14 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                   header: true,
                   child: _simple
                       ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: PictoLabel(
-                      picto: _editing ? UiPictos.edit : UiPictos.activity,
-                      text: screenTitle,
-                      pictoSize: 56,
-                      style: text.headlineMedium,
-                    ),
-                  )
+                          alignment: Alignment.centerLeft,
+                          child: PictoLabel(
+                            picto: _editing ? UiPictos.edit : UiPictos.activity,
+                            text: screenTitle,
+                            pictoSize: 56,
+                            style: text.headlineMedium,
+                          ),
+                        )
                       : Text(screenTitle, style: text.headlineMedium),
                 ),
                 const SizedBox(height: 32),
@@ -481,14 +493,14 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                     excludeSemantics: true,
                     child: _simple
                         ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: PictoLabel(
-                        picto: UiPictos.clock,
-                        text: _whenSummary,
-                        pictoSize: 44,
-                        style: text.titleLarge,
-                      ),
-                    )
+                            alignment: Alignment.centerLeft,
+                            child: PictoLabel(
+                              picto: UiPictos.clock,
+                              text: _whenSummary,
+                              pictoSize: 44,
+                              style: text.titleLarge,
+                            ),
+                          )
                         : Text(_whenSummary, style: text.titleLarge),
                   ),
                   const SizedBox(height: 24),
@@ -605,22 +617,22 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                     liveRegion: true,
                     child: _simple
                         ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: PictoLabel(
-                        picto: UiPictos.problem,
-                        text: _error!,
-                        pictoSize: 44,
-                        style: text.titleMedium?.copyWith(
-                          color: theme.colorScheme.error,
-                        ),
-                      ),
-                    )
+                            alignment: Alignment.centerLeft,
+                            child: PictoLabel(
+                              picto: UiPictos.problem,
+                              text: _error!,
+                              pictoSize: 44,
+                              style: text.titleMedium?.copyWith(
+                                color: theme.colorScheme.error,
+                              ),
+                            ),
+                          )
                         : Text(
-                      _error!,
-                      style: text.titleMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
+                            _error!,
+                            style: text.titleMedium?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
                   ),
                 ],
                 const SizedBox(height: 32),
@@ -641,12 +653,12 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                         onPressed: _saving ? null : _save,
                         child: _saving
                             ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                          ),
-                        )
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 3,
+                                ),
+                              )
                             : const Text('Guardar'),
                       ),
                       const SizedBox(width: 12),
@@ -664,7 +676,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     );
   }
 
-// endregion
+  // endregion
 }
 
 // region Botón grande
@@ -934,7 +946,7 @@ class _DigitalTimeFieldState extends State<_DigitalTimeField> {
     return Semantics(
       container: true,
       label:
-      '${widget.label}: ${_two(widget.value.hour)}:${_two(widget.value.minute)}',
+          '${widget.label}: ${_two(widget.value.hour)}:${_two(widget.value.minute)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1047,9 +1059,9 @@ class _MaxValueFormatter extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue,
-      TextEditingValue newValue,
-      ) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     if (newValue.text.isEmpty) return newValue;
     final v = int.tryParse(newValue.text);
     return (v != null && v <= max) ? newValue : oldValue;
@@ -1060,19 +1072,22 @@ class _MaxValueFormatter extends TextInputFormatter {
 
 // region Pictograma
 
-// Un pictograma de ARASAAC ya elegido: su id (lo que se guarda en la API) y
-// su nombre (para los lectores de pantalla).
+/// Un pictograma de ARASAAC ya elegido: su id (lo que se guarda en la API) y
+/// su nombre (para los lectores de pantalla).
 class Picto {
+  /// Identificador del pictograma en ARASAAC.
   final int id;
 
-  // Palabra que lo describe (vacía si solo se conoce el id).
+  /// Palabra que lo describe (vacía si solo se conoce el id).
   final String label;
 
+  /// Crea un pictograma con su id y etiqueta.
   const Picto(this.id, this.label);
 
-  // Para pictogramas que vienen de la API propia, donde solo se guarda el id.
+  /// Para pictogramas que vienen de la API propia, donde solo se guarda el id.
   factory Picto.fromId(int id) => Picto(id, '');
 
+  /// URL de la imagen del pictograma en ARASAAC.
   String get url => 'https://static.arasaac.org/pictograms/$id/${id}_300.png';
 }
 
@@ -1089,9 +1104,10 @@ class Picto {
 //   grande y, si no hay ninguno, el campo enseña "Elegir pictograma" con su
 //   dibujo (según las opciones del alumno).
 
-//cosa claude
-// Alias público para reutilizar el campo en el formulario de planes B.
+///cosa claude
+/// Alias público para reutilizar el campo en el formulario de planes B.
 typedef PictoField = _PictoField;
+
 //
 class _PictoField extends StatelessWidget {
   final String label;
@@ -1159,27 +1175,27 @@ class _PictoField extends StatelessWidget {
             constraints: BoxConstraints(minHeight: size),
             child: showHint
                 ? Align(
-              alignment: Alignment.centerLeft,
-              child: PictoLabel(
-                picto: UiPictos.add,
-                text: 'Elegir pictograma',
-                pictoSize: 56,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            )
+                    alignment: Alignment.centerLeft,
+                    child: PictoLabel(
+                      picto: UiPictos.add,
+                      text: 'Elegir pictograma',
+                      pictoSize: 56,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  )
                 : Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (var i = 0; i < pictos.length; i++)
-                  _SelectedPicto(
-                    picto: pictos[i],
-                    size: size,
-                    onRemove: () => _removeAt(i),
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (var i = 0; i < pictos.length; i++)
+                        _SelectedPicto(
+                          picto: pictos[i],
+                          size: size,
+                          onRemove: () => _removeAt(i),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
         ),
       ),
@@ -1319,13 +1335,13 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
                   onPressed: () => Navigator.of(context).pop(),
                   child: widget.simple
                       ? Builder(
-                    builder: (inner) => PictoLabel(
-                      picto: UiPictos.ready,
-                      text: 'Listo',
-                      pictoSize: 40,
-                      style: DefaultTextStyle.of(inner).style,
-                    ),
-                  )
+                          builder: (inner) => PictoLabel(
+                            picto: UiPictos.ready,
+                            text: 'Listo',
+                            pictoSize: 40,
+                            style: DefaultTextStyle.of(inner).style,
+                          ),
+                        )
                       : const Text('Listo'),
                 ),
               ],
@@ -1337,24 +1353,24 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
               height: 76,
               child: _selected.isEmpty
                   ? Center(
-                child: widget.simple
-                    ? PictoLabel(
-                  picto: UiPictos.add,
-                  text: hint,
-                  pictoSize: 48,
-                  style: theme.textTheme.bodyLarge,
-                )
-                    : Text(hint, style: theme.textTheme.bodyLarge),
-              )
+                      child: widget.simple
+                          ? PictoLabel(
+                              picto: UiPictos.add,
+                              text: hint,
+                              pictoSize: 48,
+                              style: theme.textTheme.bodyLarge,
+                            )
+                          : Text(hint, style: theme.textTheme.bodyLarge),
+                    )
                   : ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _selected.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => _SelectedPicto(
-                  picto: _selected[i],
-                  onRemove: () => _removeAt(i),
-                ),
-              ),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _selected.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) => _SelectedPicto(
+                        picto: _selected[i],
+                        onRemove: () => _removeAt(i),
+                      ),
+                    ),
             ),
             const SizedBox(height: 12),
 
@@ -1367,12 +1383,15 @@ class _PictoKeyboardState extends State<_PictoKeyboard> {
   }
 }
 
-// Imagen de un pictograma ya elegido, con indicador de carga y aviso si
-// falla. Es pública para poder usarla también en la tarjeta de actividad.
+/// Imagen de un pictograma ya elegido, con indicador de carga y aviso si
+/// falla. Es pública para poder usarla también en la tarjeta de actividad.
 class PictoImage extends StatelessWidget {
+  /// Pictograma que se dibuja.
   final Picto picto;
+  /// Lado del cuadrado en píxeles; usa el tamaño intrínseco si es null.
   final double? size;
 
+  /// Crea la imagen del pictograma con un tamaño opcional.
   const PictoImage({super.key, required this.picto, this.size});
 
   @override
@@ -1385,16 +1404,14 @@ class PictoImage extends StatelessWidget {
       loadingBuilder: (context, child, progress) => progress == null
           ? child
           : const Center(
-        child: SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      ),
-      errorBuilder: (_, __, ___) => Icon(
-        Icons.broken_image_outlined,
-        size: size,
-      ),
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+      errorBuilder: (_, __, ___) =>
+          Icon(Icons.broken_image_outlined, size: size),
     );
   }
 }
@@ -1470,7 +1487,10 @@ class _PlanBPicker extends StatelessWidget {
                   onSelected: enabled ? (_) => onChanged(plan.id) : null,
                 ),
               if (foreignPlan)
-                const ChoiceChip(label: Text('Plan B asignado'), selected: true),
+                const ChoiceChip(
+                  label: Text('Plan B asignado'),
+                  selected: true,
+                ),
             ],
           ),
           const SizedBox(height: 8),

@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../api/api_client.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
@@ -39,7 +40,9 @@ import '../widgets/login_pictos.dart';
 // widgets/login_pictos.dart, porque la creación de cuentas del profesor usa
 // exactamente los mismos.
 
+/// Pantalla de acceso con pictogramas para alumnos: eligen un pictograma para usuario y contraseña.
 class LoginPictogramsScreen extends StatefulWidget {
+  /// Crea la pantalla de login con pictogramas.
   const LoginPictogramsScreen({super.key});
 
   @override
@@ -72,7 +75,8 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
   late final TapGestureRecognizer _arasaacTap = TapGestureRecognizer()
     ..onTap = () => _open('https://arasaac.org');
   late final TapGestureRecognizer _licenseTap = TapGestureRecognizer()
-    ..onTap = () => _open('https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es');
+    ..onTap = () =>
+        _open('https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es');
 
   @override
   void dispose() {
@@ -225,10 +229,10 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
                     onPressed: (full && !_loading) ? _next : null,
                     child: _loading
                         ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : Text(_step == 0 ? 'Siguiente' : 'Entrar'),
                   ),
                   const SizedBox(height: 8),
@@ -279,5 +283,5 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
     );
   }
 
-// endregion
+  // endregion
 }

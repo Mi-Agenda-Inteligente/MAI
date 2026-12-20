@@ -14,6 +14,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
@@ -24,26 +25,27 @@ import 'student_accessibility_screen.dart';
 // Cómo va a entrar el alumno que crea el profesor.
 enum _CredentialMode { pictos, text }
 
-// Alta de usuario para la administradora (HU-38) y, en modo `studentOnly`,
-// para el profesor (solo alumnos).
-// Campos: usuario, contraseña, rol y clase.
-// - Si el rol es Alumno, el botón es "Siguiente": lleva a la pantalla de
-//   opciones de accesibilidad, y la cuenta se crea allí.
-// - Con cualquier otro rol, el botón es "Crear usuario" y crea la cuenta aquí.
-// - En modo profesor (studentOnly), lo primero que se elige es cómo va a
-//   entrar el alumno: con pictogramas o con texto. Con el botón de volver
-//   se regresa a esa elección.
-//   · Con pictogramas: se elige UN solo pictograma, que vale a la vez de
-//     usuario y de contraseña (el alumno lo pulsa dos veces al entrar). Se
-//     traduce a texto con loginTextOf, así que la cuenta creada aquí es la
-//     misma con la que el alumno entra en el login con pictogramas.
-//   · Con texto: usuario y contraseña se escriben, como siempre.
-// Al crear el usuario se cierra devolviendo `true`, para que el listado se recargue.
+/// Alta de usuario para la administradora (HU-38) y, en modo `studentOnly`,
+/// para el profesor (solo alumnos).
+/// Campos: usuario, contraseña, rol y clase.
+/// - Si el rol es Alumno, el botón es "Siguiente": lleva a la pantalla de
+///   opciones de accesibilidad, y la cuenta se crea allí.
+/// - Con cualquier otro rol, el botón es "Crear usuario" y crea la cuenta aquí.
+/// - En modo profesor (studentOnly), lo primero que se elige es cómo va a
+///   entrar el alumno: con pictogramas o con texto. Con el botón de volver
+///   se regresa a esa elección.
+///   · Con pictogramas: se elige UN solo pictograma, que vale a la vez de
+///     usuario y de contraseña (el alumno lo pulsa dos veces al entrar). Se
+///     traduce a texto con loginTextOf, así que la cuenta creada aquí es la
+///     misma con la que el alumno entra en el login con pictogramas.
+///   · Con texto: usuario y contraseña se escriben, como siempre.
+/// Al crear el usuario se cierra devolviendo `true`, para que el listado se recargue.
 class UserFormScreen extends StatefulWidget {
-  // Si es true (profesor), solo se pueden crear alumnos: el rol va fijado
-  // y no se muestra el selector de rol.
+  /// Si es true (profesor), solo se pueden crear alumnos: el rol va fijado
+  /// y no se muestra el selector de rol.
   final bool studentOnly;
 
+  /// Crea el formulario de alta de usuario; en modo profesor solo permite alumnos.
   const UserFormScreen({super.key, this.studentOnly = false});
 
   @override
@@ -79,20 +81,17 @@ class _UserFormScreenState extends State<UserFormScreen> {
   String? _error;
 
   // La clase solo se pide a alumnos y profesores.
-  bool get _asksClass =>
-      _role == UserRole.student || _role == UserRole.teacher;
+  bool get _asksClass => _role == UserRole.student || _role == UserRole.teacher;
 
   // Los alumnos pasan por la pantalla de accesibilidad antes de crearse.
   bool get _isStudent => _role == UserRole.student;
 
   // true si el profesor ha elegido crear la cuenta con pictogramas.
-  bool get _usesPictos =>
-      widget.studentOnly && _mode == _CredentialMode.pictos;
+  bool get _usesPictos => widget.studentOnly && _mode == _CredentialMode.pictos;
 
   // La pregunta inicial y la creación con pictogramas van centradas (es para
   // tablet). La creación con texto y la de la administradora, a la izquierda.
-  bool get _centerLayout =>
-      widget.studentOnly && _mode != _CredentialMode.text;
+  bool get _centerLayout => widget.studentOnly && _mode != _CredentialMode.text;
 
   // true si el profesor está en un paso posterior a la elección (pictogramas
   // o texto): ahí, "volver" regresa a la elección en vez de salir.
@@ -156,7 +155,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
   Future<bool> _usernameTaken(ApiClient api, String username) async {
     final existing = await api.getUsers(username: username);
     return existing.any(
-          (u) => (u['username'] as String).toLowerCase() == username.toLowerCase(),
+      (u) => (u['username'] as String).toLowerCase() == username.toLowerCase(),
     );
   }
 
@@ -184,8 +183,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
         if (await _usernameTaken(session.api, username)) {
           if (!mounted) return;
           setState(
-                () => _error =
-            'Ya existe un usuario con ese nombre. Prueba con otro.',
+            () => _error =
+                'Ya existe un usuario con ese nombre. Prueba con otro.',
           );
           return;
         }
@@ -230,16 +229,16 @@ class _UserFormScreenState extends State<UserFormScreen> {
               throw ApiException(
                 _usesPictos
                     ? 'Ya existe un alumno con ese pictograma. '
-                    'Vuelve atrás y elige otro.'
+                          'Vuelve atrás y elige otro.'
                     : 'Ya existe un usuario con ese nombre. '
-                    'Vuelve atrás y prueba con otro.',
+                          'Vuelve atrás y prueba con otro.',
                 statusCode: 409,
               );
             }
             if (e.statusCode == 400) {
               throw ApiException(
                 'El nombre o la contraseña no son válidos. '
-                    'Vuelve atrás y revísalos.',
+                'Vuelve atrás y revísalos.',
                 statusCode: 400,
               );
             }
@@ -271,7 +270,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
       if (await _usernameTaken(api, username)) {
         if (!mounted) return;
         setState(
-              () => _error = 'Ya existe un usuario con ese nombre. Prueba con otro.',
+          () =>
+              _error = 'Ya existe un usuario con ese nombre. Prueba con otro.',
         );
         return;
       }
@@ -378,7 +378,6 @@ class _UserFormScreenState extends State<UserFormScreen> {
                         // TODO: nombre y correo (la API solo tiene `username`).
                         // TODO: ajustes por defecto, tipografía y colores (HU-21).
                         // endregion
-
                         const SizedBox(height: 24),
                         if (_error != null) ...[
                           Semantics(
@@ -520,7 +519,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
         ),
       ),
       validator: (v) =>
-      (v == null || v.isEmpty) ? 'Escribe una contraseña.' : null,
+          (v == null || v.isEmpty) ? 'Escribe una contraseña.' : null,
     );
   }
 
@@ -549,10 +548,10 @@ class _UserFormScreenState extends State<UserFormScreen> {
           style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
           child: _saving
               ? const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : Text(_isStudent ? 'Siguiente' : 'Crear usuario'),
         ),
         const SizedBox(width: 12),
@@ -565,5 +564,5 @@ class _UserFormScreenState extends State<UserFormScreen> {
     );
   }
 
-// endregion
+  // endregion
 }

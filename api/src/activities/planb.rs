@@ -27,9 +27,13 @@ pub struct PlanBRequest {
 /// Plan B devuelto por la API.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct PlanBResponse {
+    /// Identificador interno del plan B.
     pub id: i64,
+    /// Nombre del plan B.
     pub nombre: String,
+    /// Descripción del plan B.
     pub descripcion: String,
+    /// Pictogramas que componen el plan, en orden.
     pub pictogramas: Vec<u32>,
 }
 
@@ -201,6 +205,7 @@ fn map_plan_b_error(error: planb::PlanBDbError) -> StatusCode {
     }
 }
 
+/// Construye el router de planes B.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_plan_b, create_plan_b))

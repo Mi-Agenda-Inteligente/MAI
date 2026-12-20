@@ -8,10 +8,10 @@ import 'package:flutter/material.dart';
 
 // region Flujo completo
 
-// Pregunta si se descarta la tarea y, si se elige "Descartar", pide la
-// confirmación. Devuelve true solo si se llega hasta "Confirmar"; en
-// cualquier otro caso (Volver, tocar fuera del aviso...) devuelve false y no
-// hay que borrar nada.
+/// Pregunta si se descarta la tarea y, si se elige "Descartar", pide la
+/// confirmación. Devuelve true solo si se llega hasta "Confirmar"; en
+/// cualquier otro caso (Volver, tocar fuera del aviso...) devuelve false y no
+/// hay que borrar nada.
 Future<bool> askStudentToDiscard(BuildContext context) async {
   // Primer aviso. "Descartar" va más oscuro para que destaque sobre "Volver".
   final discard = await showDialog<bool>(
@@ -33,9 +33,7 @@ Future<bool> askStudentToDiscard(BuildContext context) async {
     context: context,
     builder: (_) => const _BigDialog(
       title: 'Ok, vamos a quitarla.',
-      buttons: [
-        _DialogButton(label: 'Confirmar', value: true, dark: true),
-      ],
+      buttons: [_DialogButton(label: 'Confirmar', value: true, dark: true)],
     ),
   );
   return confirmed == true;
@@ -101,18 +99,18 @@ class _BigDialog extends StatelessWidget {
                 if (i > 0) const SizedBox(height: 16),
                 buttons[i].dark
                     ? FilledButton(
-                  style: buttonStyle,
-                  onPressed: () =>
-                      Navigator.of(context).pop(buttons[i].value),
-                  child: Text(buttons[i].label),
-                )
-                // Botón más claro: el que no destaca.
+                        style: buttonStyle,
+                        onPressed: () =>
+                            Navigator.of(context).pop(buttons[i].value),
+                        child: Text(buttons[i].label),
+                      )
+                    // Botón más claro: el que no destaca.
                     : FilledButton.tonal(
-                  style: buttonStyle,
-                  onPressed: () =>
-                      Navigator.of(context).pop(buttons[i].value),
-                  child: Text(buttons[i].label),
-                ),
+                        style: buttonStyle,
+                        onPressed: () =>
+                            Navigator.of(context).pop(buttons[i].value),
+                        child: Text(buttons[i].label),
+                      ),
               ],
             ],
           ),

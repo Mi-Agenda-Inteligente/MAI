@@ -1,3 +1,5 @@
+//! Modelos de la API de tipos de actividad.
+
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

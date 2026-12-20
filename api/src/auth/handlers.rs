@@ -18,7 +18,7 @@ use crate::{AppState, db::auth as repository};
 /// La aplicación principal incorpora este router al `OpenApiRouter` general;
 /// después `build_app` añade el middleware de sesiones:
 ///
-/// ```text
+/// ```
 /// use utoipa_axum::router::OpenApiRouter;
 /// use api::AppState;
 ///

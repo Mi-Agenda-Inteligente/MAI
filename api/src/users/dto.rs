@@ -1,3 +1,5 @@
+//! Modelos de la API de usuarios.
+
 use serde::{Deserialize, Serialize};
 use serde_with::{base64::Base64, serde_as};
 use utoipa::{IntoParams, ToSchema};
@@ -14,6 +16,7 @@ pub struct NewUserRequest {
     pub password: String,
     /// Rol del usuario que se va a crear. Si se omite, se usa `Alumno`.
     pub role: Option<crate::auth::UserRole>,
+    /// Foto de perfil opcional codificada en base64.
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
@@ -35,14 +38,20 @@ pub struct NewUserRequest {
     pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
+/// Resumen de un usuario devuelto por el listado de usuarios.
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct GetUsersResponse {
+    /// Identificador del usuario.
     pub id: String,
+    /// Nombre de usuario.
     pub username: String,
+    /// Rol del usuario.
     pub role: crate::auth::UserRole,
+    /// Nombres de las clases a las que pertenece.
     pub classes: Vec<String>,
 }
 
+/// Filtros opcionales del listado de usuarios.
 #[derive(Debug, Clone, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct GetUsersQuery {
@@ -52,13 +61,19 @@ pub struct GetUsersQuery {
     pub role: Option<crate::auth::UserRole>,
 }
 
+/// Detalle completo de un usuario.
 #[serde_as]
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct GetUserResponse {
+    /// Identificador del usuario.
     pub id: String,
+    /// Nombre de usuario.
     pub username: String,
+    /// Rol del usuario.
     pub role: crate::auth::UserRole,
+    /// Nombres de las clases a las que pertenece.
     pub classes: Vec<String>,
+    /// Foto de perfil opcional codificada en base64.
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
@@ -70,11 +85,14 @@ pub struct GetUserResponse {
     pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
+/// Campos opcionales para actualizar un usuario.
 #[serde_as]
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateUserRequest {
+    /// Nuevo nombre de usuario; si se omite, se conserva el actual.
     pub username: Option<String>,
+    /// Nueva foto de perfil codificada en base64; si se omite, se conserva la actual.
     #[serde_as(as = "Option<Base64>")]
     #[schema(value_type = Option<String>, content_encoding = "base64")]
     pub foto: Option<Vec<u8>>,
@@ -96,13 +114,18 @@ pub struct UpdateUserRequest {
     pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
+/// Petición para cambiar la contraseña de un usuario.
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ChangePasswordRequest {
+    /// Contraseña actual; es obligatoria cuando el cambio lo solicita el propio usuario.
     pub current_password: Option<String>,
+    /// Nueva contraseña en texto.
     pub new_password: String,
 }
 
+/// Petición para cambiar el rol de un usuario.
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ChangeRoleRequest {
+    /// Nuevo rol que se asignará al usuario.
     pub role: crate::auth::UserRole,
 }

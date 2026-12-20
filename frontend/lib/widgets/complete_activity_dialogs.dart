@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 // Avisos para marcar una tarea como hecha desde la vista del alumno (HU-23):
@@ -9,14 +10,14 @@ import 'package:flutter/material.dart';
 // dar énfasis al cuadro. Si las animaciones están desactivadas en los ajustes
 // (ThemeController), no hay fundido ni confeti.
 
-// Verde de "terminado" (el del boceto). Con texto negro tiene un contraste alto.
+/// Verde de "terminado" (el del boceto). Con texto negro tiene un contraste alto.
 const completedGreen = Color(0xFF6DBE2B);
 
 // region Pregunta de confirmar
 
-// Pregunta si la tarea está terminada. Devuelve true solo si se pulsa
-// "Confirmar"; con "Volver", tocando fuera del cuadro o con Escape devuelve
-// false y no hay que marcar nada.
+/// Pregunta si la tarea está terminada. Devuelve true solo si se pulsa
+/// "Confirmar"; con "Volver", tocando fuera del cuadro o con Escape devuelve
+/// false y no hay que marcar nada.
 Future<bool> askStudentToComplete(BuildContext context) async {
   final result = await showGeneralDialog<bool>(
     context: context,
@@ -35,11 +36,11 @@ Future<bool> askStudentToComplete(BuildContext context) async {
 
 // region Felicitación
 
-// Cuadro de "¡Bien hecho!" con confeti. Se cierra solo a los 4 segundos o al
-// tocar en cualquier sitio. Con `confetti: false` (opción de personalización
-// del alumno, desactivada por defecto) sale solo el cuadro, sin confeti.
-// TODO: el boceto también prevé personajes elegidos por el niño; de momento
-//  solo hay confeti.
+/// Cuadro de "¡Bien hecho!" con confeti. Se cierra solo a los 4 segundos o al
+/// tocar en cualquier sitio. Con `confetti: false` (opción de personalización
+/// del alumno, desactivada por defecto) sale solo el cuadro, sin confeti.
+/// TODO: el boceto también prevé personajes elegidos por el niño; de momento
+///  solo hay confeti.
 Future<void> showCelebration(BuildContext context, {bool confetti = false}) {
   return showGeneralDialog<void>(
     context: context,
@@ -56,8 +57,9 @@ Future<void> showCelebration(BuildContext context, {bool confetti = false}) {
 
 // region Aviso verde de "Tareas completadas"
 
-// Etiqueta verde que se muestra cuando están hechas todas las tareas.
+/// Etiqueta verde que se muestra cuando están hechas todas las tareas.
 class CompletedBadge extends StatelessWidget {
+  /// Crea la etiqueta de tareas completadas.
   const CompletedBadge({super.key});
 
   @override
@@ -98,16 +100,16 @@ class CompletedBadge extends StatelessWidget {
 // Duración del fundido: ninguna si las animaciones están desactivadas.
 Duration _fadeDuration(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 300);
+    ? Duration.zero
+    : const Duration(milliseconds: 300);
 
 // Fundido de entrada de los cuadros.
 Widget _fade(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondary,
-    Widget child,
-    ) {
+  BuildContext context,
+  Animation<double> animation,
+  Animation<double> secondary,
+  Widget child,
+) {
   return FadeTransition(
     opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
     child: child,

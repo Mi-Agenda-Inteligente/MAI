@@ -1,3 +1,5 @@
+//! Manejadores HTTP de los menús de comedor.
+
 use axum::{
     Json,
     extract::{Path, Query, State},
@@ -107,6 +109,7 @@ pub async fn assign_student_menu(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Construye el router de menús de comedor asignados a alumnos.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(list_student_menus, assign_student_menu))
 }

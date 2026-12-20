@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../models/app_user.dart';
@@ -9,10 +10,14 @@ import '../widgets/back_button.dart';
 import '../widgets/task_pictos.dart';
 import 'center_tasks_screen.dart';
 
+/// Pantalla para elegir fecha y hora de una tarea de centro asignada a un alumno.
 class AssignCenterTaskScheduleScreen extends StatefulWidget {
+  /// Tipo de tarea de centro que se asigna.
   final CenterTaskType task;
+  /// Alumno al que se asigna la tarea.
   final AppUser student;
 
+  /// Crea la pantalla de planificación para la tarea y el alumno indicados.
   const AssignCenterTaskScheduleScreen({
     super.key,
     required this.task,
@@ -81,7 +86,7 @@ class _AssignCenterTaskScheduleScreenState
     }
     if (_minutes(_end) <= _minutes(_start)) {
       setState(
-            () => _error = 'La hora de fin tiene que ser después de la de inicio.',
+        () => _error = 'La hora de fin tiene que ser después de la de inicio.',
       );
       return;
     }
@@ -209,18 +214,17 @@ class _AssignCenterTaskScheduleScreenState
                   onSelectionChanged: _saving
                       ? null
                       : (selection) {
-                    setState(() {
-                      _multiDay = selection.first;
-                      if (_multiDay &&
-                          !_selectedDays.contains(_singleDate)) {
-                        _selectedDays = {_singleDate};
-                      } else if (!_multiDay &&
-                          _selectedDays.isNotEmpty) {
-                        final sorted = _selectedDays.toList()..sort();
-                        _singleDate = sorted.first;
-                      }
-                    });
-                  },
+                          setState(() {
+                            _multiDay = selection.first;
+                            if (_multiDay &&
+                                !_selectedDays.contains(_singleDate)) {
+                              _selectedDays = {_singleDate};
+                            } else if (!_multiDay && _selectedDays.isNotEmpty) {
+                              final sorted = _selectedDays.toList()..sort();
+                              _singleDate = sorted.first;
+                            }
+                          });
+                        },
                 ),
                 const SizedBox(height: 20),
 
@@ -233,19 +237,19 @@ class _AssignCenterTaskScheduleScreenState
                   ),
                   child: _multiDay
                       ? _MultiDayCalendar(
-                    month: _displayedMonth,
-                    selectedDays: _selectedDays,
-                    onMonthChanged: (m) =>
-                        setState(() => _displayedMonth = m),
-                    onDayToggled: _toggleDay,
-                  )
+                          month: _displayedMonth,
+                          selectedDays: _selectedDays,
+                          onMonthChanged: (m) =>
+                              setState(() => _displayedMonth = m),
+                          onDayToggled: _toggleDay,
+                        )
                       : CalendarDatePicker(
-                    initialDate: _singleDate,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                    onDateChanged: (d) =>
-                        setState(() => _singleDate = _dayOnly(d)),
-                  ),
+                          initialDate: _singleDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2100),
+                          onDateChanged: (d) =>
+                              setState(() => _singleDate = _dayOnly(d)),
+                        ),
                 ),
 
                 if (_multiDay) ...[
@@ -309,10 +313,10 @@ class _AssignCenterTaskScheduleScreenState
                       onPressed: _saving ? null : _assign,
                       child: _saving
                           ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 3),
-                      )
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 3),
+                            )
                           : const Text('Asignar'),
                     ),
                     const SizedBox(width: 12),
@@ -440,11 +444,11 @@ class _MultiDayCalendar extends StatelessWidget {
   }
 
   Widget _buildCell(
-      BuildContext context, {
-        required int cellIndex,
-        required int leadingEmpty,
-        required int daysInMonth,
-      }) {
+    BuildContext context, {
+    required int cellIndex,
+    required int leadingEmpty,
+    required int daysInMonth,
+  }) {
     final dayNumber = cellIndex - leadingEmpty + 1;
     if (dayNumber < 1 || dayNumber > daysInMonth) {
       return const SizedBox(height: 44);
@@ -559,7 +563,7 @@ class _DigitalTimeFieldState extends State<_DigitalTimeField> {
     return Semantics(
       container: true,
       label:
-      '${widget.label}: ${_two(widget.value.hour)}:${_two(widget.value.minute)}',
+          '${widget.label}: ${_two(widget.value.hour)}:${_two(widget.value.minute)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -669,9 +673,9 @@ class _MaxValueFormatter extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue,
-      TextEditingValue newValue,
-      ) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     if (newValue.text.isEmpty) return newValue;
     final v = int.tryParse(newValue.text);
     return (v != null && v <= max) ? newValue : oldValue;

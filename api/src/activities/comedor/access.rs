@@ -1,3 +1,5 @@
+//! Comprobaciones de acceso para los menús de comedor.
+
 use axum::http::StatusCode;
 
 use crate::{

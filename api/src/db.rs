@@ -31,18 +31,28 @@ const DEMO_USERS: [(&str, &str, &str); 2] = [
     ("profesor", "123456", "Profesor"),
 ];
 
+/// Errores de conexión, inicialización o mantenimiento de la base SQLite.
 #[derive(Debug, Error)]
 pub enum DbError {
+    /// `DATABASE_URL` no tiene un formato de conexión SQLite válido.
     #[error("DATABASE_URL no es válida: {url}")]
-    InvalidDatabaseUrl { url: String },
+    InvalidDatabaseUrl {
+        /// Valor recibido en `DATABASE_URL`.
+        url: String,
+    },
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
+    /// Falló una operación sobre los archivos de la base de datos.
     #[error("error de archivos de la base de datos")]
     Filesystem(#[from] std::io::Error),
+    /// La base de datos está ocupada y no se pudo completar el checkpoint previo al backup.
     #[error("SQLite no pudo completar el checkpoint necesario para respaldar la base")]
     BackupCheckpointBusy,
+    /// No se pudo leer el reloj del sistema para nombrar el backup.
     #[error("no se pudo obtener la hora para nombrar la copia de seguridad")]
     Clock(#[from] SystemTimeError),
+    /// Argon2 no pudo generar el hash de los usuarios de demostración.
     #[error("no se pudo hashear una contraseña")]
     Password(#[from] argon2::password_hash::Error),
 }
@@ -59,12 +69,12 @@ pub enum DbError {
 /// El proceso de arranque obtiene el pool una sola vez y lo comparte con el
 /// router para atender las peticiones:
 ///
-/// ```text
-/// # async fn run() -> anyhow::Result<()> {
+/// ```no_run
+/// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 /// let pool = api::db::connect().await?;
 /// let app = api::build_app(pool).await?;
 /// let _ = app;
-///  Ok(())
+/// # Ok(())
 /// # }
 /// ```
 pub async fn connect() -> Result<SqlitePool, DbError> {
@@ -257,4 +267,28 @@ async fn seed_demo_users(pool: &SqlitePool) -> Result<(), DbError> {
     transaction.commit().await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recognizes_in_memory_database_paths() {
+        for path in [
+            ":memory:",
+            "file::memory:",
+            "file::memory:?cache=shared",
+            "file:api?mode=memory&cache=shared",
+        ] {
+            assert!(is_memory_database(Path::new(path)), "{path:?}");
+        }
+    }
+
+    #[test]
+    fn does_not_treat_file_paths_as_in_memory() {
+        for path in ["api.db", "/tmp/api.db", "file:api.db", "memoria.db"] {
+            assert!(!is_memory_database(Path::new(path)), "{path:?}");
+        }
+    }
 }

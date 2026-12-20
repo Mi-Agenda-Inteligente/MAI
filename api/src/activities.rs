@@ -14,6 +14,7 @@ use crate::AppState;
 pub use dto::{AdminActivityQuery, AdminActivityRequest, AdminActivityResponse};
 pub use planb::{PlanBRequest, PlanBResponse};
 
+/// Construye el router de actividades sin asignar y de sus subrecursos.
 pub fn router() -> OpenApiRouter<AppState> {
     handlers::router()
         .merge(comedor::router())

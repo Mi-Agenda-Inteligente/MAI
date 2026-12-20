@@ -14,7 +14,7 @@ use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 /// Al registrar un usuario, la capa de persistencia prepara el valor que se
 /// guardará en la columna `contrasena` de `Usuario`:
 ///
-/// ```text
+/// ```
 /// # use api::auth::password::{hash_password, verify_password};
 /// fn password_for_storage(password: &str) -> Result<String, argon2::password_hash::Error> {
 ///     hash_password(password)
@@ -41,7 +41,7 @@ pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Er
 /// Durante el login, el backend recibe las credenciales de la petición,
 /// recupera el hash almacenado y decide si permite continuar:
 ///
-/// ```text
+/// ```
 /// # use api::auth::password::{hash_password, verify_password};
 /// fn valid_login(password_from_request: &str, stored_hash: &str) -> bool {
 ///     verify_password(password_from_request, stored_hash)
@@ -60,4 +60,49 @@ pub fn verify_password(password: &str, password_hash: &str) -> bool {
     Argon2::default()
         .verify_password(password.as_bytes(), &hash)
         .is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hash_and_verify_accept_only_the_exact_password() {
+        let hash = hash_password("secret").expect("hash");
+
+        assert_ne!(hash, "secret");
+        assert!(hash.starts_with("$argon2"));
+        assert!(verify_password("secret", &hash));
+        assert!(!verify_password("Secret", &hash));
+        assert!(!verify_password("secret ", &hash));
+        assert!(!verify_password("", &hash));
+    }
+
+    #[test]
+    fn hashes_use_independent_salts() {
+        let first = hash_password("secret").expect("first hash");
+        let second = hash_password("secret").expect("second hash");
+
+        assert_ne!(first, second);
+        assert!(verify_password("secret", &first));
+        assert!(verify_password("secret", &second));
+    }
+
+    #[test]
+    fn empty_passwords_are_supported() {
+        let hash = hash_password("").expect("hash");
+
+        assert!(verify_password("", &hash));
+        assert!(!verify_password("x", &hash));
+    }
+
+    #[test]
+    fn verify_rejects_empty_and_malformed_hashes_without_panicking() {
+        assert!(!verify_password("secret", ""));
+        assert!(!verify_password("secret", "no-es-un-hash"));
+        assert!(!verify_password(
+            "secret",
+            "$argon2id$v=19$m=19456,t=2,p=1$invalido"
+        ));
+    }
 }

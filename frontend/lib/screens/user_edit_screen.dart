@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
@@ -8,18 +9,19 @@ import '../state/session.dart';
 import '../widgets/back_button.dart';
 import 'student_accessibility_screen.dart';
 
-// Edición de un usuario para la administradora (HU-40 y HU-56): nombre de
-// usuario y rol. Mismo estilo que el formulario de alta.
-// Las clases no se editan aquí: se gestionan desde la pantalla de Clases.
-// Ojo: al cambiar de rol, la API quita al usuario de todas sus clases.
-// Si el rol elegido es Alumno (lo fuera ya o vaya a serlo), el botón es
-// "Siguiente" y lleva a la pantalla de opciones de accesibilidad, donde se
-// guarda todo. Con cualquier otro rol, el botón es "Guardar".
-// Al guardar con éxito vuelve atrás con `true`, para que el listado se recargue.
+/// Edición de un usuario para la administradora (HU-40 y HU-56): nombre de
+/// usuario y rol. Mismo estilo que el formulario de alta.
+/// Las clases no se editan aquí: se gestionan desde la pantalla de Clases.
+/// Ojo: al cambiar de rol, la API quita al usuario de todas sus clases.
+/// Si el rol elegido es Alumno (lo fuera ya o vaya a serlo), el botón es
+/// "Siguiente" y lleva a la pantalla de opciones de accesibilidad, donde se
+/// guarda todo. Con cualquier otro rol, el botón es "Guardar".
+/// Al guardar con éxito vuelve atrás con `true`, para que el listado se recargue.
 class UserEditScreen extends StatefulWidget {
   /// Usuario que se edita. Sus datos se piden a la API con este id.
   final String userId;
 
+  /// Crea la pantalla de edición del usuario indicado.
   const UserEditScreen({super.key, required this.userId});
 
   @override
@@ -121,14 +123,14 @@ class _UserEditScreenState extends State<UserEditScreen> {
   // La API da un 500 si el nombre ya existe en algunos casos, así que se
   // comprueba antes (igual que en el alta). Se ignora al propio usuario.
   Future<bool> _usernameTaken(
-      ApiClient api,
-      String username,
-      String ownId,
-      ) async {
+    ApiClient api,
+    String username,
+    String ownId,
+  ) async {
     final existing = await api.getUsers(username: username);
     return existing.any(
-          (u) =>
-      u['id'] != ownId &&
+      (u) =>
+          u['id'] != ownId &&
           (u['username'] as String).toLowerCase() == username.toLowerCase(),
     );
   }
@@ -165,12 +167,11 @@ class _UserEditScreenState extends State<UserEditScreen> {
     try {
       final api = session.api;
 
-      if (usernameChanged &&
-          await _usernameTaken(api, username, original.id)) {
+      if (usernameChanged && await _usernameTaken(api, username, original.id)) {
         if (!mounted) return;
         setState(
-              () => _error =
-          'Ya existe un usuario con ese nombre. Prueba con otro.',
+          () =>
+              _error = 'Ya existe un usuario con ese nombre. Prueba con otro.',
         );
         return;
       }
@@ -231,12 +232,11 @@ class _UserEditScreenState extends State<UserEditScreen> {
       _error = null;
     });
     try {
-      if (usernameChanged &&
-          await _usernameTaken(api, username, original.id)) {
+      if (usernameChanged && await _usernameTaken(api, username, original.id)) {
         if (!mounted) return;
         setState(
-              () => _error =
-          'Ya existe un usuario con ese nombre. Prueba con otro.',
+          () =>
+              _error = 'Ya existe un usuario con ese nombre. Prueba con otro.',
         );
         return;
       }
@@ -264,7 +264,9 @@ class _UserEditScreenState extends State<UserEditScreen> {
         // Si ya era alumno, se ven sus opciones guardadas; si no, todas en
         // "Vacío" para que las elija.
         initialValues: alreadyStudent ? _originalOptions : null,
-        initialPersonalization: alreadyStudent ? _originalPersonalization : null,
+        initialPersonalization: alreadyStudent
+            ? _originalPersonalization
+            : null,
         onConfirm: (options) async {
           // 1) Rol: pasa a Alumno (solo si no lo era).
           if (!alreadyStudent && !roleAlreadyChanged) {
@@ -368,7 +370,6 @@ class _UserEditScreenState extends State<UserEditScreen> {
             //  decidir cómo se elige).
             // TODO: cambiar la contraseña (la API tiene POST /users/{id}/password).
             // endregion
-
             const SizedBox(height: 24),
             if (_error != null) ...[
               Semantics(
@@ -409,7 +410,8 @@ class _UserEditScreenState extends State<UserEditScreen> {
     final original = _original;
 
     // Al cambiar de rol, la API quita al usuario de sus clases: se avisa.
-    final losesClasses = original != null &&
+    final losesClasses =
+        original != null &&
         _role != original.role &&
         original.classes.isNotEmpty;
 
@@ -443,10 +445,10 @@ class _UserEditScreenState extends State<UserEditScreen> {
           style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
           child: _saving
               ? const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : Text(_isStudentRole ? 'Siguiente' : 'Guardar'),
         ),
         const SizedBox(width: 12),
@@ -459,5 +461,5 @@ class _UserEditScreenState extends State<UserEditScreen> {
     );
   }
 
-// endregion
+  // endregion
 }

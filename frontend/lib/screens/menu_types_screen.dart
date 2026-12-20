@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 
+/// Pantalla de administración para gestionar los tipos de menú disponibles.
 class MenuTypesScreen extends StatefulWidget {
+  /// Crea la pantalla de tipos de menú.
   const MenuTypesScreen({super.key});
 
   @override
@@ -111,10 +114,7 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
     // Retrasamos el dispose para que no choque con la animación de cierre del AlertDialog.
     WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
 
-    if (newName == null ||
-        newName.isEmpty ||
-        newName == oldId ||
-        !mounted) {
+    if (newName == null || newName.isEmpty || newName == oldId || !mounted) {
       return;
     }
 
@@ -249,7 +249,8 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
                           onSubmitted: (_) => _addMenuType(),
                           decoration: const InputDecoration(
                             labelText: 'Nuevo tipo de menú',
-                            hintText: 'Ej: Hiposódica, Sin gluten, Triturada...',
+                            hintText:
+                                'Ej: Hiposódica, Sin gluten, Triturada...',
                             prefixIcon: Icon(Icons.restaurant_menu),
                           ),
                         ),
@@ -326,9 +327,7 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
             children: [
               Icon(Icons.local_dining, color: scheme.primary, size: 26),
               const SizedBox(width: 16),
-              Expanded(
-                child: Text(typeId, style: text.titleMedium),
-              ),
+              Expanded(child: Text(typeId, style: text.titleMedium)),
               IconButton.filledTonal(
                 tooltip: 'Editar "$typeId"',
                 onPressed: _submitting ? null : () => _editMenuType(typeId),
@@ -337,11 +336,8 @@ class _MenuTypesScreenState extends State<MenuTypesScreen> {
               const SizedBox(width: 8),
               IconButton.filledTonal(
                 tooltip: 'Eliminar "$typeId"',
-                style: IconButton.styleFrom(
-                  foregroundColor: scheme.error,
-                ),
-                onPressed:
-                _submitting ? null : () => _deleteMenuType(typeId),
+                style: IconButton.styleFrom(foregroundColor: scheme.error),
+                onPressed: _submitting ? null : () => _deleteMenuType(typeId),
                 icon: const Icon(Icons.delete_outline),
               ),
             ],

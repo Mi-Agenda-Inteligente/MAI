@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+/// Servicio de texto a voz para leer etiquetas de pictogramas.
 class PictoSpeech {
   PictoSpeech._();
 
@@ -30,8 +31,10 @@ class PictoSpeech {
     }
   }
 
+  /// Inicializa el motor de voz de forma perezosa y segura.
   static Future<void> init() => _ensureInit();
 
+  /// Lee en voz alta el texto indicado, ignorando cadenas vacías.
   static void speak(String text) {
     final clean = text.trim();
     if (clean.isEmpty) return;
@@ -44,14 +47,15 @@ class PictoSpeech {
         var result = await _tts.speak(clean);
         if (result == 0) {
           await Future<void>.delayed(const Duration(milliseconds: 40));
-    result = await _tts.speak(clean);
-    }
-    } catch (e) {
-    debugPrint('Error al leer en voz alta "$clean": $e');
-    }
-  }();
+          result = await _tts.speak(clean);
+        }
+      } catch (e) {
+        debugPrint('Error al leer en voz alta "$clean": $e');
+      }
+    }();
   }
 
+  /// Detiene cualquier lectura en curso.
   static Future<void> stop() async {
     try {
       await _tts.stop();

@@ -1,18 +1,26 @@
+//! Repositorio de menús entregados.
+
 use sqlx::SqlitePool;
 use thiserror::Error;
 
 /// Alumno junto con el estado de entrega de su menú y su alias.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeliveredMenuRecord {
+    /// Identificador del alumno.
     pub id_alum: String,
+    /// Estado de entrega del menú, o `None` si no hay registro.
     pub entregado: Option<bool>,
+    /// Alias del alumno o su nombre de usuario si no tiene alias.
     pub alias: String,
 }
 
+/// Errores del repositorio de menús entregados.
 #[derive(Debug, Error)]
 pub enum DeliveredMenuDbError {
+    /// El alumno indicado no existe.
     #[error("alumno no encontrado")]
     StudentNotFound,
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
 }

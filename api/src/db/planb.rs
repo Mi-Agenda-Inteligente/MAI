@@ -7,16 +7,21 @@ use thiserror::Error;
 
 use crate::activities::planb::{PlanBRequest, PlanBResponse};
 
+/// Errores del repositorio de planes B.
 #[derive(Debug, Error)]
 pub enum PlanBDbError {
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
+    /// El plan B no existe o no pertenece al tutor indicado.
     #[error("plan B no encontrado")]
     NotFound,
+    /// El tutor indicado no existe.
     #[error("tutor no encontrado")]
     TutorNotFound,
 }
 
+/// Lista los planes B de un tutor ordenados por identificador.
 pub async fn list(pool: &SqlitePool, tutor_id: &str) -> Result<Vec<PlanBResponse>, PlanBDbError> {
     let rows = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT idPlan, Nombre, descripcion
@@ -43,6 +48,7 @@ pub async fn list(pool: &SqlitePool, tutor_id: &str) -> Result<Vec<PlanBResponse
     Ok(planes)
 }
 
+/// Obtiene un plan B de un tutor concreto.
 pub async fn get(
     pool: &SqlitePool,
     tutor_id: &str,
@@ -110,6 +116,7 @@ async fn plan_response(
     })
 }
 
+/// Crea un plan B asociado a un tutor y guarda sus pictogramas.
 pub async fn create(
     pool: &SqlitePool,
     tutor_id: &str,
@@ -146,6 +153,7 @@ pub async fn create(
     })
 }
 
+/// Actualiza un plan B del tutor y reemplaza sus pictogramas.
 pub async fn update(
     pool: &SqlitePool,
     tutor_id: &str,
@@ -190,6 +198,7 @@ pub async fn update(
     })
 }
 
+/// Elimina un plan B del tutor y desasocia las actividades que lo usaban.
 pub async fn delete(pool: &SqlitePool, tutor_id: &str, plan_id: i64) -> Result<(), PlanBDbError> {
     let mut transaction = pool.begin().await?;
     let plan_exists: bool =

@@ -1,3 +1,5 @@
+//! Repositorio de actividades y su relación con alumnos y clases.
+
 use std::collections::HashMap;
 
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
@@ -11,24 +13,33 @@ use crate::{
 
 pub mod types;
 
+/// Errores del repositorio de actividades.
 #[derive(Debug, Error)]
 pub enum ActivityDbError {
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
+    /// Una fecha almacenada no tiene el formato ISO local esperado.
     #[error("fecha de actividad inválida")]
     InvalidDateTime(#[from] time::error::Parse),
+    /// El alumno indicado no existe.
     #[error("alumno no encontrado")]
     StudentNotFound,
+    /// La clase indicada no existe.
     #[error("clase no encontrada")]
     ClassNotFound,
+    /// La actividad indicada no existe o no está asociada al alumno o clase.
     #[error("actividad no encontrada")]
     ActivityNotFound,
+    /// El tipo de actividad indicado no existe.
     #[error("tipo de actividad no encontrado")]
     ActivityTypeNotFound,
+    /// El plan B indicado no existe.
     #[error("plan B no encontrado")]
     PlanBNotFound,
 }
 
+/// Lista las actividades de un alumno, opcionalmente filtradas por un rango inclusivo de fechas.
 pub async fn list(
     pool: &SqlitePool,
     student_id: &str,
@@ -83,6 +94,7 @@ pub async fn list(
     Ok(actividades)
 }
 
+/// Lista las actividades de una clase sin estado de compleción, opcionalmente filtradas por fechas.
 pub async fn list_for_class(
     pool: &SqlitePool,
     class_id: i64,
@@ -136,6 +148,7 @@ pub async fn list_for_class(
     Ok(actividades)
 }
 
+/// Crea una actividad personal asignada a un alumno y devuelve su representación.
 pub async fn create(
     pool: &SqlitePool,
     student_id: &str,
@@ -189,6 +202,7 @@ pub async fn create(
     })
 }
 
+/// Crea una actividad asociada a una clase y devuelve su representación.
 pub async fn create_for_class(
     pool: &SqlitePool,
     class_id: i64,
@@ -239,6 +253,7 @@ pub async fn create_for_class(
     })
 }
 
+/// Obtiene una actividad concreta de un alumno, incluyendo su estado de compleción.
 pub async fn get(
     pool: &SqlitePool,
     student_id: &str,
@@ -282,6 +297,7 @@ pub async fn get(
     })
 }
 
+/// Obtiene una actividad concreta asociada a una clase.
 pub async fn get_for_class(
     pool: &SqlitePool,
     class_id: i64,
@@ -324,6 +340,7 @@ pub async fn get_for_class(
     })
 }
 
+/// Actualiza una actividad de un alumno y reemplaza sus pictogramas.
 pub async fn update(
     pool: &SqlitePool,
     student_id: &str,
@@ -355,6 +372,7 @@ pub async fn update(
     })
 }
 
+/// Actualiza una actividad de una clase y reemplaza sus pictogramas.
 pub async fn update_for_class(
     pool: &SqlitePool,
     class_id: i64,
@@ -386,6 +404,7 @@ pub async fn update_for_class(
     })
 }
 
+/// Marca una actividad de un alumno como completada o pendiente.
 pub async fn set_completion(
     pool: &SqlitePool,
     student_id: &str,
@@ -409,6 +428,7 @@ pub async fn set_completion(
     })
 }
 
+/// Lista todas las actividades, opcionalmente filtradas por tipo.
 pub async fn list_all(
     pool: &SqlitePool,
     activity_type: Option<&str>,
@@ -452,6 +472,7 @@ pub async fn list_all(
     Ok(activities)
 }
 
+/// Crea una actividad sin asignar a ningún alumno ni clase.
 pub async fn create_unassigned(
     pool: &SqlitePool,
     activity: &AdminActivityRequest,
@@ -642,6 +663,7 @@ async fn pictogramas_por_actividad(
     Ok(pictogramas)
 }
 
+/// Elimina la relación de una actividad con un alumno y borra la actividad si ya no queda asociada a nadie.
 pub async fn delete(
     pool: &SqlitePool,
     student_id: &str,
@@ -689,6 +711,7 @@ pub async fn delete(
     Ok(())
 }
 
+/// Desasocia una actividad de una clase y la elimina si ya no queda asociada a alumnos ni clases.
 pub async fn delete_for_class(
     pool: &SqlitePool,
     class_id: i64,

@@ -1,3 +1,5 @@
+//! Repositorio de clases y sus miembros.
+
 use std::collections::HashMap;
 
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
@@ -5,32 +7,45 @@ use thiserror::Error;
 
 use crate::auth::UserRole;
 
+/// Clase almacenada en la base de datos.
 #[derive(Debug, Clone)]
 pub struct ClassRecord {
+    /// Identificador interno de la clase.
     pub id: i64,
+    /// Nombre visible de la clase.
     pub nombre: String,
 }
 
+/// Miembro de una clase.
 #[derive(Debug, Clone)]
 pub struct ClassMemberRecord {
+    /// Identificador del usuario miembro.
     pub id: String,
+    /// Nombre de usuario del miembro.
     pub username: String,
 }
 
+/// Errores del repositorio de clases.
 #[derive(Debug, Error)]
 pub enum ClassDbError {
+    /// La clase indicada no existe.
     #[error("clase no encontrada")]
     NotFound,
+    /// El usuario indicado no existe.
     #[error("usuario no encontrado")]
     MemberNotFound,
+    /// El usuario no tiene el rol necesario para pertenecer a la clase.
     #[error("el usuario no tiene el rol requerido para pertenecer a la clase")]
     WrongMemberRole,
+    /// El rol del usuario no puede pertenecer a clases.
     #[error("el usuario no puede pertenecer a clases")]
     UnsupportedRole,
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
 }
 
+/// Lista todas las clases o solo aquellas a las que pertenece un profesor.
 pub async fn list_classes(
     pool: &SqlitePool,
     professor_id: Option<&str>,
@@ -60,6 +75,7 @@ pub async fn list_classes(
         .collect())
 }
 
+/// Busca una clase por su identificador.
 pub async fn get_class(pool: &SqlitePool, id: i64) -> Result<Option<ClassRecord>, ClassDbError> {
     let row =
         sqlx::query_as::<_, (i64, String)>("SELECT idClase, nombre FROM Clase WHERE idClase = ?")
@@ -70,6 +86,7 @@ pub async fn get_class(pool: &SqlitePool, id: i64) -> Result<Option<ClassRecord>
     Ok(row.map(|(id, nombre)| ClassRecord { id, nombre }))
 }
 
+/// Comprueba si un profesor pertenece a una clase.
 pub async fn professor_belongs_to_class(
     pool: &SqlitePool,
     professor_id: &str,
@@ -88,6 +105,7 @@ pub async fn professor_belongs_to_class(
     .map_err(ClassDbError::from)
 }
 
+/// Comprueba si un alumno pertenece a una clase.
 pub async fn student_belongs_to_class(
     pool: &SqlitePool,
     student_id: &str,
@@ -106,6 +124,7 @@ pub async fn student_belongs_to_class(
     .map_err(ClassDbError::from)
 }
 
+/// Lista los alumnos o profesores de una clase, ordenados por nombre de usuario.
 pub async fn class_members(
     pool: &SqlitePool,
     class_id: i64,
@@ -156,6 +175,7 @@ pub async fn class_members(
         .collect())
 }
 
+/// Añade varios alumnos o profesores a una clase de forma atómica.
 pub async fn add_members_to_class(
     pool: &SqlitePool,
     class_id: i64,
@@ -185,6 +205,7 @@ pub async fn add_members_to_class(
     Ok(())
 }
 
+/// Elimina varios alumnos o profesores de una clase de forma atómica.
 pub async fn remove_members_from_class(
     pool: &SqlitePool,
     class_id: i64,
@@ -257,6 +278,7 @@ async fn validate_class_members(
     Ok(())
 }
 
+/// Devuelve los nombres de las clases a las que pertenece un usuario.
 pub async fn classes_for_user(
     pool: &SqlitePool,
     user_id: &str,
@@ -265,6 +287,7 @@ pub async fn classes_for_user(
     Ok(classes.remove(user_id).unwrap_or_default())
 }
 
+/// Devuelve los nombres de las clases de varios usuarios agrupados por identificador.
 pub async fn classes_for_users(
     pool: &SqlitePool,
     user_ids: &[String],
@@ -300,6 +323,7 @@ pub async fn classes_for_users(
     Ok(classes)
 }
 
+/// Añade un usuario a una clase si esta existe y el rol es compatible.
 pub async fn add_user_to_class(
     pool: &SqlitePool,
     user_id: &str,
@@ -330,6 +354,7 @@ pub async fn add_user_to_class(
     Ok(())
 }
 
+/// Añade un usuario a varias clases de forma atómica.
 pub async fn add_user_to_classes(
     pool: &SqlitePool,
     user_id: &str,
@@ -367,6 +392,7 @@ pub async fn add_user_to_classes(
     Ok(())
 }
 
+/// Elimina un usuario de una clase si esta existe y el rol es compatible.
 pub async fn remove_user_from_class(
     pool: &SqlitePool,
     user_id: &str,
@@ -397,6 +423,7 @@ pub async fn remove_user_from_class(
     Ok(())
 }
 
+/// Elimina a un usuario de todas las clases a las que pertenece.
 pub async fn remove_user_from_all_classes(
     pool: &SqlitePool,
     user_id: &str,
@@ -415,6 +442,7 @@ pub async fn remove_user_from_all_classes(
     Ok(())
 }
 
+/// Crea una clase con el nombre indicado y devuelve su identificador.
 pub async fn create_class(pool: &SqlitePool, nombre: &str) -> Result<i64, ClassDbError> {
     let result = sqlx::query("INSERT INTO Clase (nombre) VALUES (?)")
         .bind(nombre)
@@ -423,6 +451,7 @@ pub async fn create_class(pool: &SqlitePool, nombre: &str) -> Result<i64, ClassD
     Ok(result.last_insert_rowid())
 }
 
+/// Cambia el nombre de una clase o devuelve `NotFound` si no existe.
 pub async fn rename_class(pool: &SqlitePool, id: i64, nombre: &str) -> Result<(), ClassDbError> {
     let result = sqlx::query("UPDATE Clase SET nombre = ? WHERE idClase = ?")
         .bind(nombre)
@@ -435,6 +464,7 @@ pub async fn rename_class(pool: &SqlitePool, id: i64, nombre: &str) -> Result<()
     Ok(())
 }
 
+/// Elimina una clase y sus asociaciones de alumnos y profesores.
 pub async fn delete_class(pool: &SqlitePool, id: i64) -> Result<(), ClassDbError> {
     let mut transaction = pool.begin().await?;
     let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Clase WHERE idClase = ?)")

@@ -1,3 +1,5 @@
+//! Manejadores HTTP de actividades de los alumnos.
+
 use axum::extract::{Path, Query};
 use axum::{Json, extract::State, http::StatusCode};
 use axum_login::AuthSession;
@@ -316,6 +318,7 @@ async fn ensure_independence(
     }
 }
 
+/// Construye el router de actividades de los alumnos.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_activities))

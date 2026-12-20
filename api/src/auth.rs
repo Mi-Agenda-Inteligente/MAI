@@ -25,7 +25,7 @@ use utoipa_axum::router::OpenApiRouter;
 /// El router de autenticación se combina con el resto de rutas antes de
 /// aplicar las capas comunes de la aplicación:
 ///
-/// ```text
+/// ```
 /// use utoipa_axum::router::OpenApiRouter;
 /// use api::AppState;
 ///

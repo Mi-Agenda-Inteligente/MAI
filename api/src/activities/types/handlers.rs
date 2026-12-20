@@ -1,3 +1,5 @@
+//! Manejadores HTTP de tipos de actividad.
+
 use axum::{
     Json,
     extract::{Path, State},
@@ -226,6 +228,7 @@ pub async fn delete_activity_type(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Construye el router de tipos de actividad.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_activity_types, create_activity_type))

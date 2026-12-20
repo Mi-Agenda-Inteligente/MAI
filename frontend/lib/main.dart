@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import 'api/api_client.dart';
 import 'models/accessibility_personalization_options.dart';
 import 'router.dart';
@@ -12,10 +13,12 @@ import 'theme/theme_controller.dart';
 
 void main() => runApp(const MaiApp());
 
+/// Aplicación principal de MAI; configura sesión, tema y navegación.
 class MaiApp extends StatefulWidget {
   /// Cliente HTTP opcional para tests; en producción se crea uno normal.
   final ApiClient? api;
 
+  /// Crea la aplicación con un cliente API opcional para pruebas.
   const MaiApp({super.key, this.api});
 
   @override

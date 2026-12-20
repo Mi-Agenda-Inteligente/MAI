@@ -1,37 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../models/accessibility_personalization_options.dart';
 import '../widgets/back_button.dart';
 
 // region Datos de entrada
 
-// Lo que necesita la pantalla para funcionar. Quien la abre (el alta de un
-// alumno o el cambio de rol a Alumno en la edición) decide qué hacer al
-// confirmar. Llega por la ruta (`extra`), así que nada aparece en la dirección.
+/// Lo que necesita la pantalla para funcionar. Quien la abre (el alta de un
+/// alumno o el cambio de rol a Alumno en la edición) decide qué hacer al
+/// confirmar. Llega por la ruta (`extra`), así que nada aparece en la dirección.
 class AccessibilityArgs {
-  // Nombre del alumno, para el texto de la pantalla.
+  /// Nombre del alumno, para el texto de la pantalla.
   final String username;
 
-  // Texto del botón de confirmar ("Crear alumno", "Guardar cambios"). Este
-  // botón está en la última pantalla (personalización).
+  /// Texto del botón de confirmar ("Crear alumno", "Guardar cambios"). Este
+  /// botón está en la última pantalla (personalización).
   final String confirmLabel;
 
-  // Se ejecuta al confirmar en la última pantalla, con TODAS las opciones ya
-  // elegidas (accesibilidad y personalización juntas, en el JSON de
-  // `opciones_accesibilidad`). Si algo falla debe lanzar una ApiException:
-  // su mensaje se muestra en pantalla.
+  /// Se ejecuta al confirmar en la última pantalla, con TODAS las opciones ya
+  /// elegidas (accesibilidad y personalización juntas, en el JSON de
+  /// `opciones_accesibilidad`). Si algo falla debe lanzar una ApiException:
+  /// su mensaje se muestra en pantalla.
   final Future<void> Function(Map<String, dynamic> options) onConfirm;
 
-  // Valores con los que arranca cada desplegable, por clave de opción. Se
-  // usa al editar un alumno que ya tiene opciones guardadas. Si es null,
-  // todas empiezan en "Vacío".
+  /// Valores con los que arranca cada desplegable, por clave de opción. Se
+  /// usa al editar un alumno que ya tiene opciones guardadas. Si es null,
+  /// todas empiezan en "Vacío".
   final Map<String, AccessibilityValue>? initialValues;
 
-  // Valores con los que arranca la pantalla de personalización (por ejemplo,
-  // {"confeti": false, "tema": "verde"}). Si es null, arranca con los valores
-  // por defecto.
+  /// Valores con los que arranca la pantalla de personalización (por ejemplo,
+  /// {"confeti": false, "tema": "verde"}). Si es null, arranca con los valores
+  /// por defecto.
   final Map<String, dynamic>? initialPersonalization;
 
+  /// Crea los argumentos de la pantalla de accesibilidad.
   const AccessibilityArgs({
     required this.username,
     required this.confirmLabel,
@@ -43,18 +45,20 @@ class AccessibilityArgs {
 
 // endregion
 
-// Pantalla de opciones de accesibilidad de un alumno (paso 2). Se usa en dos
-// sitios:
-//  - alta de un alumno (la cuenta se crea al final, en personalización);
-//  - al pasar un usuario a Alumno desde la edición (al final se guardan el
-//    cambio de rol y las opciones).
-// Todas las opciones son obligatorias: ninguna puede quedar en "Vacío".
-// "Siguiente" abre la pantalla de personalización (paso 3). Con "Atrás" se
-// vuelve a la pantalla anterior sin perder lo que se había escrito. Si al
-// final se guarda, se cierra devolviendo `true`.
+/// Pantalla de opciones de accesibilidad de un alumno (paso 2). Se usa en dos
+/// sitios:
+///  - alta de un alumno (la cuenta se crea al final, en personalización);
+///  - al pasar un usuario a Alumno desde la edición (al final se guardan el
+///    cambio de rol y las opciones).
+/// Todas las opciones son obligatorias: ninguna puede quedar en "Vacío".
+/// "Siguiente" abre la pantalla de personalización (paso 3). Con "Atrás" se
+/// vuelve a la pantalla anterior sin perder lo que se había escrito. Si al
+/// final se guarda, se cierra devolviendo `true`.
 class StudentAccessibilityScreen extends StatefulWidget {
+  /// Argumentos con el alumno y las opciones iniciales.
   final AccessibilityArgs args;
 
+  /// Crea la pantalla de opciones de accesibilidad.
   const StudentAccessibilityScreen({super.key, required this.args});
 
   @override
@@ -74,7 +78,7 @@ class _StudentAccessibilityScreenState
   late final Map<String, AccessibilityValue> _values = {
     for (final option in accessibilityOptions)
       option.key:
-      widget.args.initialValues?[option.key] ?? AccessibilityValue.empty,
+          widget.args.initialValues?[option.key] ?? AccessibilityValue.empty,
   };
 
   // endregion
@@ -142,8 +146,8 @@ class _StudentAccessibilityScreenState
                   children: [
                     Text(
                       'Elige las opciones de accesibilidad de '
-                          '${widget.args.username}. Hay que elegir un valor '
-                          'en todas antes de continuar.',
+                      '${widget.args.username}. Hay que elegir un valor '
+                      'en todas antes de continuar.',
                       style: theme.textTheme.bodyLarge,
                     ),
                     const SizedBox(height: 24),
@@ -183,10 +187,7 @@ class _StudentAccessibilityScreenState
                 flex: 2,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 16),
-                  child: Text(
-                    option.label,
-                    style: theme.textTheme.titleMedium,
-                  ),
+                  child: Text(option.label, style: theme.textTheme.titleMedium),
                 ),
               ),
               const SizedBox(width: 16),
@@ -210,7 +211,8 @@ class _StudentAccessibilityScreenState
                       setState(() => _values[option.key] = v);
                     },
                     // "Vacío" no vale para continuar.
-                    validator: (v) => (v == null || v == AccessibilityValue.empty)
+                    validator: (v) =>
+                        (v == null || v == AccessibilityValue.empty)
                         ? 'Elige ${option.kind.yesLabel} o ${option.kind.noLabel}.'
                         : null,
                   ),
@@ -249,5 +251,5 @@ class _StudentAccessibilityScreenState
     );
   }
 
-// endregion
+  // endregion
 }

@@ -1,26 +1,43 @@
 import 'package:flutter/foundation.dart';
+
 import '../api/api_client.dart';
 
+/// Actividad de un alumno o de una clase, con sus pictogramas y fechas.
 class Activity implements Comparable<Activity> {
+  /// Id separador entre los pictogramas del título y los de la descripción.
   static const pictoSeparator = 0;
+  /// Prefijo que marca una descripción como tarea de centro.
   static const centerTaskPrefix = '[CENTRO]';
 
+  /// Identificador interno de la actividad.
   final int id;
+  /// Título visible de la actividad.
   final String title;
+  /// Pictogramas que acompañan al título, en orden.
   final List<int> titlePictos;
+  /// Descripción opcional de la actividad.
   final String description;
+  /// Pictogramas que acompañan a la descripción, en orden.
   final List<int> descriptionPictos;
+  /// Día de inicio de la actividad (sin hora).
   final DateTime startDate;
+  /// Día de fin de la actividad (sin hora).
   final DateTime endDate;
+  /// Hora de inicio en formato `HH:MM`.
   final String start;
+  /// Hora de fin en formato `HH:MM`.
   final String end;
+  /// Indica si la actividad está completada.
   final bool done;
+  /// Identificador de la clase si la actividad pertenece a una clase.
   final int? classId;
+  /// Indica si la actividad es una tarea de centro.
   final bool isCenterTask;
 
-  // Plan B asignado por un tutor (null = sin plan B).
+  /// Plan B asignado por un tutor (null = sin plan B).
   final int? planId;
 
+  /// Crea una actividad con todos sus datos.
   const Activity({
     required this.id,
     this.title = '',
@@ -37,30 +54,38 @@ class Activity implements Comparable<Activity> {
     this.planId,
   });
 
+  /// Indica si la actividad pertenece a una clase.
   bool get isClassTask => classId != null;
 
+  /// Indica si es la tarea de centro correspondiente al comedor.
   bool get isDiningRoomTask =>
       isCenterTask && title.toLowerCase().trim() == 'comedor';
 
+  /// Título alternativo: usa la descripción o "Actividad" si falta el título.
   String get displayTitle {
     if (title.isNotEmpty) return title;
     if (description.isNotEmpty) return description;
     return 'Actividad';
   }
 
+  /// Indica si la actividad empieza y termina el mismo día.
   bool get isSingleDay => startDate == endDate;
 
+  /// Fecha legible de la actividad, con rango si dura varios días.
   String get dateLabel => isSingleDay
       ? ApiClient.formatDate(startDate)
       : '${ApiClient.formatDate(startDate)} - ${ApiClient.formatDate(endDate)}';
 
+  /// Comprueba si la actividad ocurre en el día indicado.
   bool occursOn(DateTime day) {
     final d = DateTime(day.year, day.month, day.day);
     return !d.isBefore(startDate) && !d.isAfter(endDate);
   }
 
+  /// Rango horario de la actividad para mostrar en pantalla.
   String get timeRange => '${_short(start)} - ${_short(end)}';
 
+  /// Crea una actividad a partir del JSON que devuelve la API.
   factory Activity.fromJson(Map<String, dynamic> json) {
     var rawText = (json['descripcion'] as String?) ?? '';
     var isCenter = false;
@@ -79,8 +104,7 @@ class Activity implements Comparable<Activity> {
     final ids = _parseIds(json['pictogramas']);
     final sep = ids.indexOf(pictoSeparator);
     final titlePictos = sep == -1 ? ids : ids.sublist(0, sep);
-    final descriptionPictos =
-    sep == -1 ? const <int>[] : ids.sublist(sep + 1);
+    final descriptionPictos = sep == -1 ? const <int>[] : ids.sublist(sep + 1);
 
     final startAt = _parseDateTime(json['fecha_inicio'] as String);
     final endAt = _parseDateTime(json['fecha_fin'] as String);
@@ -102,17 +126,19 @@ class Activity implements Comparable<Activity> {
     );
   }
 
+  /// Codifica título y descripción en el texto único que guarda la API.
   static String encodeText(
-      String title,
-      String description, {
-        bool isCenterTask = false,
-      }) {
+    String title,
+    String description, {
+    bool isCenterTask = false,
+  }) {
     final t = title.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
     final d = description.trim();
     final body = d.isEmpty ? t : '$t\n$d';
     return isCenterTask ? '$centerTaskPrefix\n$body' : body;
   }
 
+  /// Une los pictogramas de título y descripción separados por `pictoSeparator`.
   static List<int> encodePictos(List<int> title, List<int> description) {
     if (description.isEmpty) return title;
     return [...title, pictoSeparator, ...description];
@@ -169,6 +195,7 @@ class Activity implements Comparable<Activity> {
     return time.length > 5 ? time.substring(0, 5) : time;
   }
 
+  /// Devuelve una copia de la actividad cambiando solo los campos indicados.
   Activity copyWith({bool? done, int? classId, bool? isCenterTask}) {
     return Activity(
       id: id,

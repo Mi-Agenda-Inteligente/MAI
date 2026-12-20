@@ -19,8 +19,8 @@ impl Backend {
     /// Durante el arranque, el backend se crea con el pool que comparte la
     /// aplicación y se entrega a la capa de autenticación:
     ///
-    /// ```text
-    /// # async fn run() -> Result<(), api::db::DbError> {
+    /// ```no_run
+    /// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
     /// let pool = api::db::connect().await?;
     /// let backend = api::auth::backend::Backend::new(pool);
     /// let _ = backend;

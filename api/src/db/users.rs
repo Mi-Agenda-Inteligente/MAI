@@ -1,3 +1,5 @@
+//! Repositorio de usuarios, roles y opciones asociadas.
+
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use thiserror::Error;
 use uuid::Uuid;
@@ -8,64 +10,99 @@ use crate::auth::UserRole;
 /// Usuario con los datos que necesita la administración.
 #[derive(Debug)]
 pub struct UserRecord {
+    /// Identificador del usuario.
     pub id: String,
+    /// Nombre de usuario.
     pub username: String,
+    /// Rol asignado al usuario.
     pub role: UserRole,
+    /// Nombres de las clases a las que pertenece.
     pub classes: Vec<String>,
 }
 
+/// Detalle completo de un usuario, incluyendo foto y opciones de alumno.
 #[derive(Debug)]
 pub struct UserDetailRecord {
+    /// Identificador del usuario.
     pub id: String,
+    /// Nombre de usuario.
     pub username: String,
+    /// Rol asignado al usuario.
     pub role: UserRole,
+    /// Foto de perfil cifrada, si existe.
     pub foto: Option<Vec<u8>>,
+    /// Nombres de las clases a las que pertenece.
     pub classes: Vec<String>,
+    /// Opciones de accesibilidad si el usuario es alumno.
     pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    /// Opciones de personalización si el usuario es alumno.
     pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
+/// Errores generales del repositorio de usuarios.
 #[derive(Debug, Error)]
 pub enum AdminDbError {
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
+    /// Falló una operación auxiliar del repositorio de clases.
     #[error(transparent)]
     Classes(#[from] super::classes::ClassDbError),
+    /// El usuario tiene un rol que no está contemplado.
     #[error("rol desconocido para el usuario {user_id}")]
-    UnknownRole { user_id: String },
+    UnknownRole {
+        /// Identificador del usuario con rol desconocido.
+        user_id: String,
+    },
 }
 
+/// Errores al cambiar el rol de un usuario.
 #[derive(Debug, Error)]
 pub enum UpdateRoleError {
+    /// El cambio dejaría el sistema sin ningún administrador.
     #[error("no se puede eliminar el último administrador")]
     LastAdministrator,
+    /// El usuario indicado no existe.
     #[error("usuario no encontrado")]
     UserNotFound,
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
+/// Errores al eliminar un usuario.
 #[derive(Debug, Error)]
 pub enum DeleteUserError {
+    /// El borrado eliminaría el último administrador del sistema.
     #[error("no se puede eliminar el último administrador")]
     LastAdministrator,
+    /// El usuario indicado no existe.
     #[error("usuario no encontrado")]
     UserNotFound,
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
 /// Datos necesarios para crear un usuario con todas sus opciones.
 pub struct NewUserWithOptions<'a> {
+    /// Nombre de usuario.
     pub username: &'a str,
+    /// Hash Argon2 de la contraseña.
     pub password_hash: &'a str,
+    /// Foto de perfil cifrada, si existe.
     pub encrypted_photo: Option<Vec<u8>>,
+    /// Rol que se asignará al usuario.
     pub role: UserRole,
+    /// Tutor al que se asignará el alumno, si procede.
     pub tutor_id: Option<&'a str>,
+    /// Opciones de accesibilidad iniciales para un alumno.
     pub opciones_accesibilidad: Option<OpcionesAccesibilidad>,
+    /// Opciones de personalización iniciales para un alumno.
     pub opciones_personalizacion: Option<OpcionesPersonalizacion>,
 }
 
+/// Crea un usuario con su rol y, opcionalmente, foto y opciones de accesibilidad.
 pub async fn create_user(
     pool: &SqlitePool,
     username: &str,
@@ -90,6 +127,7 @@ pub async fn create_user(
     .await
 }
 
+/// Crea un usuario con todas sus opciones en una sola transacción.
 pub async fn create_user_with_options(
     pool: &SqlitePool,
     user: NewUserWithOptions<'_>,
@@ -286,6 +324,7 @@ pub async fn get_users(
         .collect()
 }
 
+/// Obtiene el detalle completo de un usuario por su identificador.
 pub async fn get_user(
     pool: &SqlitePool,
     id: &str,
@@ -423,6 +462,7 @@ pub async fn get_user(
     Ok(Some(user))
 }
 
+/// Actualiza los datos básicos y opciones de accesibilidad de un usuario.
 pub async fn update_user(
     pool: &SqlitePool,
     id: &str,
@@ -443,6 +483,7 @@ pub async fn update_user(
     .await
 }
 
+/// Actualiza los datos y todas las opciones de un usuario en una transacción.
 pub async fn update_user_with_options(
     pool: &SqlitePool,
     id: &str,
@@ -579,6 +620,7 @@ pub async fn update_user_with_options(
     Ok(())
 }
 
+/// Actualiza el hash de la contraseña de un usuario.
 pub async fn update_password(
     pool: &SqlitePool,
     id: &str,
@@ -592,6 +634,7 @@ pub async fn update_password(
     Ok(())
 }
 
+/// Cambia el rol de un usuario respetando la protección del último administrador.
 pub async fn update_role(
     pool: &SqlitePool,
     id: &str,

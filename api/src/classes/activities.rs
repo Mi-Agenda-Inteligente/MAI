@@ -255,6 +255,7 @@ fn map_class_error(_error: class_repository::ClassDbError) -> StatusCode {
     StatusCode::INTERNAL_SERVER_ERROR
 }
 
+/// Construye el router de actividades de clases.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_class_activities, create_class_activity))

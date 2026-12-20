@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../models/app_user.dart';
@@ -10,9 +11,12 @@ import '../widgets/back_button.dart';
 import 'activities_screen.dart';
 import 'activity_form_screen.dart';
 
+/// Pantalla de una clase vista por su profesor: alumnos, actividades y acceso a sus alumnos tutorizados.
 class TeacherClassScreen extends StatefulWidget {
+  /// Clase que se muestra, con su id y miembros.
   final SchoolClass schoolClass;
 
+  /// Crea la pantalla de la clase indicada.
   const TeacherClassScreen({super.key, required this.schoolClass});
 
   @override
@@ -51,20 +55,22 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
       List<AppUser> allInClass;
       if (classId != null) {
         final rawMembers = await api.getClassStudents(classId);
-        allInClass = rawMembers
-            .map(
-              (m) => AppUser(
-            id: m['id'] as String,
-            username: m['username'] as String,
-            role: UserRole.student,
-            classes: [_className],
-          ),
-        )
-            .toList()
-          ..sort(
-                (a, b) =>
-                a.username.toLowerCase().compareTo(b.username.toLowerCase()),
-          );
+        allInClass =
+            rawMembers
+                .map(
+                  (m) => AppUser(
+                    id: m['id'] as String,
+                    username: m['username'] as String,
+                    role: UserRole.student,
+                    classes: [_className],
+                  ),
+                )
+                .toList()
+              ..sort(
+                (a, b) => a.username.toLowerCase().compareTo(
+                  b.username.toLowerCase(),
+                ),
+              );
       } else {
         allInClass = widget.schoolClass.students;
       }
@@ -132,7 +138,7 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
         title: const Text('Eliminar tarea de clase'),
         content: Text(
           '¿Seguro que quieres eliminar "${activity.displayTitle}"? '
-              'Desaparecerá de la agenda de todos los alumnos de $_className.',
+          'Desaparecerá de la agenda de todos los alumnos de $_className.',
         ),
         actions: [
           TextButton(
@@ -256,9 +262,9 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
               text: text,
               onTap: _tutoredIds.contains(student.id)
                   ? () => context.go(
-                '/tutor/students/${student.id}/activities',
-                extra: student.username,
-              )
+                      '/tutor/students/${student.id}/activities',
+                      extra: student.username,
+                    )
                   : null,
             ),
             const SizedBox(height: 12),
@@ -272,14 +278,12 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
           children: [
             Semantics(
               header: true,
-              child: Text(
-                'Tareas de $_className',
-                style: text.headlineMedium,
-              ),
+              child: Text('Tareas de $_className', style: text.headlineMedium),
             ),
             FilledButton.icon(
-              onPressed:
-              widget.schoolClass.id == null ? null : _addClassActivity,
+              onPressed: widget.schoolClass.id == null
+                  ? null
+                  : _addClassActivity,
               icon: const Icon(Icons.add),
               label: const Text('Añadir tarea'),
             ),
@@ -287,10 +291,7 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
         ),
         const SizedBox(height: 24),
         if (_activities.isEmpty)
-          Text(
-            'Todavía no hay tareas en esta clase.',
-            style: text.titleMedium,
-          )
+          Text('Todavía no hay tareas en esta clase.', style: text.titleMedium)
         else
           for (final activity in _activities) ...[
             Stack(
@@ -357,9 +358,7 @@ class _ClassStudentTile extends StatelessWidget {
           children: [
             Icon(Icons.person_outline, color: scheme.primary),
             const SizedBox(width: 12),
-            Expanded(
-              child: Text(student.username, style: text.titleMedium),
-            ),
+            Expanded(child: Text(student.username, style: text.titleMedium)),
             if (isTutored) ...[
               Text(
                 'Tutorizado',

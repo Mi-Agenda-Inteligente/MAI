@@ -1,3 +1,5 @@
+//! Manejadores HTTP de alumnos y asignaciones a tutores.
+
 use axum::{Json, extract::State, http::StatusCode};
 use axum_login::AuthSession;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -87,6 +89,7 @@ pub async fn assign_alum(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Construye el router de alumnos y asignaciones a tutores.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_alum))

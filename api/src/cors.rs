@@ -87,3 +87,57 @@ fn parse_origins(configuration: &str) -> Result<AllowOrigin, CorsError> {
 
     Ok(AllowOrigin::list(origins))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_multiple_origins_ignoring_whitespace_and_trailing_slash() {
+        let origins = parse_origins(
+            "https://app.example.com, https://otro.example.com/ , http://localhost:8080",
+        );
+
+        assert!(origins.is_ok());
+    }
+
+    #[test]
+    fn ignores_empty_entries() {
+        assert!(parse_origins(" , https://app.example.com ,, ").is_ok());
+        assert!(parse_origins(",,").is_ok());
+    }
+
+    #[test]
+    fn rejects_invalid_uri() {
+        let error = parse_origins("http://exa mple.com").expect_err("invalid uri");
+
+        assert!(matches!(
+            error,
+            CorsError::InvalidOrigin { origin } if origin == "http://exa mple.com"
+        ));
+    }
+
+    #[test]
+    fn rejects_origins_without_scheme_or_host() {
+        for origin in ["example.com", "localhost:8080"] {
+            let error = parse_origins(origin).expect_err("missing scheme or host");
+
+            assert!(
+                matches!(error, CorsError::MissingSchemeOrHost { origin: ref value } if value == origin),
+                "unexpected error for {origin}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_origins_that_are_not_valid_uris() {
+        for origin in ["https:///sin-host", "http://exa mple.com"] {
+            let error = parse_origins(origin).expect_err("invalid uri");
+
+            assert!(
+                matches!(error, CorsError::InvalidOrigin { origin: ref value } if value == origin),
+                "unexpected error for {origin}: {error:?}"
+            );
+        }
+    }
+}

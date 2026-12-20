@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
@@ -10,14 +11,15 @@ import 'plan_b_form_screen.dart' show PlanBFormArgs;
 import 'student_accessibility_screen.dart';
 import '../widgets/logout_button.dart';
 
-// Inicio del tutor (profesor o familiar): lista de sus alumnos (con acceso a
-// su agenda/tareas y, si es profesor, a sus opciones de accesibilidad y
-// personalización, HU-36), apartado de planes B y, si es profesor, apartado
-// con sus clases debajo.
-// Cada apartado va dentro de un recuadro con borde.
-// TODO: confirmar con el grupo el diseño definitivo de esta pantalla (no hay
-// prototipo; el aspecto sigue el de las pantallas de administración).
+/// Inicio del tutor (profesor o familiar): lista de sus alumnos (con acceso a
+/// su agenda/tareas y, si es profesor, a sus opciones de accesibilidad y
+/// personalización, HU-36), apartado de planes B y, si es profesor, apartado
+/// con sus clases debajo.
+/// Cada apartado va dentro de un recuadro con borde.
+/// TODO: confirmar con el grupo el diseño definitivo de esta pantalla (no hay
+/// prototipo; el aspecto sigue el de las pantallas de administración).
 class TutorHomeScreen extends StatefulWidget {
+  /// Crea la pantalla de inicio del tutor.
   const TutorHomeScreen({super.key});
 
   @override
@@ -78,24 +80,26 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
           final id = (c['id'] as num).toInt();
           final name = (c['nombre'] as String).trim();
           final rawMembers = await api.getClassStudents(id);
-          final members = rawMembers
-              .map(
-                (m) => AppUser(
-              id: m['id'] as String,
-              username: m['username'] as String,
-              role: UserRole.student,
-              classes: [name],
-            ),
-          )
-              .toList()
-            ..sort(
-                  (a, b) =>
-                  a.username.toLowerCase().compareTo(b.username.toLowerCase()),
-            );
+          final members =
+              rawMembers
+                  .map(
+                    (m) => AppUser(
+                      id: m['id'] as String,
+                      username: m['username'] as String,
+                      role: UserRole.student,
+                      classes: [name],
+                    ),
+                  )
+                  .toList()
+                ..sort(
+                  (a, b) => a.username.toLowerCase().compareTo(
+                    b.username.toLowerCase(),
+                  ),
+                );
           teacherClasses.add(SchoolClass(name, members, id: id));
         }
         teacherClasses.sort(
-              (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
         );
       }
 
@@ -130,10 +134,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
               liveRegion: true,
               child: const Row(
                 children: [
-                  Icon(
-                    Icons.check_circle_outline,
-                    color: Colors.white,
-                  ),
+                  Icon(Icons.check_circle_outline, color: Colors.white),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -251,9 +252,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
         backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        actions: [
-          AppLogoutButton(onPressed: session.logout),
-        ],
+        actions: [AppLogoutButton(onPressed: session.logout)],
       ),
       body: SafeArea(
         child: Align(
@@ -423,7 +422,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
     );
   }
 
-// endregion
+  // endregion
 }
 
 // region Piezas visuales comunes
@@ -578,8 +577,10 @@ class _StudentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Alumno: ${student.username}',
-                        style: text.titleMedium),
+                    Text(
+                      'Alumno: ${student.username}',
+                      style: text.titleMedium,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       student.classes.isEmpty
@@ -647,10 +648,7 @@ class _TeacherClassCard extends StatelessWidget {
   final SchoolClass schoolClass;
   final VoidCallback onTap;
 
-  const _TeacherClassCard({
-    required this.schoolClass,
-    required this.onTap,
-  });
+  const _TeacherClassCard({required this.schoolClass, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
@@ -8,9 +9,10 @@ import 'class_screen.dart';
 import 'center_tasks_screen.dart';
 import 'menu_types_screen.dart';
 
-// Listado de usuarios para la administradora (HU-56).
-// Estilo "SIBW": buscador arriba y lista de tarjetas debajo.
+/// Listado de usuarios para la administradora (HU-56).
+/// Estilo "SIBW": buscador arriba y lista de tarjetas debajo.
 class UsersListScreen extends StatefulWidget {
+  /// Crea el listado de usuarios de administración.
   const UsersListScreen({super.key});
 
   @override
@@ -58,22 +60,20 @@ class _UsersListScreenState extends State<UsersListScreen> {
   }
 
   Future<void> _openMenuTypes() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const MenuTypesScreen()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const MenuTypesScreen()));
   }
 
   Future<void> _openCenterTasks() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const CenterTasksScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const CenterTasksScreen()));
     if (mounted) _load();
   }
 
   Future<void> _openClasses() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ClassesScreen()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const ClassesScreen()));
     if (mounted) _load();
   }
 
@@ -119,9 +119,8 @@ class _UsersListScreenState extends State<UsersListScreen> {
   Future<void> _editUser(AppUser user) async {
     final saved = await context.push<bool>('/admin/users/${user.id}/edit');
     if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cambios guardados')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Cambios guardados')));
       _load();
     }
   }
@@ -145,7 +144,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
           ),
           content: Text(
             'Se borrará la cuenta y todo lo suyo (actividades, tutorías y '
-                'clases). No se puede deshacer.',
+            'clases). No se puede deshacer.',
             style: text.bodyLarge,
           ),
           actionsAlignment: MainAxisAlignment.spaceBetween,
@@ -222,11 +221,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
         .expand((u) => u.classes)
         .where((c) => c.isNotEmpty)
         .toSet();
-    return [
-      ...UserRole.values.map((r) => r.label),
-      'Tutor',
-      ...classes,
-    ];
+    return [...UserRole.values.map((r) => r.label), 'Tutor', ...classes];
   }
 
   // Usuarios que cumplen el buscador y TODOS los filtros elegidos.
@@ -470,7 +465,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
     );
   }
 
-// endregion
+  // endregion
 }
 
 // region Tarjeta de usuario
@@ -500,9 +495,7 @@ class _UserCard extends StatelessWidget {
     final isStudent = user.role == UserRole.student;
 
     // Tamaño de los botones redondos grandes (lápiz y persona).
-    final bigButton = IconButton.styleFrom(
-      minimumSize: const Size(56, 56),
-    );
+    final bigButton = IconButton.styleFrom(minimumSize: const Size(56, 56));
 
     // El Stack apila la X encima de la tarjeta.
     return Stack(

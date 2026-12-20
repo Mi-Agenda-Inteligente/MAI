@@ -2,33 +2,34 @@ import 'package:flutter/material.dart';
 
 // region Modelos y paletas
 
-// Temas de color para personalización ("Tema"). Existen temas normales (colores
-// suaves) y temas específicos para contraste alto (alta legibilidad y bordes
-// bien marcados).
+/// Temas de color para personalización ("Tema"). Existen temas normales (colores
+/// suaves) y temas específicos para contraste alto (alta legibilidad y bordes
+/// bien marcados).
 class AppThemeOption {
-  // Identificador guardado en la API (columna `tema`). No modificar ids ya en
-  // uso para no perder selecciones guardadas.
+  /// Identificador guardado en la API (columna `tema`). No modificar ids ya en
+  /// uso para no perder selecciones guardadas.
   final String id;
 
-  // Nombre visible del tema en pantalla.
+  /// Nombre visible del tema en pantalla.
   final String label;
 
-  // Color base/muestra del tema (se usa en selectores y vistas previas).
+  /// Color base/muestra del tema (se usa en selectores y vistas previas).
   final Color seed;
 
-  // Esquema explícito opcional. Si es null, se construye desde `seed`.
+  /// Esquema explícito opcional. Si es null, se construye desde `seed`.
   final ColorScheme? scheme;
 
-  // Indica si este tema pertenece al conjunto exclusivo de contraste alto.
+  /// Indica si este tema pertenece al conjunto exclusivo de contraste alto.
   final bool highContrastOnly;
 
+  /// Crea una opción de tema con su id, etiqueta y color base.
   const AppThemeOption(
-      this.id,
-      this.label,
-      this.seed, {
-        this.scheme,
-        this.highContrastOnly = false,
-      });
+    this.id,
+    this.label,
+    this.seed, {
+    this.scheme,
+    this.highContrastOnly = false,
+  });
 }
 
 ColorScheme _pikminScheme({
@@ -104,7 +105,7 @@ ColorScheme _highContrastScheme({
   );
 }
 
-// Temas normales (cuando contraste_alto es false).
+/// Temas normales (cuando contraste_alto es false).
 const appThemes = [
   AppThemeOption('azul', 'Azul', Color(0xFF1B5DA8)),
   AppThemeOption('verde', 'Verde', Color(0xFF236B38)),
@@ -114,9 +115,9 @@ const appThemes = [
   AppThemeOption('menta', 'Menta', Color(0xFF136966)),
 ];
 
-// Temas exclusivos para contraste alto (solo se muestran cuando contraste_alto
-// está activado). Cada uno mantiene su color de identidad con fondos claros y
-// bordes en negro puro para máxima legibilidad.
+/// Temas exclusivos para contraste alto (solo se muestran cuando contraste_alto
+/// está activado). Cada uno mantiene su color de identidad con fondos claros y
+/// bordes en negro puro para máxima legibilidad.
 final highContrastThemes = [
   AppThemeOption(
     'hc_azul',
@@ -256,12 +257,16 @@ final Map<String, ColorScheme> _customSchemes = {
   ),
 };
 
-// Lista de temas disponible según si contraste_alto está activado o no.
+/// Lista de temas disponible según si contraste_alto está activado o no.
 List<AppThemeOption> themesForMode({required bool highContrast}) {
   return highContrast ? highContrastThemes : appThemes;
 }
 
-ColorScheme schemeForTheme(AppThemeOption option, {required bool highContrast}) {
+/// Resuelve el esquema de color de un tema según el modo de contraste.
+ColorScheme schemeForTheme(
+  AppThemeOption option, {
+  required bool highContrast,
+}) {
   if (highContrast) {
     if (option.scheme != null) return option.scheme!;
     final hcMatch = highContrastThemes.where((t) => t.id == option.id);
@@ -280,20 +285,20 @@ ColorScheme schemeForTheme(AppThemeOption option, {required bool highContrast}) 
       ColorScheme.fromSeed(seedColor: option.seed);
 }
 
-// Tema por defecto según el modo (normal o contraste alto).
+/// Tema por defecto según el modo (normal o contraste alto).
 AppThemeOption defaultThemeForMode({required bool highContrast}) {
   return highContrast ? highContrastThemes.first : appThemes.first;
 }
 
-// Tema normal por defecto.
+/// Tema normal por defecto.
 final defaultAppTheme = appThemes.first;
 
-// Busca un tema por su id. Si es null o no pertenece al modo actual, devuelve
-// el tema por defecto correspondiente para no romper la selección.
+/// Busca un tema por su id. Si es null o no pertenece al modo actual, devuelve
+/// el tema por defecto correspondiente para no romper la selección.
 AppThemeOption themeById(String? id, {bool highContrast = false}) {
   final pool = themesForMode(highContrast: highContrast);
   return pool.firstWhere(
-        (t) => t.id == id,
+    (t) => t.id == id,
     orElse: () => defaultThemeForMode(highContrast: highContrast),
   );
 }

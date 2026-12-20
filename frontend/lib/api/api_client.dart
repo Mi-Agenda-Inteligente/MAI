@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
 import '../models/accessibility_personalization_options.dart';
 
 // region Errores
@@ -14,6 +16,7 @@ class ApiException implements Exception {
   /// Código HTTP de la respuesta (null si no llegó a haber respuesta).
   final int? statusCode;
 
+  /// Crea la excepción con el mensaje visible y, si se conoce, el código HTTP.
   ApiException(this.message, {this.statusCode});
 
   /// La sesión ya no vale (token caducado o inválido).
@@ -25,6 +28,7 @@ class ApiException implements Exception {
 
 // endregion
 
+/// Cliente HTTP de la API de MAI. Mantiene el token en memoria y traduce las respuestas a mapas JSON.
 class ApiClient {
   // region Configuración
 
@@ -32,12 +36,14 @@ class ApiClient {
   // Móvil físico: http://IP-DE-TU-PC:3000
   // Escritorio, iOS simulator y web: http://localhost:3000
 
-  //static const baseUrl = 'http://localhost:3000';
-  static const baseUrl = 'http://192.168.1.131:3000';
+  /// URL base del backend usada por la aplicación.
+  static const baseUrl = 'http://localhost:3000';
+  //static const baseUrl = 'http://192.168.1.128:3000';
 
   /// Cliente HTTP usado para todas las peticiones. Se puede inyectar en tests.
   final http.Client _client;
 
+  /// Crea un cliente HTTP; permite inyectar un `http.Client` en pruebas.
   ApiClient({http.Client? client}) : _client = client ?? http.Client();
 
   /// Token de la sesión actual. Solo vive en memoria: al cerrar la app se pierde.
@@ -59,7 +65,7 @@ class ApiClient {
   /// POST /auth/login. Guarda el token y devuelve la respuesta.
   Future<Map<String, dynamic>> login(String username, String password) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/auth/login'),
         headers: _headers,
         body: jsonEncode({'username': username, 'password': password}),
@@ -89,7 +95,8 @@ class ApiClient {
   Future<void> logout() async {
     try {
       await _send(
-            () => _client.post(Uri.parse('$baseUrl/auth/logout'), headers: _headers),
+        () =>
+            _client.post(Uri.parse('$baseUrl/auth/logout'), headers: _headers),
       );
     } on ApiException {
       // Si no hay conexión, igualmente cerramos la sesión en la app.
@@ -117,9 +124,8 @@ class ApiClient {
       if (username != null && username.isNotEmpty) 'username': username,
       if (role != null) 'role': role,
     };
-    final uri = Uri.parse(
-      '$baseUrl/users',
-    ).replace(queryParameters: params.isEmpty ? null : params);
+    final uri = Uri.parse('$baseUrl/users')
+        .replace(queryParameters: params.isEmpty ? null : params);
 
     final res = await _send(() => _client.get(uri, headers: _headers));
     _check(res);
@@ -148,7 +154,7 @@ class ApiClient {
     Map<String, dynamic>? accessibilityOptions,
   }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/users'),
         headers: _headers,
         body: jsonEncode({
@@ -182,7 +188,7 @@ class ApiClient {
   /// las clases que tuviera con el rol anterior y no le asigna ninguna.
   Future<void> changeRole(String id, String role) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/users/$id/role'),
         headers: _headers,
         body: jsonEncode({'role': role}),
@@ -206,13 +212,13 @@ class ApiClient {
   /// `opciones_personalizacion` (ver `_optionsFields`) y solo tiene sentido si
   /// el usuario ya es alumno.
   Future<void> updateUser(
-      String id, {
-        String? username,
-        String? foto,
-        Map<String, dynamic>? accessibilityOptions,
-      }) async {
+    String id, {
+    String? username,
+    String? foto,
+    Map<String, dynamic>? accessibilityOptions,
+  }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/users/$id'),
         headers: _headers,
         body: jsonEncode({
@@ -231,7 +237,7 @@ class ApiClient {
   /// administrador. 404: el usuario ya no existe.
   Future<void> deleteUser(String id) async {
     final res = await _send(
-          () => _client.delete(Uri.parse('$baseUrl/users/$id'), headers: _headers),
+      () => _client.delete(Uri.parse('$baseUrl/users/$id'), headers: _headers),
     );
     if (res.statusCode == 409) {
       throw ApiException(
@@ -240,22 +246,19 @@ class ApiClient {
       );
     }
     if (res.statusCode == 404) {
-      throw ApiException(
-        'Ese usuario ya no existe.',
-        statusCode: 404,
-      );
+      throw ApiException('Ese usuario ya no existe.', statusCode: 404);
     }
     _check(res);
   }
 
   /// POST /users/{id}/password. `currentPassword` solo si la API lo pide.
   Future<void> changePassword(
-      String id, {
-        required String newPassword,
-        String? currentPassword,
-      }) async {
+    String id, {
+    required String newPassword,
+    String? currentPassword,
+  }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/users/$id/password'),
         headers: _headers,
         body: jsonEncode({
@@ -278,20 +281,20 @@ class ApiClient {
 
   // region Clases
 
-  /// GET /class -> [{ id, nombre }]. Todas las clases, tengan alumnos o no.
+  /// GET /class -> `[{ id, nombre }]`. Todas las clases, tengan alumnos o no.
   Future<List<Map<String, dynamic>>> getClasses() async {
     final res = await _send(
-          () => _client.get(Uri.parse('$baseUrl/class'), headers: _headers),
+      () => _client.get(Uri.parse('$baseUrl/class'), headers: _headers),
     );
     _check(res);
     final list = jsonDecode(res.body) as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
   }
 
-  /// GET /class/{id}/alum -> [{ id, username }]. Alumnos asignados a la clase.
+  /// GET /class/{id}/alum -> `[{ id, username }]`. Alumnos asignados a la clase.
   Future<List> getClassStudents(int classId) async {
     final res = await _send(
-          () => _client.get(
+      () => _client.get(
         Uri.parse('$baseUrl/class/$classId/alum'),
         headers: _headers,
       ),
@@ -300,10 +303,10 @@ class ApiClient {
     return jsonDecode(res.body) as List;
   }
 
-  /// GET /class/{id}/prof -> [{ id, username }]. Profesores asignados a la clase.
+  /// GET /class/{id}/prof -> `[{ id, username }]`. Profesores asignados a la clase.
   Future<List> getClassProfessors(int classId) async {
     final res = await _send(
-          () => _client.get(
+      () => _client.get(
         Uri.parse('$baseUrl/class/$classId/prof'),
         headers: _headers,
       ),
@@ -317,7 +320,7 @@ class ApiClient {
   /// obtiene después recargando GET /class.
   Future<void> createClass(String nombre) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/class'),
         headers: _headers,
         body: jsonEncode({'nombre': nombre}),
@@ -344,7 +347,7 @@ class ApiClient {
   /// Solo la administradora puede hacerlo (403 si no).
   Future<void> addUserToClass(String userId, int classId) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/users/$userId/classes/$classId'),
         headers: _headers,
       ),
@@ -355,7 +358,7 @@ class ApiClient {
   /// DELETE /users/{userId}/classes/{classId}. Quita a un usuario de una clase.
   Future<void> removeUserFromClass(String userId, int classId) async {
     final res = await _send(
-          () => _client.delete(
+      () => _client.delete(
         Uri.parse('$baseUrl/users/$userId/classes/$classId'),
         headers: _headers,
       ),
@@ -383,7 +386,7 @@ class ApiClient {
   /// GET /users). Da 403 si quien pregunta no es tutor.
   Future<List<Map<String, dynamic>>> getStudents() async {
     final res = await _send(
-          () => _client.get(Uri.parse('$baseUrl/alum'), headers: _headers),
+      () => _client.get(Uri.parse('$baseUrl/alum'), headers: _headers),
     );
     _check(res);
     final list = jsonDecode(res.body) as List<dynamic>;
@@ -397,7 +400,7 @@ class ApiClient {
     required String tutorId,
   }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/alum'),
         headers: _headers,
         body: jsonEncode({'student_id': studentId, 'tutor_id': tutorId}),
@@ -448,7 +451,7 @@ class ApiClient {
   /// GET /alum/{id}/act. Actividades de un alumno.
   Future<List<Map<String, dynamic>>> getActivities(String studentId) async {
     final res = await _send(
-          () => _client.get(
+      () => _client.get(
         Uri.parse('$baseUrl/alum/$studentId/act'),
         headers: _headers,
       ),
@@ -469,19 +472,19 @@ class ApiClient {
   /// el formato de la API (ver formatApiDateTime). `pictogramas` son ids de
   /// ARASAAC.
   Future<Map<String, dynamic>> createActivity(
-      String studentId, {
-        required List<int> pictogramas,
-        required String start,
-        required String end,
-        String? description,
-        String? tipo, // <-- AÑADIR ESTA LÍNEA
-        // Plan B de la actividad. Solo se envía si `includePlanB` es true
-        // (formulario del tutor); `planId` null quita el plan B.
-        int? planId,
-        bool includePlanB = false,
-      }) async {
+    String studentId, {
+    required List<int> pictogramas,
+    required String start,
+    required String end,
+    String? description,
+    String? tipo, // <-- AÑADIR ESTA LÍNEA
+    // Plan B de la actividad. Solo se envía si `includePlanB` es true
+    // (formulario del tutor); `planId` null quita el plan B.
+    int? planId,
+    bool includePlanB = false,
+  }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/alum/$studentId/act'),
         headers: _headers,
         body: jsonEncode(
@@ -504,18 +507,18 @@ class ApiClient {
   /// POST /alum/{id}/act/{idAct}. Modifica una actividad y devuelve la
   /// actividad ya actualizada.
   Future<Map<String, dynamic>> updateActivity(
-      String studentId,
-      int activityId, {
-        required List<int> pictogramas,
-        required String start,
-        required String end,
-        String? description,
-        // Ver createActivity.
-        int? planId,
-        bool includePlanB = false,
-      }) async {
+    String studentId,
+    int activityId, {
+    required List<int> pictogramas,
+    required String start,
+    required String end,
+    String? description,
+    // Ver createActivity.
+    int? planId,
+    bool includePlanB = false,
+  }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/alum/$studentId/act/$activityId'),
         headers: _headers,
         body: jsonEncode(
@@ -539,12 +542,12 @@ class ApiClient {
   /// actualizada (HU-23). Puede hacerlo el propio alumno (aunque no tenga
   /// activada la independencia) o sus tutores.
   Future<Map<String, dynamic>> setActivityCompletion(
-      String studentId,
-      int activityId, {
-        required bool done,
-      }) async {
+    String studentId,
+    int activityId, {
+    required bool done,
+  }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/alum/$studentId/act/$activityId/completa'),
         headers: _headers,
         body: jsonEncode({'completa': done}),
@@ -558,7 +561,7 @@ class ApiClient {
   /// cuerpo, así que no hay nada que leer: solo se comprueba que no falle.
   Future<void> deleteActivity(String studentId, int activityId) async {
     final res = await _send(
-          () => _client.delete(
+      () => _client.delete(
         Uri.parse('$baseUrl/alum/$studentId/act/$activityId'),
         headers: _headers,
       ),
@@ -569,14 +572,14 @@ class ApiClient {
   /// Cuerpo común de crear y modificar (ActivityRequest). Los nombres de los
   /// campos son los de la API.
   Map<String, dynamic> _activityBody(
-      List<int> pictogramas,
-      String start,
-      String end,
-      String? description, {
-        String? tipo, // <-- AÑADIR ESTA LÍNEA
-        int? planId,
-        bool includePlanB = false,
-      }) {
+    List<int> pictogramas,
+    String start,
+    String end,
+    String? description, {
+    String? tipo, // <-- AÑADIR ESTA LÍNEA
+    int? planId,
+    bool includePlanB = false,
+  }) {
     final normalizedTipo = tipo?.trim().toLowerCase(); // <-- AÑADIR ESTA LÍNEA
     return {
       // Se envía siempre, aunque esté vacía, para que al editar se puedan
@@ -589,16 +592,17 @@ class ApiClient {
       if (description != null && description.isNotEmpty)
         'descripcion': description,
       if (normalizedTipo != null && normalizedTipo.isNotEmpty) // <-- AÑADIR
-        'tipo': normalizedTipo,                                // <-- AÑADIR
+        'tipo': normalizedTipo, // <-- AÑADIR
       // Plan B (planb_id): si no se envía, la API conserva el que tenía.
       // Con null explícito se quita.
       if (includePlanB) 'planb_id': planId,
     };
   }
+
   /// GET /class/{id}/act. Actividades asignadas a una clase.
   Future<List> getClassActivities(int classId) async {
     final res = await _send(
-          () => _client.get(
+      () => _client.get(
         Uri.parse('$baseUrl/class/$classId/act'),
         headers: _headers,
       ),
@@ -609,14 +613,14 @@ class ApiClient {
 
   /// POST /class/{id}/act. Crea una actividad para toda la clase.
   Future createClassActivity(
-      int classId, {
-        required List<int> pictogramas,
-        required String start,
-        required String end,
-        String? description,
-      }) async {
+    int classId, {
+    required List<int> pictogramas,
+    required String start,
+    required String end,
+    String? description,
+  }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/class/$classId/act'),
         headers: _headers,
         body: jsonEncode(_activityBody(pictogramas, start, end, description)),
@@ -628,15 +632,15 @@ class ApiClient {
 
   /// POST /class/{id}/act/{idAct}. Modifica una actividad de la clase.
   Future updateClassActivity(
-      int classId,
-      int activityId, {
-        required List<int> pictogramas,
-        required String start,
-        required String end,
-        String? description,
-      }) async {
+    int classId,
+    int activityId, {
+    required List<int> pictogramas,
+    required String start,
+    required String end,
+    String? description,
+  }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/class/$classId/act/$activityId'),
         headers: _headers,
         body: jsonEncode(_activityBody(pictogramas, start, end, description)),
@@ -649,7 +653,7 @@ class ApiClient {
   /// DELETE /class/{id}/act/{idAct}. Elimina una actividad de la clase.
   Future<void> deleteClassActivity(int classId, int activityId) async {
     final res = await _send(
-          () => _client.delete(
+      () => _client.delete(
         Uri.parse('$baseUrl/class/$classId/act/$activityId'),
         headers: _headers,
       ),
@@ -661,11 +665,11 @@ class ApiClient {
 
   // region Planes B
 
-  /// GET /act/planb -> [{ id, nombre, descripcion, pictogramas }]. Solo los
+  /// GET /act/planb -> `[{ id, nombre, descripcion, pictogramas }]`. Solo los
   /// planes B del tutor que ha iniciado sesión.
   Future<List<Map<String, dynamic>>> getPlansB() async {
     final res = await _send(
-          () => _client.get(Uri.parse('$baseUrl/act/planb'), headers: _headers),
+      () => _client.get(Uri.parse('$baseUrl/act/planb'), headers: _headers),
     );
     _check(res);
     final list = jsonDecode(res.body) as List<dynamic>;
@@ -687,7 +691,7 @@ class ApiClient {
     required List<int> pictogramas,
   }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/act/planb'),
         headers: _headers,
         body: jsonEncode(_planBBody(nombre, descripcion, pictogramas)),
@@ -700,13 +704,13 @@ class ApiClient {
   /// POST /act/planb/{id}. Modifica un plan B propio y devuelve el plan ya
   /// actualizado.
   Future<Map<String, dynamic>> updatePlanB(
-      int id, {
-        required String nombre,
-        required String descripcion,
-        required List<int> pictogramas,
-      }) async {
+    int id, {
+    required String nombre,
+    required String descripcion,
+    required List<int> pictogramas,
+  }) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/act/planb/$id'),
         headers: _headers,
         body: jsonEncode(_planBBody(nombre, descripcion, pictogramas)),
@@ -720,17 +724,20 @@ class ApiClient {
   /// actividades que lo usaban se conservan, pero sin plan B.
   Future<void> deletePlanB(int id) async {
     final res = await _send(
-          () => _client.delete(Uri.parse('$baseUrl/act/planb/$id'), headers: _headers),
+      () => _client.delete(
+        Uri.parse('$baseUrl/act/planb/$id'),
+        headers: _headers,
+      ),
     );
     _check(res);
   }
 
   /// Cuerpo común de crear y modificar (PlanBRequest).
   Map<String, dynamic> _planBBody(
-      String nombre,
-      String descripcion,
-      List<int> pictogramas,
-      ) {
+    String nombre,
+    String descripcion,
+    List<int> pictogramas,
+  ) {
     return {
       'nombre': nombre.trim(),
       'descripcion': descripcion.trim(),
@@ -754,11 +761,11 @@ class ApiClient {
 
   // region Comedor
 
-  /// GET /act/comedor?clase={classId} -> [{ id_alum, id_menu, alias }]
+  /// GET /act/comedor?clase={classId} -> `[{ id_alum, id_menu, alias }]`
   Future<List> getComedorMenus({int? classId}) async {
-    final uri = Uri.parse('$baseUrl/act/comedor').replace(
-      queryParameters: classId != null ? {'clase': '$classId'} : null,
-    );
+    final uri = Uri.parse(
+      '$baseUrl/act/comedor',
+    ).replace(queryParameters: classId != null ? {'clase': '$classId'} : null);
     final res = await _send(() => _client.get(uri, headers: _headers));
     _check(res);
     return jsonDecode(res.body) as List;
@@ -767,7 +774,7 @@ class ApiClient {
   /// POST /act/comedor/{id_alum} -> asigna o actualiza el tipo de menú.
   Future<void> assignComedorMenu(String studentId, String menuId) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/act/comedor/${Uri.encodeComponent(studentId)}'),
         headers: _headers,
         body: jsonEncode({'id_menu': menuId.trim()}),
@@ -780,13 +787,11 @@ class ApiClient {
 
   // region Tipos de menú
 
-  /// GET /act/menu/types -> [{ id }]
+  /// GET /act/menu/types -> `[{ id }]`
   Future<List> getMenuTypes() async {
     final res = await _send(
-          () => _client.get(
-        Uri.parse('$baseUrl/act/menu/types'),
-        headers: _headers,
-      ),
+      () =>
+          _client.get(Uri.parse('$baseUrl/act/menu/types'), headers: _headers),
     );
     _check(res);
     final list = jsonDecode(res.body) as List;
@@ -800,7 +805,7 @@ class ApiClient {
   /// POST /act/menu/types -> crea un tipo de menú con identificador [id].
   Future<void> createMenuType(String id) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/act/menu/types'),
         headers: _headers,
         body: jsonEncode({'id': id.trim()}),
@@ -824,7 +829,7 @@ class ApiClient {
   /// POST /act/menu/types/{id} -> renombra un tipo de menú.
   Future<void> renameMenuType(String oldId, String newId) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/act/menu/types/${Uri.encodeComponent(oldId)}'),
         headers: _headers,
         body: jsonEncode({'id': newId.trim()}),
@@ -848,7 +853,7 @@ class ApiClient {
   /// DELETE /act/menu/types/{id} -> elimina un tipo de menú si no está en uso.
   Future<void> deleteMenuType(String id) async {
     final res = await _send(
-          () => _client.delete(
+      () => _client.delete(
         Uri.parse('$baseUrl/act/menu/types/${Uri.encodeComponent(id)}'),
         headers: _headers,
       ),
@@ -866,11 +871,11 @@ class ApiClient {
 
   // region Reparto de menús
 
-  /// GET /act/menu?clase={classId} -> [{ id_alum, alias, entregado }]
+  /// GET /act/menu?clase={classId} -> `[{ id_alum, alias, entregado }]`
   Future<List> getDeliveredMenus({int? classId}) async {
-    final uri = Uri.parse('$baseUrl/act/menu').replace(
-      queryParameters: classId != null ? {'clase': '$classId'} : null,
-    );
+    final uri = Uri.parse(
+      '$baseUrl/act/menu',
+    ).replace(queryParameters: classId != null ? {'clase': '$classId'} : null);
     final res = await _send(() => _client.get(uri, headers: _headers));
     _check(res);
     return jsonDecode(res.body) as List;
@@ -879,7 +884,7 @@ class ApiClient {
   /// POST /act/menu/{id_alum} -> guarda si el menú está entregado o no.
   Future<void> setDeliveredMenu(String studentId, bool delivered) async {
     final res = await _send(
-          () => _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/act/menu/${Uri.encodeComponent(studentId)}'),
         headers: _headers,
         body: jsonEncode({'entregado': delivered}),
@@ -910,7 +915,7 @@ class ApiClient {
   /// GET que devuelve un objeto JSON. Lo usan los métodos de una sola consulta.
   Future<Map<String, dynamic>> _getJson(String path) async {
     final res = await _send(
-          () => _client.get(Uri.parse('$baseUrl$path'), headers: _headers),
+      () => _client.get(Uri.parse('$baseUrl$path'), headers: _headers),
     );
     _check(res);
     return jsonDecode(res.body) as Map<String, dynamic>;
@@ -922,7 +927,7 @@ class ApiClient {
     // El detalle técnico va a la consola, no al usuario.
     debugPrint(
       'Error ${res.statusCode} en ${res.request?.method} '
-          '${res.request?.url}: ${res.body}',
+      '${res.request?.url}: ${res.body}',
     );
     if (res.statusCode == 401) {
       throw ApiException(
@@ -964,5 +969,5 @@ class ApiClient {
     }
   }
 
-// endregion
+  // endregion
 }

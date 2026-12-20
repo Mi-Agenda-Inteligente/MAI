@@ -1,3 +1,5 @@
+//! Modelos de la API de menús de comedor asignados a alumnos.
+
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 

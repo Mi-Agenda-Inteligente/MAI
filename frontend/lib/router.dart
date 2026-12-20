@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import 'models/accessibility_personalization_options.dart';
 import 'screens/activities_screen.dart';
 import 'screens/activity_form_screen.dart';
@@ -53,15 +54,15 @@ GoRoute _personalizationRoute(String Function(GoRouterState) fallback) {
   return GoRoute(
     path: 'personalization',
     redirect: (_, state) =>
-    state.extra is PersonalizationArgs ? null : fallback(state),
-    builder: (_, state) => StudentPersonalizationScreen(
-      args: state.extra as PersonalizationArgs,
-    ),
+        state.extra is PersonalizationArgs ? null : fallback(state),
+    builder: (_, state) =>
+        StudentPersonalizationScreen(args: state.extra as PersonalizationArgs),
   );
 }
 
 // endregion
 
+/// Construye el router de la aplicación y sus redirecciones según la sesión.
 GoRouter buildRouter(Session session) {
   return GoRouter(
     initialLocation: '/login',
@@ -179,10 +180,7 @@ GoRouter buildRouter(Session session) {
         builder: (_, _) => const LoginStudentScreen(),
         routes: [
           // HU-57: login del personal.
-          GoRoute(
-            path: 'staff',
-            builder: (_, _) => const LoginStaffScreen(),
-          ),
+          GoRoute(path: 'staff', builder: (_, _) => const LoginStaffScreen()),
           // HU-58: login del alumno con usuario y contraseña.
           GoRoute(
             path: 'username',
@@ -214,26 +212,17 @@ GoRouter buildRouter(Session session) {
       // region Bienvenida
 
       // Bienvenida del alumno, justo después de iniciar sesión.
-      GoRoute(
-        path: '/welcome',
-        builder: (_, _) => const WelcomeScreen(),
-      ),
+      GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
 
       // endregion
 
       // region Alumno (con barra inferior fija)
-
       ShellRoute(
-        builder: (context, state, child) => StudentShell(
-          path: state.uri.path,
-          child: child,
-        ),
+        builder: (context, state, child) =>
+            StudentShell(path: state.uri.path, child: child),
         routes: [
           // Inicio del alumno: sus próximas actividades y botones de acceso.
-          GoRoute(
-            path: '/home',
-            builder: (_, _) => const StudentHomeScreen(),
-          ),
+          GoRoute(path: '/home', builder: (_, _) => const StudentHomeScreen()),
 
           // Hoy: el día actual dividido en franjas de media hora.
           GoRoute(
@@ -281,12 +270,11 @@ GoRouter buildRouter(Session session) {
           GoRoute(
             path: 'planb/:id',
             redirect: (_, state) =>
-            int.tryParse(state.pathParameters['id'] ?? '') == null
+                int.tryParse(state.pathParameters['id'] ?? '') == null
                 ? (session.reminders ? '/home' : '/agenda')
                 : null,
-            builder: (_, state) => PlanBViewScreen(
-              planId: int.parse(state.pathParameters['id']!),
-            ),
+            builder: (_, state) =>
+                PlanBViewScreen(planId: int.parse(state.pathParameters['id']!)),
           ),
 
           // HU-31 y HU-25: formulario para crear (o editar) una actividad.
@@ -330,10 +318,9 @@ GoRouter buildRouter(Session session) {
           GoRoute(
             path: 'classes/detail',
             redirect: (_, state) =>
-            state.extra is SchoolClass ? null : '/tutor',
-            builder: (_, state) => TeacherClassScreen(
-              schoolClass: state.extra as SchoolClass,
-            ),
+                state.extra is SchoolClass ? null : '/tutor',
+            builder: (_, state) =>
+                TeacherClassScreen(schoolClass: state.extra as SchoolClass),
           ),
 
           // Planes B del tutor: lista y formulario de alta/edición. El
@@ -347,10 +334,9 @@ GoRouter buildRouter(Session session) {
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // a la lista.
                 redirect: (_, state) =>
-                state.extra is PlanBFormArgs ? null : '/tutor/planb',
-                builder: (_, state) => PlanBFormScreen(
-                  plan: (state.extra as PlanBFormArgs).plan,
-                ),
+                    state.extra is PlanBFormArgs ? null : '/tutor/planb',
+                builder: (_, state) =>
+                    PlanBFormScreen(plan: (state.extra as PlanBFormArgs).plan),
               ),
             ],
           ),
@@ -388,8 +374,9 @@ GoRouter buildRouter(Session session) {
             path: 'students/:id/accessibility',
             // Si se recarga la página (web), `extra` se pierde: se vuelve al
             // inicio del tutor.
-            redirect: (_, state) => (state.extra is AccessibilityArgs ||
-                state.extra is PersonalizationArgs)
+            redirect: (_, state) =>
+                (state.extra is AccessibilityArgs ||
+                    state.extra is PersonalizationArgs)
                 ? null
                 : '/tutor',
             builder: (_, state) => StudentAccessibilityScreen(
@@ -411,8 +398,9 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // al primer paso.
-                redirect: (_, state) => (state.extra is AccessibilityArgs ||
-                    state.extra is PersonalizationArgs)
+                redirect: (_, state) =>
+                    (state.extra is AccessibilityArgs ||
+                        state.extra is PersonalizationArgs)
                     ? null
                     : '/tutor/users/new',
                 builder: (_, state) => StudentAccessibilityScreen(
@@ -447,8 +435,9 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // al primer paso.
-                redirect: (_, state) => (state.extra is AccessibilityArgs ||
-                    state.extra is PersonalizationArgs)
+                redirect: (_, state) =>
+                    (state.extra is AccessibilityArgs ||
+                        state.extra is PersonalizationArgs)
                     ? null
                     : '/admin/users/new',
                 builder: (_, state) => StudentAccessibilityScreen(
@@ -491,8 +480,9 @@ GoRouter buildRouter(Session session) {
                 path: 'accessibility',
                 // Si se recarga la página (web), `extra` se pierde: se vuelve
                 // a la edición del usuario.
-                redirect: (_, state) => (state.extra is AccessibilityArgs ||
-                    state.extra is PersonalizationArgs)
+                redirect: (_, state) =>
+                    (state.extra is AccessibilityArgs ||
+                        state.extra is PersonalizationArgs)
                     ? null
                     : '/admin/users/${state.pathParameters['id']}/edit',
                 builder: (_, state) => StudentAccessibilityScreen(
@@ -500,8 +490,8 @@ GoRouter buildRouter(Session session) {
                 ),
                 routes: [
                   _personalizationRoute(
-                        (state) =>
-                    '/admin/users/${state.pathParameters['id']}/edit',
+                    (state) =>
+                        '/admin/users/${state.pathParameters['id']}/edit',
                   ),
                 ],
               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/activity.dart';
@@ -10,10 +11,14 @@ import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'menu_delivery_students_screen.dart';
 
+/// Pantalla para marcar la entrega del menú de cada alumno en las clases.
 class MenuDeliveryClassesScreen extends StatefulWidget {
+  /// Alumno propietario de la actividad de reparto.
   final String studentId;
+  /// Actividad de reparto de menú que se está completando.
   final Activity activity;
 
+  /// Crea la pantalla de clases para la entrega de menús.
   const MenuDeliveryClassesScreen({
     super.key,
     required this.studentId,
@@ -53,9 +58,11 @@ class _MenuDeliveryClassesScreenState extends State<MenuDeliveryClassesScreen> {
       if (!mounted) return;
 
       final sorted = List.from(data)
-        ..sort((a, b) => (a['nombre']?.toString() ?? '')
-            .toLowerCase()
-            .compareTo((b['nombre']?.toString() ?? '').toLowerCase()));
+        ..sort(
+          (a, b) => (a['nombre']?.toString() ?? '').toLowerCase().compareTo(
+            (b['nombre']?.toString() ?? '').toLowerCase(),
+          ),
+        );
 
       setState(() => _classes = sorted);
     } on ApiException catch (e) {
@@ -200,24 +207,27 @@ class _MenuDeliveryClassesScreenState extends State<MenuDeliveryClassesScreen> {
                     onPressed: (_loading || _saving) ? null : _finishAndSave,
                     child: _saving
                         ? const SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 3,
-                        color: Colors.black,
-                      ),
-                    )
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: Colors.black,
+                            ),
+                          )
                         : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showPictos) ...[
-                          const Icon(Icons.check_circle_outline, size: 32),
-                          if (showText) const SizedBox(width: 12),
-                        ],
-                        if (showText || !showPictos)
-                          const Text('Guardar'),
-                      ],
-                    ),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (showPictos) ...[
+                                const Icon(
+                                  Icons.check_circle_outline,
+                                  size: 32,
+                                ),
+                                if (showText) const SizedBox(width: 12),
+                              ],
+                              if (showText || !showPictos)
+                                const Text('Guardar'),
+                            ],
+                          ),
                   ),
                 ],
               ),
@@ -384,8 +394,10 @@ class _MenuDeliveryClassesScreenState extends State<MenuDeliveryClassesScreen> {
                   IconButton.filledTonal(
                     tooltip: 'Página anterior',
                     iconSize: 36,
-                    constraints:
-                    const BoxConstraints(minWidth: 64, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: 56,
+                    ),
                     onPressed: currentPage > 0
                         ? () => setState(() => _page = currentPage - 1)
                         : null,
@@ -402,8 +414,10 @@ class _MenuDeliveryClassesScreenState extends State<MenuDeliveryClassesScreen> {
                   IconButton.filledTonal(
                     tooltip: 'Página siguiente',
                     iconSize: 36,
-                    constraints:
-                    const BoxConstraints(minWidth: 64, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: 56,
+                    ),
                     onPressed: currentPage < totalPages - 1
                         ? () => setState(() => _page = currentPage + 1)
                         : null,
