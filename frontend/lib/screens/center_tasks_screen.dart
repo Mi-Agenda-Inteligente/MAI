@@ -236,6 +236,45 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
     );
   }
 
+  // Los dos botones de abajo: uno al lado del otro si caben y, en pantallas
+  // estrechas (móvil), uno encima del otro.
+  Widget _buildBottomButtons() {
+    final diningButton = FilledButton.icon(
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+      onPressed: _onOpenDiningAnnotations,
+      icon: const Icon(Icons.restaurant_menu_outlined),
+      label: const Text('Anotaciones comedor'),
+    );
+    final menuButton = FilledButton.icon(
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+      onPressed: _onOpenMenuDelivery,
+      icon: const Icon(Icons.menu_book_outlined),
+      label: const Text('Reparto menús'),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 520) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              diningButton,
+              const SizedBox(height: 12),
+              menuButton,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: diningButton),
+            const SizedBox(width: 16),
+            Expanded(child: menuButton),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -294,31 +333,7 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
                         ),
                       ],
                       const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 56),
-                              ),
-                              onPressed: _onOpenDiningAnnotations,
-                              icon: const Icon(Icons.restaurant_menu_outlined),
-                              label: const Text('Anotaciones comedor'),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 56),
-                              ),
-                              onPressed: _onOpenMenuDelivery,
-                              icon: const Icon(Icons.menu_book_outlined),
-                              label: const Text('Reparto menús'),
-                            ),
-                          ),
-                        ],
-                      ),
+                      _buildBottomButtons(),
                     ],
                   ),
                 ),
@@ -371,7 +386,10 @@ class _CenterTaskCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Icono y texto en una fila; ya no comparten fila con los botones,
+          // para que en móvil el texto tenga todo el ancho que queda.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(task.icon, color: scheme.primary, size: 28),
               const SizedBox(width: 16),
@@ -385,24 +403,27 @@ class _CenterTaskCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  FilledButton.tonal(
-                    onPressed: onAssign,
-                    child: const Text('Asignar'),
-                  ),
-                  TextButton.icon(
-                    onPressed: onToggleAssignments,
-                    icon: Icon(
-                      isExpanded ? Icons.expand_less : Icons.expand_more,
-                    ),
-                    label: const Text('Ver asignaciones'),
-                  ),
-                ],
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Los botones, debajo del texto. Si no caben en una línea, pasan a
+          // la siguiente.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilledButton.tonal(
+                onPressed: onAssign,
+                child: const Text('Asignar'),
+              ),
+              TextButton.icon(
+                onPressed: onToggleAssignments,
+                icon: Icon(
+                  isExpanded ? Icons.expand_less : Icons.expand_more,
+                ),
+                label: const Text('Ver asignaciones'),
               ),
             ],
           ),
@@ -429,23 +450,28 @@ class _CenterTaskCard extends StatelessWidget {
     }
 
     if (error != null) {
+      // El mensaje arriba y los botones debajo (en móvil no caben en fila).
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(error!, style: text.bodyMedium),
-            ),
-            const SizedBox(width: 12),
-            TextButton(
-              onPressed: onRetryLoad,
-              child: const Text('Reintentar'),
-            ),
-            const SizedBox(width: 8),
-            TextButton.icon(
-              onPressed: onHideAssignments,
-              icon: const Icon(Icons.expand_less),
-              label: const Text('Ocultar'),
+            Text(error!, style: text.bodyMedium),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  onPressed: onRetryLoad,
+                  child: const Text('Reintentar'),
+                ),
+                TextButton.icon(
+                  onPressed: onHideAssignments,
+                  icon: const Icon(Icons.expand_less),
+                  label: const Text('Ocultar'),
+                ),
+              ],
             ),
           ],
         ),
@@ -497,14 +523,17 @@ class _CenterTaskCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
+                  // Solo el icono (con tooltip) para que no apriete el texto
+                  // en móvil.
+                  IconButton.outlined(
+                    tooltip:
+                    'Eliminar la asignación de ${assignments[i].student.username}',
+                    style: IconButton.styleFrom(
                       foregroundColor: scheme.error,
                       side: BorderSide(color: scheme.error),
                     ),
                     onPressed: () => onDeleteAssignment(assignments[i]),
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Eliminar'),
+                    icon: const Icon(Icons.delete_outline),
                   ),
                 ],
               ),

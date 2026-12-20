@@ -677,6 +677,17 @@ class PictoSequencePicker extends StatefulWidget {
   // enseña directamente su categoría y su página, y no se puede cambiar.
   final int? onlyIndex;
 
+  // true = solo se dibuja el teclado (categorías y pictogramas), sin la
+  // casilla ni el botón de borrar. Lo usa el teclado de las actividades
+  // (TaskPictoKeyboard) para verse igual que el del login.
+  final bool keyboardOnly;
+
+  // Si no es null, el selector funciona como teclado suelto: cada pictograma
+  // pulsado se entrega aquí y NO se guarda nada en `value` (ni hay límite de
+  // pictogramas ni reglas de usuario/contraseña). `value` y `onChanged` se
+  // ignoran.
+  final ValueChanged<LoginPicto>? onPicked;
+
   const PictoSequencePicker({
     super.key,
     required this.value,
@@ -685,6 +696,8 @@ class PictoSequencePicker extends StatefulWidget {
     this.textLabel,
     this.centered = true,
     this.onlyIndex,
+    this.keyboardOnly = false,
+    this.onPicked,
   });
 
   @override
@@ -734,6 +747,9 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
   // Regla: con un solo pictograma por paso, cuando ya hay uno elegido se
   // bloquean todos. Si `onlyIndex` viene, solo ese está activo (contraseña).
   bool _isAllowed(int index) {
+    // Teclado suelto (actividades): se puede pulsar cualquiera, las veces que
+    // haga falta.
+    if (widget.onPicked != null) return widget.enabled;
     if (!widget.enabled || widget.value.length >= loginPictoLength) {
       return false;
     }
@@ -755,6 +771,11 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     PictoSpeech.speak(picto.label);
 
     if (!_isAllowed(index)) return;
+    final onPicked = widget.onPicked;
+    if (onPicked != null) {
+      onPicked(picto);
+      return;
+    }
     widget.onChanged([...widget.value, index]);
   }
 
@@ -780,8 +801,10 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
           crossAxisAlignment:
           centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           children: [
-            _buildTopRow(context),
-            SizedBox(height: _short ? 8 : 16),
+            if (!widget.keyboardOnly) ...[
+              _buildTopRow(context),
+              SizedBox(height: _short ? 8 : 16),
+            ],
             if (bounded) Expanded(child: keyboard) else keyboard,
           ],
         );

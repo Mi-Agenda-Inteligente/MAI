@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import '../utils/picto_tts.dart';
+import 'login_pictos.dart' show PictoSequencePicker;
 
 // Pictogramas para tareas y actividades, organizados por categorías, y el
 // teclado para elegirlos. Parte del teclado del login (login_pictos.dart),
@@ -575,22 +575,20 @@ class _TaskPictoImageState extends State<TaskPictoImage> {
 
 // region Teclado
 
-// 5 columnas x 3 filas: 15 pictogramas por página, sin scroll.
-const _columns = 5;
-const _rows = 3;
-const _perPage = _columns * _rows;
-
-// Teclado de pictogramas: fila de categorías arriba (dentro del marco) y los
-// pictogramas de la categoría elegida debajo, por páginas. Fuera del marco,
-// a los lados, dos flechas para pasar de categoría.
+// Teclado de pictogramas de las actividades. Es EXACTAMENTE el del login del
+// alumno (PictoSequencePicker, en login_pictos.dart) pero sin casilla ni
+// borrar y sin reglas: cada vez que se pulsa un pictograma se llama a
+// `onPicked`, y la pantalla decide qué hacer con él. Así los dos teclados se
+// ven y se comportan igual (móvil, tableta, categorías, páginas, voz...) y
+// solo hay un sitio que mantener.
 //
-// No guarda lo elegido: cada vez que se pulsa un pictograma llama a
-// `onPicked`, y la pantalla decide qué hacer con él.
+// Las listas de pictogramas de los dos son prácticamente las mismas (298 en
+// 11 categorías). Si cambia la del login (loginCategories), cambia también
+// aquí; `taskCategories` (más arriba) ya no la usa el teclado.
 //
 // Tamaño: con altura limitada (por ejemplo dentro de un Expanded) ocupa
-// justo ese hueco y los botones se adaptan. Sin límite de altura (dentro de
-// un SingleChildScrollView) usa botones de 100 px de alto.
-class TaskPictoKeyboard extends StatefulWidget {
+// justo ese hueco, sin scroll.
+class TaskPictoKeyboard extends StatelessWidget {
   final ValueChanged<TaskPicto> onPicked;
 
   // false = todo bloqueado (por ejemplo, mientras se guarda).
@@ -603,292 +601,17 @@ class TaskPictoKeyboard extends StatefulWidget {
   });
 
   @override
-  State<TaskPictoKeyboard> createState() => _TaskPictoKeyboardState();
-}
-
-class _TaskPictoKeyboardState extends State<TaskPictoKeyboard> {
-  // Categoría y página que se están viendo.
-  int _category = 0;
-  int _page = 0;
-
-  int _pageCount(int category) =>
-      (taskCategories[category].pictos.length + _perPage - 1) ~/ _perPage;
-
-  void _goToCategory(int category) => setState(() {
-    _category = category;
-    _page = 0;
-  });
-
-  @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bounded = constraints.hasBoundedHeight;
-        final scheme = Theme.of(context).colorScheme;
-        final pages = _pageCount(_category);
-
-        final grid = Padding(
-          padding: const EdgeInsets.all(12),
-          child: _buildGrid(context, bounded),
-        );
-
-        final body = _buildBody(context, grid, pages);
-
-        final frame = Container(
-          width: double.infinity,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: scheme.outline, width: 2),
-          ),
-          child: Column(
-            mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
-            children: [
-              _buildTabs(context),
-              Container(height: 2, color: scheme.outline),
-              if (bounded) Expanded(child: body) else body,
-            ],
-          ),
-        );
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCategoryArrow(next: false),
-            const SizedBox(width: 8),
-            Expanded(child: frame),
-            const SizedBox(width: 8),
-            _buildCategoryArrow(next: true),
-          ],
-        );
-      },
-    );
-  }
-
-  // Flecha para ir a la categoría anterior o a la siguiente.
-  Widget _buildCategoryArrow({required bool next}) {
-    final target = next ? _category + 1 : _category - 1;
-    final valid = target >= 0 && target < taskCategories.length;
-
-    return SizedBox(
-      width: 56,
-      // Misma altura que la fila de categorías.
-      height: 80,
-      child: Center(
-        child: IconButton.filledTonal(
-          tooltip: next ? 'Categoría siguiente' : 'Categoría anterior',
-          iconSize: 32,
-          constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
-          onPressed:
-          (widget.enabled && valid) ? () => _goToCategory(target) : null,
-          icon: Icon(next ? Icons.arrow_forward : Icons.arrow_back),
-        ),
-      ),
-    );
-  }
-
-  // Flecha de página anterior, cuadrícula y flecha de página siguiente.
-  Widget _buildBody(BuildContext context, Widget grid, int pages) {
-    return Row(
-      children: [
-        const SizedBox(width: 8),
-        _buildPageButton(context, next: false, pages: pages),
-        Expanded(child: grid),
-        _buildPageButton(context, next: true, pages: pages),
-        const SizedBox(width: 8),
-      ],
-    );
-  }
-
-  // Botón para pasar de página, con "1/2" debajo.
-  Widget _buildPageButton(
-      BuildContext context, {
-        required bool next,
-        required int pages,
-      }) {
-    final target = next ? _page + 1 : _page - 1;
-    final valid = target >= 0 && target < pages;
-
-    return SizedBox(
-      width: 64,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton.filledTonal(
-            tooltip: next ? 'Más pictogramas' : 'Pictogramas anteriores',
-            iconSize: 36,
-            constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
-            onPressed: (widget.enabled && valid)
-                ? () => setState(() => _page = target)
-                : null,
-            icon: Icon(next ? Icons.chevron_right : Icons.chevron_left),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${_page + 1}/$pages',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Cuadrícula de 5 x 3. En la última página, los huecos que sobran se
-  // quedan vacíos para que nada se mueva.
-  Widget _buildGrid(BuildContext context, bool bounded) {
-    final pictos = taskCategories[_category].pictos;
-    final first = _page * _perPage;
-    const gap = 12.0;
-    final rows = <Widget>[];
-
-    for (var r = 0; r < _rows; r++) {
-      final cells = <Widget>[];
-      for (var c = 0; c < _columns; c++) {
-        final i = first + r * _columns + c;
-        cells.add(
-          Expanded(
-            child: i < pictos.length
-                ? _buildPictoButton(context, pictos[i])
-                : const SizedBox.shrink(),
-          ),
-        );
-        if (c < _columns - 1) cells.add(const SizedBox(width: gap));
-      }
-
-      final row = Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: cells,
-      );
-      rows.add(
-        bounded ? Expanded(child: row) : SizedBox(height: 100, child: row),
-      );
-      if (r < _rows - 1) rows.add(const SizedBox(height: gap));
-    }
-
-    return Column(
-      mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
-      children: rows,
-    );
-  }
-
-  // Fila de categorías, separadas por una línea. La elegida va con fondo de
-  // color y un subrayado grueso.
-  Widget _buildTabs(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return SizedBox(
-      height: 80,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var c = 0; c < taskCategories.length; c++) ...[
-            if (c > 0) Container(width: 1, color: scheme.outlineVariant),
-            Expanded(child: _buildTab(context, c, selected: c == _category)),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTab(BuildContext context, int c, {required bool selected}) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final category = taskCategories[c];
-    final color = selected ? scheme.primary : scheme.onSurface;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Categoría ${category.name}',
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? scheme.primaryContainer : Colors.transparent,
-        child: InkWell(
-          onTap: widget.enabled ? () => _goToCategory(c) : null,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: selected ? scheme.primary : Colors.transparent,
-                  width: 5,
-                ),
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(category.icon, size: 30, color: color),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    category.name,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: color,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Botón de un pictograma. El dibujo y el texto se adaptan al hueco.
-  Widget _buildPictoButton(BuildContext context, TaskPicto picto) {
-    final scheme = Theme.of(context).colorScheme;
-    final textStyle = Theme.of(context).textTheme.titleMedium;
-
-    return Semantics(
-      button: true,
-      enabled: widget.enabled,
-      label: 'Añadir ${picto.label}',
-      excludeSemantics: true,
-      child: Material(
-        color: scheme.primaryContainer.withAlpha(110),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: widget.enabled
-              ? () {
-            PictoSpeech.speak(picto.label);
-            widget.onPicked(picto);
-          }
-              : null,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              // El dibujo ocupa algo más de la mitad del alto, sin pasar
-              // del ancho disponible.
-              final byHeight = box.maxHeight * 0.52;
-              final byWidth = box.maxWidth * 0.7;
-              final imageSize =
-              (byHeight < byWidth ? byHeight : byWidth).clamp(24.0, 80.0);
-
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TaskPictoImage(picto, size: imageSize.toDouble()),
-                    const SizedBox(height: 4),
-                    // Las palabras largas se encogen en vez de desbordar.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(picto.label, style: textStyle),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
+    return PictoSequencePicker(
+      // Teclado suelto: no se guarda nada aquí.
+      value: const [],
+      onChanged: (_) {},
+      enabled: enabled,
+      keyboardOnly: true,
+      onPicked: (p) => onPicked(
+        // La misma palabra de búsqueda que usó el teclado para dibujarlo, así
+        // el id que se guarda es el del dibujo que se ha pulsado.
+        TaskPicto(p.label, id: p.id, search: p.keyword),
       ),
     );
   }

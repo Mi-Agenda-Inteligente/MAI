@@ -32,8 +32,8 @@ class ApiClient {
   // Móvil físico: http://IP-DE-TU-PC:3000
   // Escritorio, iOS simulator y web: http://localhost:3000
 
-  static const baseUrl = 'http://localhost:3000';
-  //static const baseUrl = 'http://192.168.1.128:3000';
+  //static const baseUrl = 'http://localhost:3000';
+  static const baseUrl = 'http://192.168.1.131:3000';
 
   /// Cliente HTTP usado para todas las peticiones. Se puede inyectar en tests.
   final http.Client _client;

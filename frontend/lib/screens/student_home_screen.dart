@@ -467,144 +467,186 @@ class _UpcomingItem extends StatelessWidget {
                 width: 1.5,
               ),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (hasPicto)
-                  ExcludeSemantics(
-                    child: Flexible(
-                      flex: hasText ? 1 : 0,
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          for (final id in activity.titlePictos)
-                            SizedBox(
-                              width: 72,
-                              height: 72,
-                              child: Image.network(
-                                TaskPicto.urlFor(id),
-                                width: 72,
-                                height: 72,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  )
-                else if (needsDefaultPicto)
-                  const ExcludeSemantics(
-                    child: TaskPictoImage(UiPictos.activity, size: 72),
+            // En móvil no cabe todo en una fila (pictogramas + título +
+            // botones): el título se quedaba sin ancho y se veía como una
+            // línea vertical. Con poco ancho se apila: pictogramas, título
+            // y botones, cada uno en su línea.
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 460;
+                final hasLead = hasPicto || needsDefaultPicto;
+                final hasTitleArea =
+                    hasText || needsTextFallback || isClassTask;
+
+                // Pictogramas del título (o el de "Actividad").
+                final Widget? lead = hasPicto
+                    ? ExcludeSemantics(
+                  child: Wrap(
+                    alignment: compact
+                        ? WrapAlignment.center
+                        : WrapAlignment.start,
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final id in activity.titlePictos)
+                        SizedBox(
+                          width: 72,
+                          height: 72,
+                          child: Image.network(
+                            TaskPicto.urlFor(id),
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                    ],
                   ),
+                )
+                    : (needsDefaultPicto
+                    ? const ExcludeSemantics(
+                  child: TaskPictoImage(UiPictos.activity, size: 72),
+                )
+                    : null);
 
-                if ((hasPicto || needsDefaultPicto) &&
-                    (hasText || needsTextFallback || isClassTask))
-                  const SizedBox(width: 16),
-
-                if (hasText || needsTextFallback || isClassTask)
-                  Expanded(
-                    flex: (hasPicto || needsDefaultPicto) ? 2 : 1,
-                    child: ExcludeSemantics(
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          if (hasText || needsTextFallback)
-                            Text(
-                              hasText ? activity.title : 'Actividad',
-                              textAlign: TextAlign.center,
-                              style: text.titleLarge,
+                // Título y, si es de clase, la etiqueta "Tarea de clase".
+                final Widget? titleArea = hasTitleArea
+                    ? ExcludeSemantics(
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (hasText || needsTextFallback)
+                        Text(
+                          hasText ? activity.title : 'Actividad',
+                          textAlign: TextAlign.center,
+                          style: text.titleLarge,
+                        ),
+                      if (isClassTask)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: completedGreen,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.black,
+                              width: 2,
                             ),
-                          if (isClassTask)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.groups_rounded,
+                                color: Colors.black,
+                                size: 20,
                               ),
-                              decoration: BoxDecoration(
-                                color: completedGreen,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: Colors.black,
-                                  width: 2,
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Tarea de clase',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.titleSmall?.copyWith(
+                                    color: Colors.black,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.groups_rounded,
-                                    color: Colors.black,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      'Tarea de clase',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: text.titleSmall?.copyWith(
-                                        color: Colors.black,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
+                )
+                    : null;
 
-                if (onAnnotate != null) ...[
-                  const SizedBox(width: 12),
-                  FilledButton(
-                    onPressed: onAnnotate,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF004D5E),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(0, 56),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                // Botones: Anotar y plan B.
+                final actions = <Widget>[
+                  if (onAnnotate != null)
+                    FilledButton(
+                      onPressed: onAnnotate,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF004D5E),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 56),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: PictoLabel(
+                        picto: UiPictos.edit,
+                        text: 'Anotar',
+                        pictoSize: 32,
+                        gap: 8,
+                        showText: showText,
+                        showPictos: showPictos,
+                        style: text.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    child: PictoLabel(
-                      picto: UiPictos.edit,
-                      text: 'Anotar',
-                      pictoSize: 32,
-                      gap: 8,
-                      showText: showText,
-                      showPictos: showPictos,
-                      style: text.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                  // Plan B: botón naranja con exclamación.
+                  if (onPlanB != null)
+                    IconButton.filled(
+                      tooltip: 'Ver plan B',
+                      iconSize: 32,
+                      constraints:
+                      const BoxConstraints(minWidth: 56, minHeight: 56),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF9800),
+                        foregroundColor: Colors.black,
                       ),
+                      onPressed: onPlanB,
+                      icon: const Icon(Icons.priority_high),
                     ),
-                  ),
-                ],
+                ];
 
-                // Plan B: botón naranja con exclamación.
-                if (onPlanB != null) ...[
-                  const SizedBox(width: 12),
-                  IconButton.filled(
-                    tooltip: 'Ver plan B',
-                    iconSize: 32,
-                    constraints:
-                    const BoxConstraints(minWidth: 56, minHeight: 56),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF9800),
-                      foregroundColor: Colors.black,
-                    ),
-                    onPressed: onPlanB,
-                    icon: const Icon(Icons.priority_high),
-                  ),
-                ],
-              ],
+                if (compact) {
+                  // Móvil: todo apilado, cada parte con todo el ancho.
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (lead != null) lead,
+                      if (lead != null && titleArea != null)
+                        const SizedBox(height: 12),
+                      if (titleArea != null) titleArea,
+                      if (actions.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: actions,
+                        ),
+                      ],
+                    ],
+                  );
+                }
+
+                // Pantalla ancha: todo en una fila. El Flexible va
+                // directamente dentro del Row (si lo envuelve otro widget,
+                // deja de funcionar y los pictogramas se comen el ancho).
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (lead != null) Flexible(flex: 1, child: lead),
+                    if (hasLead && titleArea != null) const SizedBox(width: 16),
+                    if (titleArea != null)
+                      Expanded(flex: hasLead ? 2 : 1, child: titleArea),
+                    for (final action in actions) ...[
+                      const SizedBox(width: 12),
+                      action,
+                    ],
+                  ],
+                );
+              },
             ),
           ),
         ],

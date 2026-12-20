@@ -1353,13 +1353,131 @@ class _ActivityBlock extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               // El pictograma crece hasta 56 px, pero nunca más que el hueco.
-              final pictoSize = math.min(56.0, constraints.maxHeight);
+              final maxPicto = math.min(56.0, constraints.maxHeight);
               // Los botones, hasta 48 px, tampoco más que el hueco.
-              final buttonSize = math.min(48.0, constraints.maxHeight);
+              final maxButton = math.min(48.0, constraints.maxHeight);
+
+              // region Ajuste al ancho (móvil)
+              // Con plan B puede haber hasta cuatro botones. Si no caben en
+              // una fila, el título se queda sin sitio y el último botón se
+              // corta. Reparto:
+              //  - Pantalla ancha: una sola fila, como siempre.
+              //  - Pantalla estrecha con 3-4 botones y altura suficiente:
+              //    cuadrícula de 2 columnas (2 + 2), que ocupa poco ancho y
+              //    deja sitio al pictograma y al título.
+              //  - Si no hay altura para dos filas: una fila donde se
+              //    encogen los botones y, si hace falta, el pictograma.
+              const btnGap = 4.0;
+              final actionCount = [onPlanB, onDone, onEdit, onDiscard]
+                  .where((a) => a != null)
+                  .length;
+              final hasTitleArea = hasText || needsTextFallback || isClassTask;
+              final hasLead = hasPicto || needsDefaultPicto;
+              final minButton = math.min(36.0, maxButton);
+              final comfyButton = math.min(44.0, maxButton);
+              final gapsWidth =
+              actionCount > 1 ? (actionCount - 1) * btnGap : 0.0;
+              final width = constraints.maxWidth;
+              // Ancho reservado: mínimo del título, hueco de 8 px y, si lo
+              // hay, el botón "Anotar" (medida aproximada).
+              final reserved = (hasTitleArea ? 80.0 : 0.0) +
+                  8 +
+                  (onAnnotate != null ? (showText ? 128.0 : 72.0) : 0.0);
+
+              var leadSize = hasLead ? maxPicto : 0.0;
+              var buttonSize = maxButton;
+              var useGrid = false;
+
+              if (actionCount > 0) {
+                double rowRoom() =>
+                    width -
+                        reserved -
+                        gapsWidth -
+                        (leadSize > 0 ? leadSize + 8 : 0);
+                double fitRow() => math.min(maxButton, rowRoom() / actionCount);
+
+                final canGrid = actionCount >= 3 &&
+                    constraints.maxHeight >= 2 * minButton + btnGap;
+
+                if (canGrid && fitRow() < comfyButton) {
+                  // Cuadrícula de 2 columnas.
+                  useGrid = true;
+                  buttonSize = math.min(
+                    maxButton,
+                    (constraints.maxHeight - btnGap) / 2,
+                  );
+                  final gridWidth = 2 * buttonSize + btnGap;
+                  if (hasLead) {
+                    leadSize = math.min(maxPicto, width - reserved - gridWidth - 8);
+                    if (leadSize < 32) leadSize = 0;
+                  }
+                } else {
+                  // Una fila: primero se encogen los botones, luego el
+                  // pictograma y, como último recurso, se quita.
+                  buttonSize = fitRow();
+                  if (buttonSize < minButton && leadSize > 0) {
+                    leadSize = math.min(leadSize, 32.0);
+                    buttonSize = fitRow();
+                  }
+                  if (buttonSize < minButton && leadSize > 0) {
+                    leadSize = 0;
+                    buttonSize = fitRow();
+                  }
+                  buttonSize = math.max(buttonSize, minButton);
+                }
+              }
+
+              final showLead = leadSize > 0;
+              final pictoSize = showLead ? leadSize : maxPicto;
+
+              // Botones de acción, en el orden en que se ven.
+              final actionButtons = <Widget>[
+                // Plan B: botón naranja con exclamación.
+                if (onPlanB != null)
+                  _ActionButton(
+                    tooltip: 'Ver plan B',
+                    icon: Icons.priority_high,
+                    size: buttonSize,
+                    background: const Color(0xFFFF9800),
+                    foreground: Colors.black,
+                    onPressed: onPlanB!,
+                  ),
+                // Hecha (verde, como el "Confirmar" de los avisos).
+                if (onDone != null)
+                  _ActionButton(
+                    tooltip: 'Hecha',
+                    icon: Icons.check,
+                    size: buttonSize,
+                    background: completedGreen,
+                    foreground: Colors.black,
+                    onPressed: onDone!,
+                  ),
+                // Editar.
+                if (onEdit != null)
+                  _ActionButton(
+                    tooltip: 'Editar',
+                    icon: Icons.edit,
+                    size: buttonSize,
+                    background: scheme.secondaryContainer,
+                    foreground: scheme.onSecondaryContainer,
+                    onPressed: onEdit!,
+                  ),
+                // Para los alumnos no se dice "eliminar", sino "descartar".
+                if (onDiscard != null)
+                  _ActionButton(
+                    tooltip: 'Descartar',
+                    icon: Icons.close,
+                    size: buttonSize,
+                    background: scheme.secondaryContainer,
+                    foreground: scheme.onSecondaryContainer,
+                    onPressed: onDiscard!,
+                  ),
+              ];
+              // endregion
 
               return Row(
                 children: [
-                  if (hasPicto) ...[
+                  if (showLead && hasPicto) ...[
                     SizedBox(
                       width: pictoSize,
                       height: pictoSize,
@@ -1371,7 +1489,7 @@ class _ActivityBlock extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                  ] else if (needsDefaultPicto) ...[
+                  ] else if (showLead && needsDefaultPicto) ...[
                     TaskPictoImage(
                       const TaskPicto('Actividad', search: 'tarea'),
                       size: pictoSize,
@@ -1475,55 +1593,22 @@ class _ActivityBlock extends StatelessWidget {
                     const SizedBox(width: 8),
                   ],
 
-                  // Plan B: botón naranja con exclamación.
-                  if (onPlanB != null) ...[
-                    _ActionButton(
-                      tooltip: 'Ver plan B',
-                      icon: Icons.priority_high,
-                      size: buttonSize,
-                      background: const Color(0xFFFF9800),
-                      foreground: Colors.black,
-                      onPressed: onPlanB!,
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-
-                  // Hecha (verde, como el "Confirmar" de los avisos).
-                  if (onDone != null)
-                    _ActionButton(
-                      tooltip: 'Hecha',
-                      icon: Icons.check,
-                      size: buttonSize,
-                      background: completedGreen,
-                      foreground: Colors.black,
-                      onPressed: onDone!,
-                    ),
-
-                  // Editar.
-                  if (onEdit != null) ...[
-                    const SizedBox(width: 6),
-                    _ActionButton(
-                      tooltip: 'Editar',
-                      icon: Icons.edit,
-                      size: buttonSize,
-                      background: scheme.secondaryContainer,
-                      foreground: scheme.onSecondaryContainer,
-                      onPressed: onEdit!,
-                    ),
-                  ],
-
-                  // Para los alumnos no se dice "eliminar", sino "descartar".
-                  if (onDiscard != null) ...[
-                    const SizedBox(width: 6),
-                    _ActionButton(
-                      tooltip: 'Descartar',
-                      icon: Icons.close,
-                      size: buttonSize,
-                      background: scheme.secondaryContainer,
-                      foreground: scheme.onSecondaryContainer,
-                      onPressed: onDiscard!,
-                    ),
-                  ],
+                  if (useGrid)
+                  // Cuadrícula de 2 columnas (2 + 2 botones).
+                    SizedBox(
+                      width: 2 * buttonSize + btnGap,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: btnGap,
+                        runSpacing: btnGap,
+                        children: actionButtons,
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < actionButtons.length; i++) ...[
+                      if (i > 0) const SizedBox(width: btnGap),
+                      actionButtons[i],
+                    ],
                 ],
               );
             },

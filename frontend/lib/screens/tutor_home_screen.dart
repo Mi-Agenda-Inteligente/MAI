@@ -6,12 +6,14 @@ import '../models/accessibility_personalization_options.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 import '../utils/class_utils.dart';
+import 'plan_b_form_screen.dart' show PlanBFormArgs;
 import 'student_accessibility_screen.dart';
 import '../widgets/logout_button.dart';
 
 // Inicio del tutor (profesor o familiar): lista de sus alumnos (con acceso a
 // su agenda/tareas y, si es profesor, a sus opciones de accesibilidad y
-// personalización, HU-36) y, si es profesor, apartado con sus clases debajo.
+// personalización, HU-36), apartado de planes B y, si es profesor, apartado
+// con sus clases debajo.
 // Cada apartado va dentro de un recuadro con borde.
 // TODO: confirmar con el grupo el diseño definitivo de esta pantalla (no hay
 // prototipo; el aspecto sigue el de las pantallas de administración).
@@ -143,6 +145,18 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
             ),
           ),
         );
+    }
+  }
+
+  // Abre el formulario de alta de planes B. Si se creó, el formulario
+  // devuelve true y se avisa con un mensaje.
+  Future<void> _addPlanB() async {
+    final created = await context.push<bool>(
+      '/tutor/planb/form',
+      extra: const PlanBFormArgs(),
+    );
+    if (created == true && mounted) {
+      _showMessage('Plan B creado correctamente.');
     }
   }
 
@@ -339,6 +353,44 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
         ),
         // endregion
 
+        // region Sección Planes B (profesores y familiares)
+        const SizedBox(height: 24),
+        _SectionBox(
+          children: [
+            const _SectionTitle(
+              icon: Icons.lightbulb_outline,
+              label: 'Planes B',
+            ),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 56),
+                    ),
+                    onPressed: _addPlanB,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Añadir plan B'),
+                  ),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 56),
+                    ),
+                    onPressed: () => context.push('/tutor/planb'),
+                    icon: const Icon(Icons.list_alt),
+                    label: const Text('Mis planes B'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        // endregion
+
         // region Sección Clases (solo profesores)
         if (session.isTeacher) ...[
           const SizedBox(height: 24),
@@ -376,7 +428,7 @@ class _TutorHomeScreenState extends State<TutorHomeScreen> {
 
 // region Piezas visuales comunes
 
-// Recuadro con borde que agrupa una sección (alumnos o clases).
+// Recuadro con borde que agrupa una sección (alumnos, planes B o clases).
 // El relleno de abajo es menor porque cada tarjeta de dentro ya deja 12 px
 // de separación por debajo.
 class _SectionBox extends StatelessWidget {

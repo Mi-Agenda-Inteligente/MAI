@@ -626,29 +626,13 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 const SizedBox(height: 32),
 
                 // Guardar y cancelar. En el formulario sencillo son dos
-                // botones grandes, del mismo tamaño, con pictograma.
+                // botones grandes, con pictograma, que se adaptan al ancho:
+                // uno al lado del otro y, en un móvil estrecho, apilados.
                 if (_simple)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _BigButton(
-                          picto: UiPictos.save,
-                          text: 'Guardar',
-                          primary: true,
-                          loading: _saving,
-                          onPressed: _saving ? null : _save,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _BigButton(
-                          picto: UiPictos.cancel,
-                          text: 'Cancelar',
-                          primary: false,
-                          onPressed: _saving ? null : () => context.pop(),
-                        ),
-                      ),
-                    ],
+                  _SaveCancelButtons(
+                    saving: _saving,
+                    onSave: _saving ? null : _save,
+                    onCancel: _saving ? null : () => context.pop(),
                   )
                 else
                   Row(
@@ -685,20 +669,115 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
 // region Botón grande
 
+// Tamaños de los botones grandes (Guardar y Cancelar del formulario sencillo).
+// Se elige uno según el ancho que hay disponible, para que en un móvil no
+// ocupen demasiado. Para ajustarlos basta con cambiar los números de aquí.
+class _BigButtonSize {
+  // Alto mínimo del botón.
+  final double height;
+
+  // Lado del pictograma.
+  final double picto;
+
+  // Tamaño de la letra.
+  final double font;
+
+  // Relleno a los lados del botón.
+  final double padding;
+
+  const _BigButtonSize(this.height, this.picto, this.font, this.padding);
+
+  // Pantallas anchas (tablet, ordenador).
+  static const large = _BigButtonSize(104, 56, 26, 24);
+
+  // Ventana o móvil en horizontal: uno al lado del otro, algo más pequeños.
+  static const medium = _BigButtonSize(80, 44, 22, 12);
+
+  // Móvil en vertical: uno encima del otro, a todo lo ancho.
+  static const small = _BigButtonSize(68, 40, 20, 12);
+}
+
+// Los botones Guardar y Cancelar del formulario sencillo. Se colocan según el
+// ancho disponible:
+//  - ancho (560 px o más): uno al lado del otro, tamaño grande;
+//  - medio (de 400 a 560 px): uno al lado del otro, tamaño medio;
+//  - estrecho (menos de 400 px, un móvil en vertical): uno encima del otro,
+//    a todo lo ancho, tamaño pequeño.
+class _SaveCancelButtons extends StatelessWidget {
+  final bool saving;
+  final VoidCallback? onSave;
+  final VoidCallback? onCancel;
+
+  const _SaveCancelButtons({
+    required this.saving,
+    required this.onSave,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final stacked = width < 400;
+        final size = width >= 560
+            ? _BigButtonSize.large
+            : (stacked ? _BigButtonSize.small : _BigButtonSize.medium);
+
+        final save = _BigButton(
+          picto: UiPictos.save,
+          text: 'Guardar',
+          primary: true,
+          loading: saving,
+          size: size,
+          onPressed: onSave,
+        );
+        final cancel = _BigButton(
+          picto: UiPictos.cancel,
+          text: 'Cancelar',
+          primary: false,
+          size: size,
+          onPressed: onCancel,
+        );
+
+        // Móvil estrecho: uno encima del otro.
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [save, const SizedBox(height: 12), cancel],
+          );
+        }
+
+        // Resto: uno al lado del otro, del mismo tamaño.
+        return Row(
+          children: [
+            Expanded(child: save),
+            const SizedBox(width: 16),
+            Expanded(child: cancel),
+          ],
+        );
+      },
+    );
+  }
+}
+
 // Botón grande con pictograma y texto (según las opciones del alumno), para
 // Guardar y Cancelar en el formulario sencillo. `primary` = botón principal
 // (relleno); si no, relleno suave. Con `loading` enseña un indicador de carga.
+// `size` decide su tamaño (ver _BigButtonSize).
 class _BigButton extends StatelessWidget {
   final TaskPicto picto;
   final String text;
   final bool primary;
   final bool loading;
+  final _BigButtonSize size;
   final VoidCallback? onPressed;
 
   const _BigButton({
     required this.picto,
     required this.text,
     required this.primary,
+    required this.size,
     required this.onPressed,
     this.loading = false,
   });
@@ -708,24 +787,27 @@ class _BigButton extends StatelessWidget {
     // El estilo del texto sale del propio botón (así conserva su color) y
     // solo se agranda.
     final Widget label = loading
-        ? const SizedBox(
-      width: 32,
-      height: 32,
-      child: CircularProgressIndicator(strokeWidth: 4),
+        ? SizedBox(
+      width: size.picto * 0.6,
+      height: size.picto * 0.6,
+      child: const CircularProgressIndicator(strokeWidth: 4),
     )
         : Builder(
       builder: (inner) => PictoLabel(
         picto: picto,
         text: text,
-        pictoSize: 56,
+        pictoSize: size.picto,
         style: DefaultTextStyle.of(inner).style.copyWith(
-          fontSize: 26,
+          fontSize: size.font,
           fontWeight: FontWeight.w700,
         ),
       ),
     );
 
-    final style = FilledButton.styleFrom(minimumSize: const Size(0, 104));
+    final style = FilledButton.styleFrom(
+      minimumSize: Size(0, size.height),
+      padding: EdgeInsets.symmetric(horizontal: size.padding),
+    );
 
     return primary
         ? FilledButton(onPressed: onPressed, style: style, child: label)

@@ -20,6 +20,10 @@ class UsersListScreen extends StatefulWidget {
 class _UsersListScreenState extends State<UsersListScreen> {
   // region Estado
 
+  // Ancho de pantalla por debajo del cual los botones de la barra de arriba
+  // pasan a ser solo icono (en móvil no caben con texto).
+  static const _narrowWidth = 760.0;
+
   // Usuarios cargados de la API.
   List<AppUser> _users = [];
 
@@ -284,6 +288,8 @@ class _UsersListScreenState extends State<UsersListScreen> {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
+    // En pantallas estrechas (móvil) los botones de arriba van solo con icono.
+    final narrow = MediaQuery.of(context).size.width < _narrowWidth;
 
     return Scaffold(
       appBar: AppBar(
@@ -293,7 +299,31 @@ class _UsersListScreenState extends State<UsersListScreen> {
         // Que no cambie de color al hacer scroll.
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        actions: [
+        actions: narrow
+            ? [
+          IconButton(
+            tooltip: 'Gestión de menús',
+            onPressed: _openMenuTypes,
+            icon: const Icon(Icons.restaurant_menu_outlined),
+          ),
+          IconButton(
+            tooltip: 'Tareas del centro',
+            onPressed: _openCenterTasks,
+            icon: const Icon(Icons.assignment_ind_outlined),
+          ),
+          IconButton(
+            tooltip: 'Clases',
+            onPressed: _openClasses,
+            icon: const Icon(Icons.groups),
+          ),
+          IconButton(
+            tooltip: 'Salir',
+            onPressed: session.logout,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+          const SizedBox(width: 4),
+        ]
+            : [
           TextButton.icon(
             onPressed: _openMenuTypes,
             icon: const Icon(Icons.restaurant_menu_outlined),
