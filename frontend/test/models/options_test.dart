@@ -4,8 +4,8 @@ import 'package:mai/models/accessibility_personalization_options.dart';
 void main() {
   group('AccessibilityKind y AccessibilityValue', () {
     test('etiquetas de cada tipo', () {
-      expect(AccessibilityKind.ability.yesLabel, 'Capaz');
-      expect(AccessibilityKind.ability.noLabel, 'No capaz');
+      expect(AccessibilityKind.ability.yesLabel, 'Avanzado');
+      expect(AccessibilityKind.ability.noLabel, 'Básico');
       expect(AccessibilityKind.yesNo.yesLabel, 'Sí');
       expect(AccessibilityKind.yesNo.noLabel, 'No');
     });
@@ -17,7 +17,7 @@ void main() {
       );
       expect(
         AccessibilityValue.yes.labelFor(AccessibilityKind.ability),
-        'Capaz',
+        'Avanzado',
       );
       expect(
         AccessibilityValue.no.labelFor(AccessibilityKind.yesNo),
