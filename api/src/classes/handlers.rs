@@ -1,3 +1,5 @@
+//! Manejadores HTTP de clases y sus miembros.
+
 use axum::{
     Json,
     extract::{Path, State},
@@ -527,6 +529,7 @@ pub async fn delete_class(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Construye el router de clases y sus miembros.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_classes, create_class))

@@ -1,3 +1,5 @@
+//! Manejadores HTTP de actividades sin asignar.
+
 use axum::{
     Json,
     extract::{Query, State},
@@ -81,6 +83,7 @@ pub async fn create_admin_activity(
     Ok((StatusCode::CREATED, Json(created)))
 }
 
+/// Construye el router de actividades sin asignar.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(list_admin_activities, create_admin_activity))
 }

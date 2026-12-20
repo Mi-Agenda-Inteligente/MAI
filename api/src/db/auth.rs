@@ -5,8 +5,10 @@ use thiserror::Error;
 
 use crate::auth::entity::{User, UserRole};
 
+/// Errores al consultar la tabla de usuarios de autenticación.
 #[derive(Debug, Error)]
 pub enum AuthDbError {
+    /// SQLite devolvió un error al ejecutar la consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
 }
@@ -22,8 +24,8 @@ pub enum AuthDbError {
 /// El backend usa esta consulta durante `POST /auth/login` para recuperar el
 /// hash que después verifica contra la contraseña recibida:
 ///
-/// ```text
-/// # async fn login_lookup() -> anyhow::Result<()> {
+/// ```no_run
+/// # async fn login_lookup() -> Result<(), Box<dyn std::error::Error>> {
 /// let pool = api::db::connect().await?;
 /// let user = api::db::auth::find_by_username(&pool, "admin").await?;
 /// assert!(user.is_some());
@@ -59,8 +61,8 @@ pub async fn find_by_username(
 /// `axum-login` usa esta operación al reconstruir la identidad de una
 /// petición que ya trae una sesión válida:
 ///
-/// ```text
-/// # async fn restore_user() -> anyhow::Result<()> {
+/// ```no_run
+/// # async fn restore_user() -> Result<(), Box<dyn std::error::Error>> {
 /// let pool = api::db::connect().await?;
 /// let user = api::db::auth::find_by_id(&pool, "user-uuid").await?;
 /// let _user = user;
@@ -97,8 +99,8 @@ pub async fn find_by_id(
 /// Un handler protegido puede usar esta consulta antes de ejecutar una
 /// operación exclusiva para administradores:
 ///
-/// ```text
-/// # async fn authorize_admin() -> anyhow::Result<()> {
+/// ```no_run
+/// # async fn authorize_admin() -> Result<(), Box<dyn std::error::Error>> {
 /// let pool = api::db::connect().await?;
 /// let allowed = api::db::auth::has_role(
 ///     &pool,

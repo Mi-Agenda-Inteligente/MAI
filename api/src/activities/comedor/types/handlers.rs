@@ -1,3 +1,5 @@
+//! Manejadores HTTP de tipos de menú.
+
 use axum::{
     Json,
     extract::{Path, State},
@@ -173,6 +175,7 @@ pub async fn delete_menu_type(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Construye el router de tipos de menú.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_menu_types, create_menu_type))

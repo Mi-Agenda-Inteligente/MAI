@@ -1,3 +1,5 @@
+//! Repositorio de menús de comedor asignados a alumnos.
+
 use sqlx::SqlitePool;
 use thiserror::Error;
 
@@ -6,17 +8,24 @@ pub mod types;
 /// Alumno junto con su menú asignado (si tiene) y su alias.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudentMenuRecord {
+    /// Identificador del alumno.
     pub id_alum: String,
+    /// Identificador del tipo de menú asignado, si tiene uno.
     pub id_menu: Option<String>,
+    /// Alias del alumno o su nombre de usuario si no tiene alias.
     pub alias: String,
 }
 
+/// Errores del repositorio de menús de comedor.
 #[derive(Debug, Error)]
 pub enum StudentMenuDbError {
+    /// El alumno indicado no existe.
     #[error("alumno no encontrado")]
     StudentNotFound,
+    /// El tipo de menú indicado no existe.
     #[error("tipo de menú no encontrado")]
     MenuTypeNotFound,
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
 }

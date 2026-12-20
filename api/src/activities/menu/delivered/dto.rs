@@ -1,3 +1,5 @@
+//! Modelos de la API de menús entregados.
+
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 

@@ -1,23 +1,33 @@
+//! Repositorio de tipos de menú.
+
 use sqlx::SqlitePool;
 use thiserror::Error;
 
+/// Tipo de menú almacenado en la base de datos.
 #[derive(Debug, Clone)]
 pub struct MenuTypeRecord {
+    /// Identificador textual del tipo de menú.
     pub id: String,
 }
 
+/// Errores del repositorio de tipos de menú.
 #[derive(Debug, Error)]
 pub enum MenuTypeDbError {
+    /// El tipo de menú indicado no existe.
     #[error("tipo de menú no encontrado")]
     NotFound,
+    /// Ya existe un tipo de menú con ese identificador.
     #[error("ya existe un tipo de menú con ese identificador")]
     AlreadyExists,
+    /// El tipo de menú está asignado a algún alumno y no se puede borrar.
     #[error("el tipo de menú está en uso")]
     InUse,
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
 }
 
+/// Lista todos los tipos de menú ordenados por identificador.
 pub async fn list_menu_types(pool: &SqlitePool) -> Result<Vec<MenuTypeRecord>, MenuTypeDbError> {
     let rows = sqlx::query_scalar::<_, String>("SELECT idMenu FROM Tipo_Menu ORDER BY idMenu")
         .fetch_all(pool)
@@ -26,6 +36,7 @@ pub async fn list_menu_types(pool: &SqlitePool) -> Result<Vec<MenuTypeRecord>, M
     Ok(rows.into_iter().map(|id| MenuTypeRecord { id }).collect())
 }
 
+/// Busca un tipo de menú por su identificador.
 pub async fn get_menu_type(
     pool: &SqlitePool,
     id: &str,
@@ -38,6 +49,7 @@ pub async fn get_menu_type(
     Ok(id.map(|id| MenuTypeRecord { id }))
 }
 
+/// Crea un tipo de menú si no existe ya.
 pub async fn create_menu_type(
     pool: &SqlitePool,
     id: &str,
@@ -54,6 +66,7 @@ pub async fn create_menu_type(
     Ok(MenuTypeRecord { id: id.to_owned() })
 }
 
+/// Renombra un tipo de menú actualizando los alumnos que lo tienen asignado.
 pub async fn rename_menu_type(
     pool: &SqlitePool,
     old_id: &str,
@@ -90,6 +103,7 @@ pub async fn rename_menu_type(
     Ok(())
 }
 
+/// Elimina un tipo de menú si existe y no está asignado a ningún alumno.
 pub async fn delete_menu_type(pool: &SqlitePool, id: &str) -> Result<(), MenuTypeDbError> {
     let mut transaction = pool.begin().await?;
     if !menu_type_exists(&mut *transaction, id).await? {

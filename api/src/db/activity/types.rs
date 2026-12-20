@@ -1,23 +1,33 @@
+//! Repositorio de tipos de actividad.
+
 use sqlx::SqlitePool;
 use thiserror::Error;
 
+/// Tipo de actividad almacenado en la base de datos.
 #[derive(Debug, Clone)]
 pub struct ActivityTypeRecord {
+    /// Identificador textual del tipo de actividad.
     pub id: String,
 }
 
+/// Errores del repositorio de tipos de actividad.
 #[derive(Debug, Error)]
 pub enum ActivityTypeDbError {
+    /// El tipo de actividad indicado no existe.
     #[error("tipo de actividad no encontrado")]
     NotFound,
+    /// Ya existe un tipo de actividad con ese identificador.
     #[error("ya existe un tipo de actividad con ese identificador")]
     AlreadyExists,
+    /// El tipo de actividad está referenciado por alguna actividad y no se puede borrar.
     #[error("el tipo de actividad está en uso")]
     InUse,
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
 }
 
+/// Lista todos los tipos de actividad ordenados por identificador.
 pub async fn list_activity_types(
     pool: &SqlitePool,
 ) -> Result<Vec<ActivityTypeRecord>, ActivityTypeDbError> {
@@ -31,6 +41,7 @@ pub async fn list_activity_types(
         .collect())
 }
 
+/// Busca un tipo de actividad por su identificador.
 pub async fn get_activity_type(
     pool: &SqlitePool,
     id: &str,
@@ -43,6 +54,7 @@ pub async fn get_activity_type(
     Ok(id.map(|id| ActivityTypeRecord { id }))
 }
 
+/// Crea un tipo de actividad si no existe ya.
 pub async fn create_activity_type(
     pool: &SqlitePool,
     id: &str,
@@ -59,6 +71,7 @@ pub async fn create_activity_type(
     Ok(ActivityTypeRecord { id: id.to_owned() })
 }
 
+/// Renombra un tipo de actividad actualizando las actividades que lo usan.
 pub async fn rename_activity_type(
     pool: &SqlitePool,
     old_id: &str,
@@ -95,6 +108,7 @@ pub async fn rename_activity_type(
     Ok(())
 }
 
+/// Elimina un tipo de actividad si existe y no está en uso.
 pub async fn delete_activity_type(pool: &SqlitePool, id: &str) -> Result<(), ActivityTypeDbError> {
     let mut transaction = pool.begin().await?;
     if !activity_type_exists(&mut *transaction, id).await? {

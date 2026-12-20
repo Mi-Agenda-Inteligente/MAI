@@ -6,6 +6,8 @@
 //! El servidor se inicia con el binario del crate. Para construir la
 //! aplicación en pruebas o integraciones se puede usar [`build_app`].
 
+#![warn(missing_docs)]
+
 pub mod activities;
 pub mod alum;
 pub mod auth;
@@ -34,12 +36,16 @@ pub struct AppState {
     pub encryption_key: crypto::EncryptionKey,
 }
 
+/// Errores que pueden impedir construir la aplicación HTTP.
 #[derive(Debug, Error)]
 pub enum BuildError {
+    /// La clave de cifrado no es válida o no está configurada.
     #[error(transparent)]
     Encryption(#[from] crypto::CryptoError),
+    /// La configuración de orígenes CORS no es válida.
     #[error(transparent)]
     Cors(#[from] cors::CorsError),
+    /// SQLite no pudo preparar el almacén de sesiones.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
 }
@@ -60,8 +66,8 @@ pub enum BuildError {
 /// En el arranque de un servidor, se abre el pool, se construye el router y
 /// finalmente se entrega a `axum::serve`:
 ///
-/// ```text
-/// # async fn run() -> anyhow::Result<()> {
+/// ```no_run
+/// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 /// use tokio::net::TcpListener;
 ///
 /// let pool = api::db::connect().await?;

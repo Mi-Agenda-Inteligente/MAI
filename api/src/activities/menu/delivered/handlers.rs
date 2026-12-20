@@ -1,3 +1,5 @@
+//! Manejadores HTTP de menús entregados.
+
 use axum::{
     Json,
     extract::{Path, Query, State},
@@ -99,6 +101,7 @@ pub async fn set_delivered_menu(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Construye el router de menús entregados.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(list_delivered_menus, set_delivered_menu))
 }

@@ -1,3 +1,5 @@
+//! Manejadores HTTP de usuarios.
+
 use axum::{
     Json,
     extract::{Path, Query, State},
@@ -576,6 +578,7 @@ pub async fn delete_user(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Construye el router de usuarios.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_user))

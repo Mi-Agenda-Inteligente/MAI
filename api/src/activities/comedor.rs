@@ -9,6 +9,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::AppState;
 
+/// Construye el router de menús de comedor y tipos de menú.
 pub fn router() -> OpenApiRouter<AppState> {
     handlers::router().merge(types::router())
 }

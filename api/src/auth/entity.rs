@@ -39,3 +39,36 @@ impl std::fmt::Display for UserRole {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_matches_database_role_names() {
+        assert_eq!(UserRole::Admin.to_string(), "Administrador");
+        assert_eq!(UserRole::Alumno.to_string(), "Alumno");
+        assert_eq!(UserRole::Profesor.to_string(), "Profesor");
+        assert_eq!(UserRole::Familiar.to_string(), "Familiar");
+    }
+
+    #[test]
+    fn serializes_and_deserializes_role_names() {
+        for (role, name) in [
+            (UserRole::Admin, "\"Admin\""),
+            (UserRole::Alumno, "\"Alumno\""),
+            (UserRole::Profesor, "\"Profesor\""),
+            (UserRole::Familiar, "\"Familiar\""),
+        ] {
+            assert_eq!(serde_json::to_string(&role).unwrap(), name);
+            let parsed: UserRole = serde_json::from_str(name).unwrap();
+            assert_eq!(parsed.to_string(), role.to_string());
+        }
+    }
+
+    #[test]
+    fn rejects_unknown_role_names() {
+        assert!(serde_json::from_str::<UserRole>("\"Administrador\"").is_err());
+        assert!(serde_json::from_str::<UserRole>("\"Desconocido\"").is_err());
+    }
+}

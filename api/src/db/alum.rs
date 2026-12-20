@@ -1,3 +1,5 @@
+//! Repositorio de alumnos, tutorías y opciones de accesibilidad.
+
 use sqlx::SqlitePool;
 use thiserror::Error;
 
@@ -5,20 +7,30 @@ use super::users::UserRecord;
 use crate::alum::dto::OpcionesAccesibilidad;
 use crate::auth::UserRole;
 
+/// Errores del repositorio de alumnos, tutores y opciones.
 #[derive(Debug, Error)]
 pub enum AlumDbError {
+    /// SQLite devolvió un error al ejecutar una consulta.
     #[error("error de base de datos")]
     Database(#[from] sqlx::Error),
+    /// Falló una operación auxiliar del repositorio de clases.
     #[error(transparent)]
     Classes(#[from] super::classes::ClassDbError),
+    /// El tutor indicado no existe.
     #[error("el tutor no existe")]
     TutorNotFound,
+    /// El alumno indicado no existe.
     #[error("el alumno no existe")]
     StudentNotFound,
+    /// El usuario tiene un rol que no está contemplado.
     #[error("rol desconocido para el usuario {user_id}")]
-    UnknownRole { user_id: String },
+    UnknownRole {
+        /// Identificador del usuario con rol desconocido.
+        user_id: String,
+    },
 }
 
+/// Lista los alumnos asignados a un tutor, ordenados por nombre de usuario.
 pub async fn get_students(
     pool: &SqlitePool,
     tutor_id: &str,
@@ -50,6 +62,7 @@ pub async fn get_students(
         .collect()
 }
 
+/// Asigna un alumno a un tutor de forma idempotente.
 pub async fn assign_student(
     pool: &SqlitePool,
     tutor_id: &str,
@@ -81,6 +94,7 @@ pub async fn assign_student(
     Ok(())
 }
 
+/// Comprueba si un tutor tiene asignado a un alumno.
 pub async fn is_tutor_of(
     pool: &SqlitePool,
     tutor_id: &str,
@@ -98,6 +112,7 @@ pub async fn is_tutor_of(
     .await?)
 }
 
+/// Indica si un alumno tiene activada la opción de independencia.
 pub async fn has_independence(pool: &SqlitePool, student_id: &str) -> Result<bool, AlumDbError> {
     let student_exists: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
@@ -121,6 +136,7 @@ pub async fn has_independence(pool: &SqlitePool, student_id: &str) -> Result<boo
     Ok(independencia.unwrap_or(false))
 }
 
+/// Obtiene las opciones de accesibilidad de un alumno, si tiene.
 pub async fn get_accessibility_options(
     pool: &SqlitePool,
     student_id: &str,
@@ -177,6 +193,7 @@ pub async fn get_accessibility_options(
     ))
 }
 
+/// Crea o actualiza las opciones de accesibilidad de un alumno.
 pub async fn set_accessibility_options(
     pool: &SqlitePool,
     student_id: &str,

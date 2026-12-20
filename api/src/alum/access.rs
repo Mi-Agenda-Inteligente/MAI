@@ -45,3 +45,39 @@ pub(crate) fn map_alum_error(error: AlumDbError) -> StatusCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::classes::ClassDbError;
+
+    #[test]
+    fn maps_missing_entities_to_not_found() {
+        assert_eq!(
+            map_alum_error(AlumDbError::TutorNotFound),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            map_alum_error(AlumDbError::StudentNotFound),
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[test]
+    fn maps_internal_errors_to_internal_server_error() {
+        assert_eq!(
+            map_alum_error(AlumDbError::Database(sqlx::Error::RowNotFound)),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        assert_eq!(
+            map_alum_error(AlumDbError::Classes(ClassDbError::NotFound)),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        assert_eq!(
+            map_alum_error(AlumDbError::UnknownRole {
+                user_id: "u1".to_owned()
+            }),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+}

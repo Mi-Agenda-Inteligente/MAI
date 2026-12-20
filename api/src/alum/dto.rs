@@ -1,3 +1,5 @@
+//! Modelos de la API de alumnos y sus opciones.
+
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -48,8 +50,11 @@ pub struct OpcionesPersonalizacion {
     pub recordatorio: bool,
 }
 
+/// Petición para asignar un alumno a un tutor.
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct AssignStudentRequest {
+    /// Identificador del alumno que se quiere asignar.
     pub student_id: String,
+    /// Identificador del tutor al que se asigna el alumno.
     pub tutor_id: String,
 }

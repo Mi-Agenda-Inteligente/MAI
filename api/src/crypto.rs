@@ -10,20 +10,28 @@ use thiserror::Error;
 
 const NONCE_LENGTH: usize = 12;
 
+/// Errores de configuración, cifrado o descifrado de datos sensibles.
 #[derive(Debug, Error)]
 pub enum CryptoError {
+    /// La clave no tiene exactamente 64 caracteres hexadecimales.
     #[error("ENCRYPTION_KEY debe contener 64 caracteres hexadecimales")]
     InvalidKeyLength,
+    /// La clave contiene caracteres que no son dígitos hexadecimales.
     #[error("ENCRYPTION_KEY contiene caracteres no hexadecimales")]
     InvalidHex,
+    /// La variable de entorno `ENCRYPTION_KEY` no está definida o no es legible.
     #[error("falta la variable de entorno ENCRYPTION_KEY")]
     MissingEnvironment(#[source] VarError),
+    /// El sistema no pudo generar una clave aleatoria.
     #[error("no se pudo generar una clave aleatoria: {0}")]
     KeyGeneration(String),
+    /// AES-GCM no pudo cifrar los datos.
     #[error("no se pudieron cifrar los datos")]
     Encryption,
+    /// Los datos cifrados no contienen el nonce completo.
     #[error("datos cifrados truncados")]
     Truncated,
+    /// Los datos están manipulados, la clave es incorrecta o el formato no es válido.
     #[error("no se pudieron descifrar los datos")]
     Decryption,
 }
@@ -71,6 +79,17 @@ impl EncryptionKey {
 }
 
 /// Cifra datos y antepone un nonce aleatorio al resultado.
+///
+/// # Ejemplos
+///
+/// ```
+/// use api::crypto::{EncryptionKey, decrypt, encrypt};
+///
+/// let key = EncryptionKey::from_hex(&"00".repeat(32))?;
+/// let encrypted = encrypt(b"datos sensibles", &key)?;
+/// assert_eq!(decrypt(&encrypted, &key)?, b"datos sensibles");
+/// # Ok::<(), api::crypto::CryptoError>(())
+/// ```
 pub fn encrypt(data: &[u8], key: &EncryptionKey) -> Result<Vec<u8>, CryptoError> {
     let cipher = Aes256Gcm::new(&key.0);
     let nonce = Nonce::<Aes256Gcm>::generate();
@@ -104,5 +123,104 @@ fn hex_digit(value: u8) -> Result<u8, CryptoError> {
         b'a'..=b'f' => Ok(value - b'a' + 10),
         b'A'..=b'F' => Ok(value - b'A' + 10),
         _ => Err(CryptoError::InvalidHex),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LOWER_KEY: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+    const UPPER_KEY: &str = "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F";
+
+    fn key() -> EncryptionKey {
+        EncryptionKey::from_hex(LOWER_KEY).expect("valid key")
+    }
+
+    #[test]
+    fn from_hex_accepts_uppercase_and_lowercase() {
+        let lower = EncryptionKey::from_hex(LOWER_KEY).expect("lowercase key");
+        let upper = EncryptionKey::from_hex(UPPER_KEY).expect("uppercase key");
+
+        let data = b"secreto";
+        let encrypted = encrypt(data, &lower).expect("encrypt");
+        assert_eq!(decrypt(&encrypted, &upper).expect("decrypt"), data);
+    }
+
+    #[test]
+    fn from_hex_rejects_wrong_length_and_non_hex() {
+        assert!(matches!(
+            EncryptionKey::from_hex("00"),
+            Err(CryptoError::InvalidKeyLength)
+        ));
+
+        let invalid = "g".repeat(64);
+        assert!(matches!(
+            EncryptionKey::from_hex(&invalid),
+            Err(CryptoError::InvalidHex)
+        ));
+    }
+
+    #[test]
+    fn generated_key_has_64_hex_chars_and_can_be_parsed() {
+        let encoded = EncryptionKey::generate_hex().expect("generate key");
+
+        assert_eq!(encoded.len(), 64);
+        assert!(encoded.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        assert!(EncryptionKey::from_hex(&encoded).is_ok());
+    }
+
+    #[test]
+    fn encrypt_and_decrypt_round_trip_empty_and_payload() {
+        let encryption_key = key();
+
+        for data in [b"".as_slice(), b"datos sensibles"] {
+            let encrypted = encrypt(data, &encryption_key).expect("encrypt");
+            assert_ne!(encrypted, data);
+            assert_eq!(decrypt(&encrypted, &encryption_key).expect("decrypt"), data);
+        }
+    }
+
+    #[test]
+    fn encrypt_uses_a_fresh_nonce_each_time() {
+        let encryption_key = key();
+
+        let first = encrypt(b"mismo texto", &encryption_key).expect("first encrypt");
+        let second = encrypt(b"mismo texto", &encryption_key).expect("second encrypt");
+
+        assert_ne!(first, second);
+        assert_eq!(
+            decrypt(&first, &encryption_key).expect("first decrypt"),
+            decrypt(&second, &encryption_key).expect("second decrypt")
+        );
+    }
+
+    #[test]
+    fn decrypt_rejects_short_truncated_tampered_and_wrong_key() {
+        let encryption_key = key();
+        let encrypted = encrypt(b"datos", &encryption_key).expect("encrypt");
+
+        assert!(matches!(
+            decrypt(&encrypted[..NONCE_LENGTH - 1], &encryption_key),
+            Err(CryptoError::Truncated)
+        ));
+        assert!(matches!(
+            decrypt(&encrypted[..NONCE_LENGTH], &encryption_key),
+            Err(CryptoError::Decryption)
+        ));
+
+        let mut tampered = encrypted.clone();
+        let last = tampered.len() - 1;
+        tampered[last] ^= 0xff;
+        assert!(matches!(
+            decrypt(&tampered, &encryption_key),
+            Err(CryptoError::Decryption)
+        ));
+
+        let other_key = EncryptionKey::from_hex(&"ff".repeat(32)).expect("other key");
+        assert!(matches!(
+            decrypt(&encrypted, &other_key),
+            Err(CryptoError::Decryption)
+        ));
     }
 }

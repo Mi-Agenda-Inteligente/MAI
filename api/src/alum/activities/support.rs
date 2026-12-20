@@ -61,3 +61,89 @@ pub(crate) fn map_activity_error(error: ActivityDbError) -> StatusCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::alum::activities::date_time;
+
+    #[test]
+    fn create_type_defaults_to_personal_for_admins_and_is_trimmed() {
+        assert_eq!(
+            resolve_create_type(None, true),
+            Ok(Some("personal".to_owned()))
+        );
+        assert_eq!(
+            resolve_create_type(Some("  menu  ".to_owned()), true),
+            Ok(Some("menu".to_owned()))
+        );
+    }
+
+    #[test]
+    fn non_admins_always_create_personal_activities() {
+        assert_eq!(
+            resolve_create_type(Some("menu".to_owned()), false),
+            Ok(Some("personal".to_owned()))
+        );
+        assert_eq!(
+            resolve_create_type(None, false),
+            Ok(Some("personal".to_owned()))
+        );
+    }
+
+    #[test]
+    fn admin_create_rejects_blank_types() {
+        assert_eq!(
+            resolve_create_type(Some("   ".to_owned()), true),
+            Err(StatusCode::BAD_REQUEST)
+        );
+    }
+
+    #[test]
+    fn update_type_is_only_applied_for_admins() {
+        assert_eq!(
+            resolve_update_type(Some("menu".to_owned()), false),
+            Ok(None)
+        );
+        assert_eq!(resolve_update_type(None, false), Ok(None));
+
+        assert_eq!(resolve_update_type(None, true), Ok(None));
+        assert_eq!(
+            resolve_update_type(Some("  comedor ".to_owned()), true),
+            Ok(Some("comedor".to_owned()))
+        );
+        assert_eq!(
+            resolve_update_type(Some(" ".to_owned()), true),
+            Err(StatusCode::BAD_REQUEST)
+        );
+    }
+
+    #[test]
+    fn maps_activity_errors_to_http_status_codes() {
+        assert_eq!(
+            map_activity_error(ActivityDbError::ActivityTypeNotFound),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(
+            map_activity_error(ActivityDbError::PlanBNotFound),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        for error in [
+            ActivityDbError::StudentNotFound,
+            ActivityDbError::ClassNotFound,
+            ActivityDbError::ActivityNotFound,
+        ] {
+            assert_eq!(map_activity_error(error), StatusCode::NOT_FOUND);
+        }
+        assert_eq!(
+            map_activity_error(ActivityDbError::Database(sqlx::Error::RowNotFound)),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        assert_eq!(
+            map_activity_error(ActivityDbError::InvalidDateTime(
+                date_time::from_iso("invalida").unwrap_err()
+            )),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+}
