@@ -14,12 +14,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 
-// Login del alumno escribiendo su usuario y contraseña (HU-58).
+/// Login del alumno escribiendo su usuario y contraseña (HU-58).
 class LoginUsernameScreen extends StatefulWidget {
+  /// Crea la pantalla de acceso con usuario y contraseña.
   const LoginUsernameScreen({super.key});
 
   @override
@@ -130,9 +132,11 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
                         tooltip: _hidePassword
                             ? 'Mostrar contraseña'
                             : 'Ocultar contraseña',
-                        icon: Icon(_hidePassword
-                            ? Icons.visibility
-                            : Icons.visibility_off),
+                        icon: Icon(
+                          _hidePassword
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                        ),
                         onPressed: () =>
                             setState(() => _hidePassword = !_hidePassword),
                       ),
@@ -146,8 +150,9 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
                       liveRegion: true,
                       child: Text(
                         _error!,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(color: theme.colorScheme.error),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -159,10 +164,10 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
                     onPressed: _loading ? null : _enter,
                     child: _loading
                         ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 3),
-                    )
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 3),
+                          )
                         : const Text('Entrar'),
                   ),
                 ],
@@ -174,5 +179,5 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
     );
   }
 
-// endregion
+  // endregion
 }

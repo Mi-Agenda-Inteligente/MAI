@@ -1,26 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../state/session.dart';
 import '../theme/app_themes.dart';
 import '../widgets/back_button.dart';
 
-// Pantalla de opciones de personalización de un alumno (paso 3 y último).
-// Aquí se confirma: se crea la cuenta o se guardan los cambios.
-// Es la parte a la que también tendrá acceso el propio alumno (pendiente de
-// hacer cuando exista su pantalla de inicio).
-// Al confirmar se cierra devolviendo `true`; con "Atrás" se vuelve a
-// accesibilidad sin perder lo elegido.
+/// Pantalla de opciones de personalización de un alumno (paso 3 y último).
+/// Aquí se confirma: se crea la cuenta o se guardan los cambios.
+/// Es la parte a la que también tendrá acceso el propio alumno (pendiente de
+/// hacer cuando exista su pantalla de inicio).
+/// Al confirmar se cierra devolviendo `true`; con "Atrás" se vuelve a
+/// accesibilidad sin perder lo elegido.
 class StudentPersonalizationScreen extends StatefulWidget {
+  /// Argumentos con el alumno y las opciones iniciales.
   final PersonalizationArgs args;
 
-  // true = la pantalla va dentro de una pestaña (la de "Ajustes" del alumno):
-  // sin barra superior propia, sin botón "Atrás" y, al guardar, se queda en
-  // la pantalla y avisa en lugar de cerrarse.
+  /// true = la pantalla va dentro de una pestaña (la de "Ajustes" del alumno):
+  /// sin barra superior propia, sin botón "Atrás" y, al guardar, se queda en
+  /// la pantalla y avisa en lugar de cerrarse.
   final bool embedded;
 
+  /// Crea la pantalla de personalización del alumno.
   const StudentPersonalizationScreen({
     super.key,
     required this.args,
@@ -60,19 +63,17 @@ class _StudentPersonalizationScreenState
   // Tema elegido inicialmente. Se ajusta si cambia el modo de contraste alto.
   late String _themeId =
       (widget.args.initialPersonalization?[themeKey] as String?) ??
-          defaultAppTheme.id;
+      defaultAppTheme.id;
 
   bool _confettiBlocked(BuildContext context, {bool listen = false}) {
     if (widget.args.lessStimuli != null) return widget.args.lessStimuli!;
-    final session =
-    listen ? context.watch<Session>() : context.read<Session>();
+    final session = listen ? context.watch<Session>() : context.read<Session>();
     return !session.isStaff && session.lessStimuli;
   }
 
   bool _effectiveHighContrast(BuildContext context, {bool listen = false}) {
     if (widget.args.highContrast != null) return widget.args.highContrast!;
-    final session =
-    listen ? context.watch<Session>() : context.read<Session>();
+    final session = listen ? context.watch<Session>() : context.read<Session>();
     return !session.isStaff && session.highContrast;
   }
 
@@ -85,8 +86,7 @@ class _StudentPersonalizationScreenState
   Future<void> _confirm() async {
     final confettiValue = _confettiBlocked(context) ? false : _confetti;
     final highContrast = _effectiveHighContrast(context);
-    final resolvedThemeId =
-        themeById(_themeId, highContrast: highContrast).id;
+    final resolvedThemeId = themeById(_themeId, highContrast: highContrast).id;
 
     setState(() {
       _saving = true;
@@ -160,12 +160,12 @@ class _StudentPersonalizationScreenState
       appBar: widget.embedded
           ? null
           : AppBar(
-        leadingWidth: AppBackButton.width,
-        leading: AppBackButton(
-          onPressed: _saving ? null : () => context.pop(),
-        ),
-        title: const Text('Opciones de personalización'),
-      ),
+              leadingWidth: AppBackButton.width,
+              leading: AppBackButton(
+                onPressed: _saving ? null : () => context.pop(),
+              ),
+              title: const Text('Opciones de personalización'),
+            ),
       body: SafeArea(
         child: Align(
           alignment: Alignment.center,
@@ -175,70 +175,70 @@ class _StudentPersonalizationScreenState
             // opción cada vez, con flechas para pasar de una a otra.
             child: widget.embedded
                 ? _buildPager(
-              blockConfetti: blockConfetti,
-              effectiveConfetti: effectiveConfetti,
-              availableThemes: availableThemes,
-              selectedTheme: selectedTheme,
-              highContrast: highContrast,
-            )
+                    blockConfetti: blockConfetti,
+                    effectiveConfetti: effectiveConfetti,
+                    availableThemes: availableThemes,
+                    selectedTheme: selectedTheme,
+                    highContrast: highContrast,
+                  )
                 : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (widget.embedded)
-                  // TODO: confirmar este título con el grupo (no hay
-                  // prototipo de la pestaña de ajustes).
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Mi personalización',
-                        style: theme.textTheme.headlineMedium,
-                      ),
-                    )
-                  else
-                    Text(
-                      'Personalización de ${widget.args.username}.',
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                  const SizedBox(height: 24),
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.embedded)
+                          // TODO: confirmar este título con el grupo (no hay
+                          // prototipo de la pestaña de ajustes).
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Mi personalización',
+                              style: theme.textTheme.headlineMedium,
+                            ),
+                          )
+                        else
+                          Text(
+                            'Personalización de ${widget.args.username}.',
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                        const SizedBox(height: 24),
 
-                  // Una fila por opción: nombre y control al lado, más su
-                  // descripción debajo. Bajo el tamaño de letra y el tema, una
-                  // vista previa.
-                  for (final option in personalizationOptions) ...[
-                    _buildOption(
-                      option,
-                      blockConfetti: blockConfetti,
-                      effectiveConfetti: effectiveConfetti,
-                      availableThemes: availableThemes,
-                      selectedThemeId: selectedTheme.id,
-                    ),
-                    if (option.key == largeTextKey) _buildTextPreview(),
-                    if (option.key == themeKey)
-                      _buildThemePreview(
-                        selectedTheme,
-                        highContrast: highContrast,
-                      ),
-                  ],
+                        // Una fila por opción: nombre y control al lado, más su
+                        // descripción debajo. Bajo el tamaño de letra y el tema, una
+                        // vista previa.
+                        for (final option in personalizationOptions) ...[
+                          _buildOption(
+                            option,
+                            blockConfetti: blockConfetti,
+                            effectiveConfetti: effectiveConfetti,
+                            availableThemes: availableThemes,
+                            selectedThemeId: selectedTheme.id,
+                          ),
+                          if (option.key == largeTextKey) _buildTextPreview(),
+                          if (option.key == themeKey)
+                            _buildThemePreview(
+                              selectedTheme,
+                              highContrast: highContrast,
+                            ),
+                        ],
 
-                  const SizedBox(height: 8),
-                  if (_error != null) ...[
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _error!,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: theme.colorScheme.error,
-                        ),
-                      ),
+                        const SizedBox(height: 8),
+                        if (_error != null) ...[
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _error!,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: theme.colorScheme.error,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        _buildButtons(),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  _buildButtons(),
-                ],
-              ),
-            ),
+                  ),
           ),
         ),
       ),
@@ -372,12 +372,12 @@ class _StudentPersonalizationScreenState
   // Una opción: su nombre a la izquierda, el control a la derecha y su
   // descripción debajo.
   Widget _buildOption(
-      AccessibilityOption option, {
-        required bool blockConfetti,
-        required bool effectiveConfetti,
-        required List<AppThemeOption> availableThemes,
-        required String selectedThemeId,
-      }) {
+    AccessibilityOption option, {
+    required bool blockConfetti,
+    required bool effectiveConfetti,
+    required List<AppThemeOption> availableThemes,
+    required String selectedThemeId,
+  }) {
     final theme = Theme.of(context);
     final Widget control = switch (option.key) {
       confettiKey => _buildSwitch(
@@ -419,10 +419,7 @@ class _StudentPersonalizationScreenState
             children: [
               Expanded(
                 flex: 2,
-                child: Text(
-                  option.label,
-                  style: theme.textTheme.titleMedium,
-                ),
+                child: Text(option.label, style: theme.textTheme.titleMedium),
               ),
               const SizedBox(width: 16),
               Expanded(flex: 3, child: control),
@@ -486,9 +483,8 @@ class _StudentPersonalizationScreenState
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -508,10 +504,10 @@ class _StudentPersonalizationScreenState
   // Desplegable con los temas disponibles según contraste_alto. Cada uno lleva
   // delante un círculo de su color.
   Widget _buildThemeDropdown(
-      String label, {
-        required List<AppThemeOption> availableThemes,
-        required String selectedThemeId,
-      }) {
+    String label, {
+    required List<AppThemeOption> availableThemes,
+    required String selectedThemeId,
+  }) {
     return Semantics(
       label: label,
       child: DropdownButtonFormField<String>(
@@ -540,8 +536,8 @@ class _StudentPersonalizationScreenState
         onChanged: _saving
             ? null
             : (v) {
-          if (v != null) setState(() => _themeId = v);
-        },
+                if (v != null) setState(() => _themeId = v);
+              },
       ),
     );
   }
@@ -550,9 +546,9 @@ class _StudentPersonalizationScreenState
   // Solo cambia este recuadro: la app de quien está editando no se toca. No
   // se lee con el lector de pantalla (el botón es solo de adorno).
   Widget _buildThemePreview(
-      AppThemeOption option, {
-        required bool highContrast,
-      }) {
+    AppThemeOption option, {
+    required bool highContrast,
+  }) {
     final scheme = schemeForTheme(option, highContrast: highContrast);
 
     return Padding(
@@ -605,10 +601,10 @@ class _StudentPersonalizationScreenState
           style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
           child: _saving
               ? const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : Text(widget.args.confirmLabel),
         ),
         // "Atrás" no tiene sentido dentro de la pestaña de ajustes.
@@ -624,5 +620,5 @@ class _StudentPersonalizationScreenState
     );
   }
 
-// endregion
+  // endregion
 }

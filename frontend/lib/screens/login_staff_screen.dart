@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 
-// Login del personal: administración, profesores y familiares (HU-57).
+/// Login del personal: administración, profesores y familiares (HU-57).
 class LoginStaffScreen extends StatefulWidget {
+  /// Crea la pantalla de acceso del personal.
   const LoginStaffScreen({super.key});
 
   @override
@@ -180,10 +182,10 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
                       onPressed: _loading ? null : _submit,
                       child: _loading
                           ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 3),
-                      )
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 3),
+                            )
                           : const Text('Iniciar sesión'),
                     ),
                   ],
@@ -196,5 +198,5 @@ class _LoginStaffScreenState extends State<LoginStaffScreen> {
     );
   }
 
-// endregion
+  // endregion
 }

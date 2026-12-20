@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../widgets/mascot.dart';
 
 // Colores de esta pantalla (locales, sin tocar la carpeta theme/).
@@ -14,7 +15,9 @@ const _onYellow = Color(0xFF3B2F00);
 // Fondo muy suave con un toque azulado.
 const _background = Color(0xFFF4F9FA);
 
+/// Pantalla de bienvenida que permite al alumno elegir cómo iniciar sesión.
 class LoginStudentScreen extends StatelessWidget {
+  /// Crea la pantalla de acceso para alumnos.
   const LoginStudentScreen({super.key});
 
   // Ancho máximo del bloque de tarjetas y margen del Padding de la pantalla.
@@ -100,19 +103,19 @@ class LoginStudentScreen extends StatelessWidget {
                                 ),
                                 child: wide
                                     ? Row(
-                                  children: [
-                                    Expanded(child: cards[0]),
-                                    const SizedBox(width: 24),
-                                    Expanded(child: cards[1]),
-                                  ],
-                                )
+                                        children: [
+                                          Expanded(child: cards[0]),
+                                          const SizedBox(width: 24),
+                                          Expanded(child: cards[1]),
+                                        ],
+                                      )
                                     : Column(
-                                  children: [
-                                    Expanded(child: cards[0]),
-                                    const SizedBox(height: 24),
-                                    Expanded(child: cards[1]),
-                                  ],
-                                ),
+                                        children: [
+                                          Expanded(child: cards[0]),
+                                          const SizedBox(height: 24),
+                                          Expanded(child: cards[1]),
+                                        ],
+                                      ),
                               ),
                             );
                           },
@@ -124,11 +127,7 @@ class LoginStudentScreen extends StatelessWidget {
 
                 // Mascota grande en la esquina superior derecha de la ventana.
                 if (roomy)
-                  Positioned(
-                    top: 8,
-                    right: 16,
-                    child: Pet(size: cornerSize),
-                  ),
+                  Positioned(top: 8, right: 16, child: Pet(size: cornerSize)),
               ],
             );
           },
@@ -211,9 +210,9 @@ class _OptionCard extends StatelessWidget {
                         label,
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(
-                          color: foreground,
-                          fontWeight: FontWeight.w700,
-                        ),
+                              color: foreground,
+                              fontWeight: FontWeight.w700,
+                            ),
                       ),
                     ],
                   ),

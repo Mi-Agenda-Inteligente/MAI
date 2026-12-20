@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
@@ -11,7 +12,9 @@ import '../widgets/ui_pictos.dart';
 import 'dining_room_classes_screen.dart';
 import 'menu_delivery_classes_screen.dart';
 
+/// Pantalla de inicio del alumno con sus próximas actividades y recordatorios.
 class StudentHomeScreen extends StatefulWidget {
+  /// Crea la pantalla de inicio del alumno.
   const StudentHomeScreen({super.key});
 
   @override
@@ -83,9 +86,11 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           } on ApiException catch (e) {
             // Si GET /class da 403 al alumno, probamos GET /class/{cid}/act.
             if (e.statusCode == 403) {
-              for (var cid = 1;
-              cid <= 30 && classIds.length < classNames.length;
-              cid++) {
+              for (
+                var cid = 1;
+                cid <= 30 && classIds.length < classNames.length;
+                cid++
+              ) {
                 try {
                   final rawClassActs = await api.getClassActivities(cid);
                   classIds.add(cid);
@@ -117,10 +122,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
       if (!mounted) return;
       final now = DateTime.now();
-      final upcoming = byId.values
-          .where((a) => !a.done && _endOf(a).isAfter(now))
-          .toList()
-        ..sort();
+      final upcoming =
+          byId.values.where((a) => !a.done && _endOf(a).isAfter(now)).toList()
+            ..sort();
       setState(() => _upcoming = upcoming.take(_shown).toList());
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -164,10 +168,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => DiningRoomClassesScreen(
-          studentId: id,
-          activity: activity,
-        ),
+        builder: (_) =>
+            DiningRoomClassesScreen(studentId: id, activity: activity),
       ),
     );
 
@@ -182,10 +184,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => MenuDeliveryClassesScreen(
-          studentId: id,
-          activity: activity,
-        ),
+        builder: (_) =>
+            MenuDeliveryClassesScreen(studentId: id, activity: activity),
       ),
     );
 
@@ -212,8 +212,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 Align(
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(
-                    constraints:
-                    const BoxConstraints(maxWidth: _contentMaxWidth),
+                    constraints: const BoxConstraints(
+                      maxWidth: _contentMaxWidth,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(32, 16, 32, 32),
                       child: Column(
@@ -249,11 +250,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                   ),
                 ),
                 if (roomy)
-                  Positioned(
-                    top: 8,
-                    right: 16,
-                    child: Pet(size: cornerSize),
-                  ),
+                  Positioned(top: 8, right: 16, child: Pet(size: cornerSize)),
               ],
             );
           },
@@ -322,10 +319,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         Center(
           child: FilledButton(
             onPressed: _load,
-            child: const PictoLabel(
-              picto: UiPictos.retry,
-              text: 'Reintentar',
-            ),
+            child: const PictoLabel(picto: UiPictos.retry, text: 'Reintentar'),
           ),
         ),
       ];
@@ -358,14 +352,12 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           onAnnotate: _upcoming[i].isDiningRoomTask
               ? () => _openDiningRoom(_upcoming[i])
               : (_upcoming[i].isCenterTask &&
-              (_upcoming[i]
-                  .title
-                  .toLowerCase()
-                  .contains('repartir menú') ||
-                  _upcoming[i]
-                      .title
-                      .toLowerCase()
-                      .contains('repartir menu')))
+                    (_upcoming[i].title.toLowerCase().contains(
+                          'repartir menú',
+                        ) ||
+                        _upcoming[i].title.toLowerCase().contains(
+                          'repartir menu',
+                        )))
               ? () => _openMenuDelivery(_upcoming[i])
               : null,
         ),
@@ -419,7 +411,9 @@ class _UpcomingItem extends StatelessWidget {
 
     final isClassTask = activity.isClassTask;
     final isCenterTask = activity.isCenterTask;
-    final spokenLabel = activity.title.isNotEmpty ? activity.title : 'Actividad';
+    final spokenLabel = activity.title.isNotEmpty
+        ? activity.title
+        : 'Actividad';
     final spokenClass = isClassTask
         ? '. Tarea de clase'
         : (isCenterTask ? '. Tarea del centro' : '');
@@ -446,8 +440,9 @@ class _UpcomingItem extends StatelessWidget {
                   if (showText || !showPictos)
                     Text(
                       when,
-                      style:
-                      text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                 ],
               ),
@@ -594,8 +589,10 @@ class _UpcomingItem extends StatelessWidget {
                   IconButton.filled(
                     tooltip: 'Ver plan B',
                     iconSize: 32,
-                    constraints:
-                    const BoxConstraints(minWidth: 56, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 56,
+                      minHeight: 56,
+                    ),
                     style: IconButton.styleFrom(
                       backgroundColor: const Color(0xFFFF9800),
                       foregroundColor: Colors.black,

@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/activity.dart';
@@ -16,38 +18,39 @@ import 'activity_form_screen.dart';
 import 'dining_room_classes_screen.dart';
 import 'menu_delivery_classes_screen.dart';
 
-// Agenda del alumno. En la vista de alumno se abre desde la barra de abajo
-// (StudentShell) con una ruta para cada pestaña:
-//  - HOY (/agenda): el día de hoy dividido en franjas de media hora.
-//  - SEMANA (/week): un día cada vez (Lunes, Martes...), con flechas para
-//    pasar de un día al siguiente.
-// También puede abrirla un tutor para consultar la agenda de un alumno
-// concreto (pasando `studentId` y `studentName`), pudiendo alternar entre
-// Hoy y Semana y crearle tareas en los huecos libres.
-// En la vista de alumno, el botón "Añadir actividad" (solo para alumnos
-// "Capaces") pasa al modo AÑADIR (?mode=add en la ruta): cada franja vacía
-// tiene un hueco "Añadir actividad" que abre el formulario sencillo con el
-// día y la hora de ese hueco.
-// No tiene scroll: las franjas se ven de pocas en pocas y las flechas de
-// arriba y abajo suben y bajan por las horas del día, de franja en franja.
-// Cada actividad lleva a su lado tres botones: marcarla como hecha,
-// editarla o descartarla (salvo si es una tarea de clase, que solo se puede
-// ver y, en vista de tutor, descartar).
+/// Agenda del alumno. En la vista de alumno se abre desde la barra de abajo
+/// (StudentShell) con una ruta para cada pestaña:
+///  - HOY (/agenda): el día de hoy dividido en franjas de media hora.
+///  - SEMANA (/week): un día cada vez (Lunes, Martes...), con flechas para
+///    pasar de un día al siguiente.
+/// También puede abrirla un tutor para consultar la agenda de un alumno
+/// concreto (pasando `studentId` y `studentName`), pudiendo alternar entre
+/// Hoy y Semana y crearle tareas en los huecos libres.
+/// En la vista de alumno, el botón "Añadir actividad" (solo para alumnos
+/// "Capaces") pasa al modo AÑADIR (?mode=add en la ruta): cada franja vacía
+/// tiene un hueco "Añadir actividad" que abre el formulario sencillo con el
+/// día y la hora de ese hueco.
+/// No tiene scroll: las franjas se ven de pocas en pocas y las flechas de
+/// arriba y abajo suben y bajan por las horas del día, de franja en franja.
+/// Cada actividad lleva a su lado tres botones: marcarla como hecha,
+/// editarla o descartarla (salvo si es una tarea de clase, que solo se puede
+/// ver y, en vista de tutor, descartar).
 class AgendaScreen extends StatefulWidget {
-  // false = pestaña Hoy; true = pestaña Semana (valor inicial).
+  /// false = pestaña Hoy; true = pestaña Semana (valor inicial).
   final bool week;
 
-  // true = modo Añadir (solo si el alumno es Capaz). Lo manda la ruta con
-  // ?mode=add.
+  /// true = modo Añadir (solo si el alumno es Capaz). Lo manda la ruta con
+  /// ?mode=add.
   final bool adding;
 
-  // Si viene, se muestra la agenda de este alumno (vista de tutor). Si no,
-  // la del usuario que ha iniciado sesión (vista de alumno).
+  /// Si viene, se muestra la agenda de este alumno (vista de tutor). Si no,
+  /// la del usuario que ha iniciado sesión (vista de alumno).
   final String? studentId;
 
-  // Nombre del alumno cuando lo consulta un tutor.
+  /// Nombre del alumno cuando lo consulta un tutor.
   final String? studentName;
 
+  /// Crea la pantalla de agenda en modo Hoy o Semana, opcionalmente para un alumno concreto.
   const AgendaScreen({
     super.key,
     this.week = false,
@@ -237,7 +240,9 @@ class _AgendaScreenState extends State<AgendaScreen>
               for (final c in allClasses) {
                 final cid = (c['id'] as num?)?.toInt();
                 final cname = c['nombre']?.toString().trim();
-                if (cid != null && cname != null && classNames.contains(cname)) {
+                if (cid != null &&
+                    cname != null &&
+                    classNames.contains(cname)) {
                   classIds.add(cid);
                 }
               }
@@ -246,16 +251,18 @@ class _AgendaScreenState extends State<AgendaScreen>
               // probando GET /class/{cid}/act (que devuelve 200 solo en sus clases
               // y 403/404 en el resto).
               if (e.statusCode == 403) {
-                for (var cid = 1;
-                cid <= 30 && classIds.length < classNames.length;
-                cid++) {
+                for (
+                  var cid = 1;
+                  cid <= 30 && classIds.length < classNames.length;
+                  cid++
+                ) {
                   try {
                     final rawClassActs = await api.getClassActivities(cid);
                     classIds.add(cid);
                     for (final item in rawClassActs) {
-                      final act =
-                      Activity.fromJson(item as Map<String, dynamic>)
-                          .copyWith(classId: cid);
+                      final act = Activity.fromJson(
+                        item as Map<String, dynamic>,
+                      ).copyWith(classId: cid);
                       byId.putIfAbsent(act.id, () => act);
                     }
                   } catch (_) {
@@ -426,9 +433,8 @@ class _AgendaScreenState extends State<AgendaScreen>
   });
 
   // Flecha de la izquierda (-1) o de la derecha (+1) en la pestaña Semana.
-  void _moveDay(int delta) => setState(
-        () => _day = DateTime(_day.year, _day.month, _day.day + delta),
-  );
+  void _moveDay(int delta) =>
+      setState(() => _day = DateTime(_day.year, _day.month, _day.day + delta));
 
   // Flechas de arriba (-1) y de abajo (+1): suben o bajan una franja.
   void _page(int direction) => setState(() {
@@ -480,10 +486,8 @@ class _AgendaScreenState extends State<AgendaScreen>
 
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => DiningRoomClassesScreen(
-          studentId: studentId,
-          activity: activity,
-        ),
+        builder: (_) =>
+            DiningRoomClassesScreen(studentId: studentId, activity: activity),
       ),
     );
 
@@ -499,10 +503,8 @@ class _AgendaScreenState extends State<AgendaScreen>
 
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => MenuDeliveryClassesScreen(
-          studentId: studentId,
-          activity: activity,
-        ),
+        builder: (_) =>
+            MenuDeliveryClassesScreen(studentId: studentId, activity: activity),
       ),
     );
 
@@ -667,9 +669,9 @@ class _AgendaScreenState extends State<AgendaScreen>
       child: Scaffold(
         appBar: _tutorView
             ? AppBar(
-          leadingWidth: AppBackButton.width,
-          leading: AppBackButton(onPressed: () => context.go('/tutor')),
-        )
+                leadingWidth: AppBackButton.width,
+                leading: AppBackButton(onPressed: () => context.go('/tutor')),
+              )
             : null,
         body: SafeArea(
           child: LayoutBuilder(
@@ -686,8 +688,9 @@ class _AgendaScreenState extends State<AgendaScreen>
                   Align(
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
-                      constraints:
-                      const BoxConstraints(maxWidth: _contentMaxWidth),
+                      constraints: const BoxConstraints(
+                        maxWidth: _contentMaxWidth,
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                         child: Column(
@@ -716,10 +719,7 @@ class _AgendaScreenState extends State<AgendaScreen>
                               ),
                               const SizedBox(height: 8),
                             ],
-                            _buildArrow(
-                              up: true,
-                              enabled: _firstSlot > 0,
-                            ),
+                            _buildArrow(up: true, enabled: _firstSlot > 0),
                             const SizedBox(height: 8),
                             Expanded(
                               child: _buildGrid(
@@ -744,11 +744,7 @@ class _AgendaScreenState extends State<AgendaScreen>
 
                   // Mascota en la esquina superior derecha de la ventana.
                   if (roomy)
-                    Positioned(
-                      top: 8,
-                      right: 16,
-                      child: Pet(size: cornerSize),
-                    ),
+                    Positioned(top: 8, right: 16, child: Pet(size: cornerSize)),
                 ],
               );
             },
@@ -780,10 +776,7 @@ class _AgendaScreenState extends State<AgendaScreen>
 
   // Cabecera: "HOY" o, en la semana, el día con sus flechas. Si lo ve un
   // tutor, indica también el alumno. Incluye pictograma de ARASAAC.
-  Widget _buildHeader({
-    required bool showText,
-    required bool showPictos,
-  }) {
+  Widget _buildHeader({required bool showText, required bool showPictos}) {
     final text = Theme.of(context).textTheme;
     const weekdays = [
       'Lunes',
@@ -837,8 +830,11 @@ class _AgendaScreenState extends State<AgendaScreen>
     }
 
     // La semana en la que estamos, de lunes a domingo.
-    final monday =
-    DateTime(_day.year, _day.month, _day.day - (_day.weekday - 1));
+    final monday = DateTime(
+      _day.year,
+      _day.month,
+      _day.day - (_day.weekday - 1),
+    );
     final sunday = DateTime(monday.year, monday.month, monday.day + 6);
 
     return Row(
@@ -885,7 +881,7 @@ class _AgendaScreenState extends State<AgendaScreen>
                   ),
                   Text(
                     'Semana del ${ApiClient.formatDate(monday)} '
-                        'al ${ApiClient.formatDate(sunday)}',
+                    'al ${ApiClient.formatDate(sunday)}',
                     style: text.bodyMedium,
                     textAlign: TextAlign.center,
                   ),
@@ -907,10 +903,7 @@ class _AgendaScreenState extends State<AgendaScreen>
 
   // Aviso fijo de error: sale sobre la rejilla y no se quita solo; se quita
   // con el botón "Entendido". Los lectores de pantalla lo anuncian al salir.
-  Widget _buildErrorBanner({
-    required bool showText,
-    required bool showPictos,
-  }) {
+  Widget _buildErrorBanner({required bool showText, required bool showPictos}) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
@@ -978,10 +971,7 @@ class _AgendaScreenState extends State<AgendaScreen>
   }
 
   // Rejilla de franjas con las actividades colocadas donde les toca.
-  Widget _buildGrid({
-    required bool showText,
-    required bool showPictos,
-  }) {
+  Widget _buildGrid({required bool showText, required bool showPictos}) {
     final theme = Theme.of(context);
     final adding = _adding;
 
@@ -1012,9 +1002,10 @@ class _AgendaScreenState extends State<AgendaScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         // Cuántas franjas caben, de 1 a 4, y lo que mide cada una.
-        final visible = (constraints.maxHeight / _minSlotHeight)
-            .floor()
-            .clamp(1, 4);
+        final visible = (constraints.maxHeight / _minSlotHeight).floor().clamp(
+          1,
+          4,
+        );
         final slotH = constraints.maxHeight / visible;
         final first = _firstSlot.clamp(0, _slotsPerDay - visible);
 
@@ -1040,8 +1031,7 @@ class _AgendaScreenState extends State<AgendaScreen>
         final columns = segments.isEmpty
             ? 1
             : segments.map((s) => s.column).reduce(math.max) + 1;
-        final columnWidth =
-            (constraints.maxWidth - labelWidth - gap) / columns;
+        final columnWidth = (constraints.maxWidth - labelWidth - gap) / columns;
 
         return Stack(
           clipBehavior: Clip.hardEdge,
@@ -1117,27 +1107,28 @@ class _AgendaScreenState extends State<AgendaScreen>
                     onAnnotate: seg.activity.isDiningRoomTask
                         ? () => _openDiningRoom(seg.activity)
                         : (seg.activity.isCenterTask &&
-                        seg.activity.title.toLowerCase().trim() ==
-                            'repartir menú mensual')
+                              seg.activity.title.toLowerCase().trim() ==
+                                  'repartir menú mensual')
                         ? () => _openMenuDelivery(seg.activity)
                         : null,
                     // Plan B (naranja): solo lo ve el alumno, y solo si la
                     // actividad tiene uno.
                     onPlanB: (!_tutorView && seg.activity.planId != null)
                         ? () => context.push(
-                      '/activities/planb/${seg.activity.planId}',
-                    )
+                            '/activities/planb/${seg.activity.planId}',
+                          )
                         : null,
                     onDone: seg.activity.isClassTask
                         ? null
                         : () => _markDone(seg.activity),
                     onEdit:
-                    (seg.activity.isClassTask || seg.activity.isCenterTask)
+                        (seg.activity.isClassTask || seg.activity.isCenterTask)
                         ? null
                         : () => _editActivity(seg.activity),
-                    onDiscard: ((seg.activity.isClassTask ||
-                        seg.activity.isCenterTask) &&
-                        !_tutorView)
+                    onDiscard:
+                        ((seg.activity.isClassTask ||
+                                seg.activity.isCenterTask) &&
+                            !_tutorView)
                         ? null
                         : () => _discard(seg.activity),
                   ),
@@ -1227,7 +1218,7 @@ class _AgendaScreenState extends State<AgendaScreen>
     );
   }
 
-// endregion
+  // endregion
 }
 
 // region Hueco para añadir
@@ -1268,8 +1259,7 @@ class _AddSlotButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (showPictos)
-                  const TaskPictoImage(UiPictos.add, size: 32),
+                if (showPictos) const TaskPictoImage(UiPictos.add, size: 32),
                 if (showPictos && (showText || !showPictos))
                   const SizedBox(width: 8),
                 if (showText || !showPictos)
@@ -1333,7 +1323,9 @@ class _ActivityBlock extends StatelessWidget {
 
     final isClassTask = activity.isClassTask;
     final isCenterTask = activity.isCenterTask;
-    final spokenLabel = activity.title.isNotEmpty ? activity.title : 'Actividad';
+    final spokenLabel = activity.title.isNotEmpty
+        ? activity.title
+        : 'Actividad';
     final spokenClass = isClassTask
         ? '. Tarea de clase'
         : (isCenterTask ? '. Tarea del centro' : '');

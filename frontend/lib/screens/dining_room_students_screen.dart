@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
@@ -7,12 +8,18 @@ import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 
+/// Pantalla para asignar el menú de comedor a cada alumno de una clase.
 class DiningRoomStudentsScreen extends StatefulWidget {
+  /// Identificador de la clase.
   final int classId;
+  /// Nombre visible de la clase.
   final String className;
+  /// Tipos de menú disponibles en el centro.
   final List menuTypes;
+  /// Selecciones ya realizadas por alumno, indexadas por id.
   final Map initialSelections;
 
+  /// Crea la pantalla de alumnos con sus menús de comedor.
   const DiningRoomStudentsScreen({
     super.key,
     required this.classId,
@@ -52,9 +59,11 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
       if (!mounted) return;
 
       final sorted = List.from(data)
-        ..sort((a, b) => (a['alias']?.toString() ?? '')
-            .toLowerCase()
-            .compareTo((b['alias']?.toString() ?? '').toLowerCase()));
+        ..sort(
+          (a, b) => (a['alias']?.toString() ?? '').toLowerCase().compareTo(
+            (b['alias']?.toString() ?? '').toLowerCase(),
+          ),
+        );
 
       setState(() => _students = sorted);
     } on ApiException catch (e) {
@@ -131,8 +140,7 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
                           const Icon(Icons.check_circle_outline, size: 32),
                           if (showText) const SizedBox(width: 12),
                         ],
-                        if (showText || !showPictos)
-                          const Text('Guardar'),
+                        if (showText || !showPictos) const Text('Guardar'),
                       ],
                     ),
                   ),
@@ -238,8 +246,10 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
                   IconButton.filledTonal(
                     tooltip: 'Página anterior',
                     iconSize: 36,
-                    constraints:
-                    const BoxConstraints(minWidth: 64, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: 56,
+                    ),
                     onPressed: currentPage > 0
                         ? () => setState(() => _page = currentPage - 1)
                         : null,
@@ -256,8 +266,10 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
                   IconButton.filledTonal(
                     tooltip: 'Página siguiente',
                     iconSize: 36,
-                    constraints:
-                    const BoxConstraints(minWidth: 64, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: 56,
+                    ),
                     onPressed: currentPage < totalPages - 1
                         ? () => setState(() => _page = currentPage + 1)
                         : null,
@@ -273,10 +285,10 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
   }
 
   Widget _buildStudentRow(
-      Map student, {
-        required bool showText,
-        required bool showPictos,
-      }) {
+    Map student, {
+    required bool showText,
+    required bool showPictos,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final studentId = student['id_alum']?.toString() ?? '';
@@ -294,10 +306,7 @@ class _DiningRoomStudentsScreenState extends State<DiningRoomStudentsScreen> {
       child: Row(
         children: [
           if (showPictos) ...[
-            const TaskPictoImage(
-              TaskPicto('Alumno', search: 'niño'),
-              size: 40,
-            ),
+            const TaskPictoImage(TaskPicto('Alumno', search: 'niño'), size: 40),
             const SizedBox(width: 12),
           ],
           Expanded(

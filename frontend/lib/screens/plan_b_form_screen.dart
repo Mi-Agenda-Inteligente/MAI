@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/plan_b.dart';
 import '../state/session.dart';
@@ -9,20 +10,24 @@ import 'activity_form_screen.dart' show Picto, PictoField;
 
 // region Datos de entrada
 
+/// Argumentos de entrada para crear o editar un plan B.
 class PlanBFormArgs {
-  // Plan B que se edita. Si es null, el formulario es de alta.
+  /// Plan B que se edita. Si es null, el formulario es de alta.
   final PlanB? plan;
 
+  /// Crea los argumentos con el plan B opcional que se edita.
   const PlanBFormArgs({this.plan});
 }
 
 // endregion
 
-// Formulario para crear o editar un plan B (POST /act/planb y
-// POST /act/planb/{id}). Devuelve true al volver si se guardó.
+/// Formulario para crear o editar un plan B (POST /act/planb y
+/// POST /act/planb/{id}). Devuelve true al volver si se guardó.
 class PlanBFormScreen extends StatefulWidget {
+  /// Plan B que se edita, o null para crear uno nuevo.
   final PlanB? plan;
 
+  /// Crea el formulario de plan B para el plan indicado.
   const PlanBFormScreen({super.key, this.plan});
 
   @override
@@ -188,10 +193,10 @@ class _PlanBFormScreenState extends State<PlanBFormScreen> {
                       onPressed: _saving ? null : _save,
                       child: _saving
                           ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 3),
-                      )
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 3),
+                            )
                           : const Text('Guardar'),
                     ),
                     const SizedBox(width: 12),
@@ -209,5 +214,5 @@ class _PlanBFormScreenState extends State<PlanBFormScreen> {
     );
   }
 
-// endregion
+  // endregion
 }

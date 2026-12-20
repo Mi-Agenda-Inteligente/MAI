@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/plan_b.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 import 'activity_form_screen.dart' show Picto, PictoImage;
 
-// Plan B de una actividad, tal y como lo ve el alumno (GET /act/planb/{id}):
-// primero los pictogramas, si hay, y después el título y la descripción.
+/// Plan B de una actividad, tal y como lo ve el alumno (GET /act/planb/{id}):
+/// primero los pictogramas, si hay, y después el título y la descripción.
 class PlanBViewScreen extends StatefulWidget {
+  /// Identificador del plan B que se muestra.
   final int planId;
 
+  /// Crea la vista del plan B indicado.
   const PlanBViewScreen({super.key, required this.planId});
 
   @override
@@ -180,5 +183,5 @@ class _PlanBViewScreenState extends State<PlanBViewScreen> {
     );
   }
 
-// endregion
+  // endregion
 }

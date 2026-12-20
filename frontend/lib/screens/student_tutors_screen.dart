@@ -14,17 +14,20 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../widgets/back_button.dart';
 import '../state/session.dart';
 
-// HU-43: tutores asociados a un alumno (vista de administradora).
-// Asignar un tutor ya usa la API (POST /alum). PROVISIONAL: la API no tiene
-// endpoint para listar los tutores de un alumno ni para quitarlos, así que
-// la lista solo enseña los que se añaden en esta visita a la pantalla.
+/// HU-43: tutores asociados a un alumno (vista de administradora).
+/// Asignar un tutor ya usa la API (POST /alum). PROVISIONAL: la API no tiene
+/// endpoint para listar los tutores de un alumno ni para quitarlos, así que
+/// la lista solo enseña los que se añaden en esta visita a la pantalla.
 class StudentTutorsScreen extends StatefulWidget {
+  /// Nombre del alumno cuyos tutores se muestran.
   final String studentName;
+  /// Crea la pantalla de tutores para el alumno indicado.
   const StudentTutorsScreen({super.key, required this.studentName});
 
   @override
@@ -76,10 +79,7 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
       );
       if (chosen == null || !mounted) return;
 
-      await session.api.assignStudent(
-        studentId: studentId,
-        tutorId: chosen.id,
-      );
+      await session.api.assignStudent(studentId: studentId, tutorId: chosen.id);
       if (!mounted) return;
       setState(() => _tutors.add(chosen));
       messenger
@@ -136,10 +136,10 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
                     onPressed: _busy ? null : _openAddSheet,
                     icon: _busy
                         ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.add),
                     label: const Text('Añadir tutor'),
                   ),
@@ -149,7 +149,7 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
                 // Aviso: la API no deja consultar los tutores ya asignados.
                 Text(
                   'Aquí solo aparecen los tutores que añadas ahora. '
-                      'Los que ya tenía asignados no se pueden consultar todavía.',
+                  'Los que ya tenía asignados no se pueden consultar todavía.',
                   style: text.bodyLarge,
                 ),
                 const SizedBox(height: 16),
@@ -166,7 +166,7 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
     );
   }
 
-// endregion
+  // endregion
 }
 
 // region Hoja para añadir tutor

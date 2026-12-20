@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/activity.dart';
@@ -14,8 +15,8 @@ import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import '../utils/class_utils.dart';
 
-// Actividades de un alumno. La ve el propio alumno (sin parámetros) o un
-// tutor/administradora (con el id y el nombre del alumno).
+/// Actividades de un alumno. La ve el propio alumno (sin parámetros) o un
+/// tutor/administradora (con el id y el nombre del alumno).
 class ActivitiesScreen extends StatefulWidget {
   /// Alumno del que se muestran las actividades. Si no viene, se usa el
   /// usuario que ha iniciado sesión (vista del alumno).
@@ -24,6 +25,7 @@ class ActivitiesScreen extends StatefulWidget {
   /// Si viene, es la vista de tutor/administradora (alineada a la izquierda).
   final String? studentName;
 
+  /// Crea la pantalla de actividades para el alumno o para un tutor.
   const ActivitiesScreen({super.key, this.studentId, this.studentName});
 
   @override
@@ -235,10 +237,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
 
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => DiningRoomClassesScreen(
-          studentId: id,
-          activity: activity,
-        ),
+        builder: (_) =>
+            DiningRoomClassesScreen(studentId: id, activity: activity),
       ),
     );
 
@@ -271,8 +271,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
 
     // Alumno: se mira si tiene el confeti activado a la vez que se guarda, para
     // no retrasar el "¡Bien hecho!".
-    final confettiFuture =
-    studentView ? _confettiEnabled(session, studentId) : null;
+    final confettiFuture = studentView
+        ? _confettiEnabled(session, studentId)
+        : null;
 
     try {
       final data = await session.api.setActivityCompletion(
@@ -296,7 +297,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
         if (!mounted) return;
         debugPrint(
           'CONFETI 3) confeti=$confetti, animaciones desactivadas='
-              '${MediaQuery.disableAnimationsOf(context)}',
+          '${MediaQuery.disableAnimationsOf(context)}',
         );
         await showCelebration(context, confetti: confetti);
       } else {
@@ -523,10 +524,10 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
         leadingWidth: AppBackButton.width,
         leading: staffView
             ? AppBackButton(
-          // El tutor vuelve a su inicio; la administradora, al listado.
-          onPressed: () =>
-              context.go(session.isTutor ? '/tutor' : '/admin'),
-        )
+                // El tutor vuelve a su inicio; la administradora, al listado.
+                onPressed: () =>
+                    context.go(session.isTutor ? '/tutor' : '/admin'),
+              )
             : null,
         actions: [
           if (!staffView)
@@ -536,21 +537,22 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
         bottom: staffView
             ? null
             : TabBar(
-          controller: _tabs,
-          indicatorSize: TabBarIndicatorSize.tab,
-          indicatorWeight: 5,
-          indicatorColor: theme.colorScheme.primary,
-          labelColor: theme.colorScheme.primary,
-          unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-          labelStyle:
-          text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          unselectedLabelStyle: text.titleMedium,
-          dividerColor: theme.colorScheme.outlineVariant,
-          tabs: const [
-            Tab(text: 'Tareas actuales'),
-            Tab(text: 'Tareas completadas'),
-          ],
-        ),
+                controller: _tabs,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicatorWeight: 5,
+                indicatorColor: theme.colorScheme.primary,
+                labelColor: theme.colorScheme.primary,
+                unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                labelStyle: text.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                unselectedLabelStyle: text.titleMedium,
+                dividerColor: theme.colorScheme.outlineVariant,
+                tabs: const [
+                  Tab(text: 'Tareas actuales'),
+                  Tab(text: 'Tareas completadas'),
+                ],
+              ),
       ),
       body: SafeArea(
         child: Align(
@@ -822,8 +824,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
           onEdit: (activity.classId == null && !activity.isCenterTask)
               ? () => _editActivity(activity)
               : null,
-          onDelete: (activity.classId == null &&
-              (!activity.isCenterTask || staffView))
+          onDelete:
+              (activity.classId == null &&
+                  (!activity.isCenterTask || staffView))
               ? () => _confirmDelete(activity)
               : null,
         ),
@@ -832,27 +835,36 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
     ];
   }
 
-// endregion
+  // endregion
 }
 
 // region Tarjeta de actividad
 
-// Una actividad: título y descripción (con sus pictogramas), fecha, horas y
-// los botones ✓ y ✗ (más "Anotar" si es tarea de comedor).
-// Los botones son opcionales: si una acción es null, su botón no sale.
-// Así la pestaña de completadas usa la misma tarjeta sin botones.
-// Con pictogramas activados (alumno), si la actividad no trae ninguno propio
-// se dibuja el de "Actividad". La marca de "hecha" y los botones van con icono.
+/// Una actividad: título y descripción (con sus pictogramas), fecha, horas y
+/// los botones ✓ y ✗ (más "Anotar" si es tarea de comedor).
+/// Los botones son opcionales: si una acción es null, su botón no sale.
+/// Así la pestaña de completadas usa la misma tarjeta sin botones.
+/// Con pictogramas activados (alumno), si la actividad no trae ninguno propio
+/// se dibuja el de "Actividad". La marca de "hecha" y los botones van con icono.
 class ActivityCard extends StatelessWidget {
+  /// Actividad que se muestra en la tarjeta.
   final Activity activity;
+  /// Indica si se muestra el texto de la actividad.
   final bool showText;
+  /// Indica si se muestran los pictogramas de la actividad.
   final bool showPictograms;
+  /// Acción para anotar una tarea de comedor.
   final VoidCallback? onAnnotate;
+  /// Acción para ver el plan B de la actividad.
   final VoidCallback? onPlanB;
+  /// Acción para marcar la actividad como completada.
   final VoidCallback? onDone;
+  /// Acción para editar la actividad.
   final VoidCallback? onEdit;
+  /// Acción para descartar o eliminar la actividad.
   final VoidCallback? onDelete;
 
+  /// Crea una tarjeta de actividad con sus acciones opcionales.
   const ActivityCard({
     super.key,
     required this.activity,
@@ -884,9 +896,9 @@ class ActivityCard extends StatelessWidget {
 
   bool get _hasAnyVisibleContent =>
       _hasVisibleTitleText ||
-          _hasVisibleTitlePictos ||
-          _hasVisibleDescText ||
-          _hasVisibleDescPictos;
+      _hasVisibleTitlePictos ||
+      _hasVisibleDescText ||
+      _hasVisibleDescPictos;
 
   // Nombre para los tooltips y lectores de pantalla.
   String get _name {
@@ -1186,11 +1198,7 @@ class _IconBox extends StatelessWidget {
   final double size;
   final Color color;
 
-  const _IconBox({
-    required this.icon,
-    required this.size,
-    required this.color,
-  });
+  const _IconBox({required this.icon, required this.size, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -1241,8 +1249,8 @@ class _PictoWrap extends StatelessWidget {
           runSpacing: 12,
           children: [
             for (final id in ids)
-            // Tamaño fijo, para que el indicador de carga no cambie el
-            // tamaño del hueco mientras llega la imagen.
+              // Tamaño fijo, para que el indicador de carga no cambie el
+              // tamaño del hueco mientras llega la imagen.
               SizedBox(
                 width: size,
                 height: size,

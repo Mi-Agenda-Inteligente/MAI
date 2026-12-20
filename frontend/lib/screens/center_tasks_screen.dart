@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../models/app_user.dart';
@@ -9,43 +10,52 @@ import 'assign_center_tasks_screen.dart';
 import 'admin_dining_annotations_screen.dart';
 import 'admin_menu_delivery_screen.dart';
 
+/// Tipos de tareas de centro disponibles para asignar a alumnos.
 enum CenterTaskType {
+  /// Reprografía: recoger, imprimir o plastificar material.
   reprography(
     title: 'Reprografía',
     pictoKeyword: 'fotocopiadora',
     description:
-    'Recoger material de un aula, imprimirlo, fotocopiarlo o plastificarlo '
+        'Recoger material de un aula, imprimirlo, fotocopiarlo o plastificarlo '
         'en el taller y devolverlo al aula.',
     icon: Icons.print_outlined,
   ),
+  /// Comedor: recorrer aulas anotando alumnos y dietas.
   diningRoom(
     title: 'Comedor',
     pictoKeyword: 'comedor',
     description:
-    'Recorrer las aulas del centro anotando qué alumnos comen en el comedor '
+        'Recorrer las aulas del centro anotando qué alumnos comen en el comedor '
         'y su tipo de dieta.',
     icon: Icons.restaurant_outlined,
   ),
+  /// Reparto del menú mensual y anotación de entregas.
   monthlyMenu(
     title: 'Repartir menú mensual',
     pictoKeyword: 'menú',
     description:
-    'Repartir el documento impreso con el menú mensual a cada alumno de '
+        'Repartir el documento impreso con el menú mensual a cada alumno de '
         'cada aula y anotar las entregas.',
     icon: Icons.menu_book_outlined,
   ),
+  /// Acompañamiento de una visita guiada al centro.
   visitGuide(
     title: 'Guía de visita',
     pictoKeyword: 'visita',
     description:
-    'Acompañar a personas externas durante su visita al centro explicando '
+        'Acompañar a personas externas durante su visita al centro explicando '
         'qué se hace en cada espacio.',
     icon: Icons.record_voice_over_outlined,
   );
 
+  /// Título visible de la tarea de centro.
   final String title;
+  /// Palabra clave para buscar su pictograma en ARASAAC.
   final String pictoKeyword;
+  /// Descripción de la tarea para mostrarla al personal.
   final String description;
+  /// Icono de reserva de la tarea.
   final IconData icon;
 
   const CenterTaskType({
@@ -60,13 +70,12 @@ class _CenterTaskAssignment {
   final AppUser student;
   final Activity activity;
 
-  const _CenterTaskAssignment({
-    required this.student,
-    required this.activity,
-  });
+  const _CenterTaskAssignment({required this.student, required this.activity});
 }
 
+/// Pantalla de tareas de centro con las asignaciones existentes y opciones para asignar más.
 class CenterTasksScreen extends StatefulWidget {
+  /// Crea la pantalla de tareas de centro.
   const CenterTasksScreen({super.key});
 
   @override
@@ -77,7 +86,8 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
   final Set<CenterTaskType> _expandedTasks = {};
   final Set<CenterTaskType> _loadingTasks = {};
   final Map<CenterTaskType, String?> _errorsByTask = {};
-  final Map<CenterTaskType, List<_CenterTaskAssignment>> _assignmentsByTask = {};
+  final Map<CenterTaskType, List<_CenterTaskAssignment>> _assignmentsByTask =
+      {};
 
   Future<void> _onAssign(CenterTaskType task) async {
     await Navigator.of(context).push(
@@ -127,9 +137,7 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
           if (!act.done &&
               act.isCenterTask &&
               act.title.toLowerCase().trim() == targetTitle) {
-            matches.add(
-              _CenterTaskAssignment(student: student, activity: act),
-            );
+            matches.add(_CenterTaskAssignment(student: student, activity: act));
           }
         }
       }
@@ -137,9 +145,9 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
       matches.sort((a, b) {
         final byAct = a.activity.compareTo(b.activity);
         if (byAct != 0) return byAct;
-        return a.student.username
-            .toLowerCase()
-            .compareTo(b.student.username.toLowerCase());
+        return a.student.username.toLowerCase().compareTo(
+          b.student.username.toLowerCase(),
+        );
       });
 
       if (!mounted) return;
@@ -154,7 +162,7 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
       debugPrint('Error cargando asignaciones de ${task.title}: $e');
       if (!mounted) return;
       setState(
-            () => _errorsByTask[task] = 'No he podido cargar las asignaciones.',
+        () => _errorsByTask[task] = 'No he podido cargar las asignaciones.',
       );
     } finally {
       if (mounted) {
@@ -164,17 +172,17 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
   }
 
   Future<void> _deleteAssignment(
-      CenterTaskType task,
-      _CenterTaskAssignment item,
-      ) async {
+    CenterTaskType task,
+    _CenterTaskAssignment item,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Eliminar asignación'),
         content: Text(
           '¿Seguro que quieres eliminar "${task.title}" asignada a '
-              '${item.student.username} el ${item.activity.dateLabel} '
-              '(${item.activity.timeRange})?',
+          '${item.student.username} el ${item.activity.dateLabel} '
+          '(${item.activity.timeRange})?',
         ),
         actions: [
           TextButton(
@@ -208,9 +216,7 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
       });
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Asignación eliminada.')),
-        );
+        ..showSnackBar(const SnackBar(content: Text('Asignación eliminada.')));
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -230,9 +236,7 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
 
   void _onOpenMenuDelivery() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const AdminMenuDeliveryScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const AdminMenuDeliveryScreen()),
     );
   }
 
@@ -270,17 +274,23 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 48),
                     children: [
-                      for (var i = 0; i < CenterTaskType.values.length; i++) ...[
+                      for (
+                        var i = 0;
+                        i < CenterTaskType.values.length;
+                        i++
+                      ) ...[
                         if (i > 0) const SizedBox(height: 12),
                         _CenterTaskCard(
                           task: CenterTaskType.values[i],
-                          isExpanded:
-                          _expandedTasks.contains(CenterTaskType.values[i]),
-                          isLoading:
-                          _loadingTasks.contains(CenterTaskType.values[i]),
+                          isExpanded: _expandedTasks.contains(
+                            CenterTaskType.values[i],
+                          ),
+                          isLoading: _loadingTasks.contains(
+                            CenterTaskType.values[i],
+                          ),
                           error: _errorsByTask[CenterTaskType.values[i]],
                           assignments:
-                          _assignmentsByTask[CenterTaskType.values[i]] ??
+                              _assignmentsByTask[CenterTaskType.values[i]] ??
                               const [],
                           onAssign: () => _onAssign(CenterTaskType.values[i]),
                           onToggleAssignments: () =>
@@ -289,8 +299,8 @@ class _CenterTasksScreenState extends State<CenterTasksScreen> {
                               _hideAssignments(CenterTaskType.values[i]),
                           onRetryLoad: () =>
                               _loadAssignments(CenterTaskType.values[i]),
-                          onDeleteAssignment: (item) => _deleteAssignment(
-                              CenterTaskType.values[i], item),
+                          onDeleteAssignment: (item) =>
+                              _deleteAssignment(CenterTaskType.values[i], item),
                         ),
                       ],
                       const SizedBox(height: 24),
@@ -433,14 +443,9 @@ class _CenterTaskCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            Expanded(
-              child: Text(error!, style: text.bodyMedium),
-            ),
+            Expanded(child: Text(error!, style: text.bodyMedium)),
             const SizedBox(width: 12),
-            TextButton(
-              onPressed: onRetryLoad,
-              child: const Text('Reintentar'),
-            ),
+            TextButton(onPressed: onRetryLoad, child: const Text('Reintentar')),
             const SizedBox(width: 8),
             TextButton.icon(
               onPressed: onHideAssignments,
@@ -490,7 +495,7 @@ class _CenterTaskCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           '${assignments[i].activity.dateLabel} · '
-                              '${assignments[i].activity.timeRange}',
+                          '${assignments[i].activity.timeRange}',
                           style: text.bodyMedium,
                         ),
                       ],

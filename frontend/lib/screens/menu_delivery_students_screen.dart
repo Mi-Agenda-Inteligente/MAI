@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
@@ -7,11 +8,16 @@ import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 
+/// Pantalla para anotar qué alumnos de una clase han recibido su menú.
 class MenuDeliveryStudentsScreen extends StatefulWidget {
+  /// Identificador de la clase.
   final int classId;
+  /// Nombre visible de la clase.
   final String className;
+  /// Estado de entrega ya conocido por alumno.
   final Map initialSelections;
 
+  /// Crea la pantalla de alumnos para la entrega de menús.
   const MenuDeliveryStudentsScreen({
     super.key,
     required this.classId,
@@ -51,9 +57,11 @@ class _MenuDeliveryStudentsScreenState
       if (!mounted) return;
 
       final sorted = List.from(data)
-        ..sort((a, b) => (a['alias']?.toString() ?? '')
-            .toLowerCase()
-            .compareTo((b['alias']?.toString() ?? '').toLowerCase()));
+        ..sort(
+          (a, b) => (a['alias']?.toString() ?? '').toLowerCase().compareTo(
+            (b['alias']?.toString() ?? '').toLowerCase(),
+          ),
+        );
 
       for (final item in sorted) {
         if (item is Map) {
@@ -139,8 +147,7 @@ class _MenuDeliveryStudentsScreenState
                           const Icon(Icons.check_circle_outline, size: 32),
                           if (showText) const SizedBox(width: 12),
                         ],
-                        if (showText || !showPictos)
-                          const Text('Guardar'),
+                        if (showText || !showPictos) const Text('Guardar'),
                       ],
                     ),
                   ),
@@ -246,8 +253,10 @@ class _MenuDeliveryStudentsScreenState
                   IconButton.filledTonal(
                     tooltip: 'Página anterior',
                     iconSize: 36,
-                    constraints:
-                    const BoxConstraints(minWidth: 64, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: 56,
+                    ),
                     onPressed: currentPage > 0
                         ? () => setState(() => _page = currentPage - 1)
                         : null,
@@ -264,8 +273,10 @@ class _MenuDeliveryStudentsScreenState
                   IconButton.filledTonal(
                     tooltip: 'Página siguiente',
                     iconSize: 36,
-                    constraints:
-                    const BoxConstraints(minWidth: 64, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: 56,
+                    ),
                     onPressed: currentPage < totalPages - 1
                         ? () => setState(() => _page = currentPage + 1)
                         : null,
@@ -281,10 +292,10 @@ class _MenuDeliveryStudentsScreenState
   }
 
   Widget _buildStudentRow(
-      Map student, {
-        required bool showText,
-        required bool showPictos,
-      }) {
+    Map student, {
+    required bool showText,
+    required bool showPictos,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final studentId = student['id_alum']?.toString() ?? '';
@@ -300,10 +311,7 @@ class _MenuDeliveryStudentsScreenState
       child: Row(
         children: [
           if (showPictos) ...[
-            const TaskPictoImage(
-              TaskPicto('Alumno', search: 'niño'),
-              size: 40,
-            ),
+            const TaskPictoImage(TaskPicto('Alumno', search: 'niño'), size: 40),
             const SizedBox(width: 12),
           ],
           Expanded(
@@ -359,8 +367,7 @@ class _MenuDeliveryStudentsScreenState
                             ),
                             if (showText) const SizedBox(width: 8),
                           ],
-                          if (showText || !showPictos)
-                            const Text('Repartido'),
+                          if (showText || !showPictos) const Text('Repartido'),
                         ],
                       ),
                     ),

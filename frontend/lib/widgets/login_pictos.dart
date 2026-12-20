@@ -29,46 +29,54 @@ import '../utils/picto_tts.dart';
 
 // region Configuración
 
-// Cuántos pictogramas hay que elegir en cada paso (usuario o contraseña).
+/// Cuántos pictogramas hay que elegir en cada paso (usuario o contraseña).
 const loginPictoLength = 1;
 
-// Con qué se unen las palabras al traducir la secuencia a texto. Con un solo
-// pictograma ya no se usa, pero se deja por si vuelve a haber más de uno.
+/// Con qué se unen las palabras al traducir la secuencia a texto. Con un solo
+/// pictograma ya no se usa, pero se deja por si vuelve a haber más de uno.
 const loginPictoSeparator = '-';
 
-// Un pictograma: lo que se ve, lo que se lee en voz alta y su traducción.
+/// Un pictograma: lo que se ve, lo que se lee en voz alta y su traducción.
 class LoginPicto {
-  // Nombre que se muestra en pantalla y que leen los lectores de pantalla.
+  /// Nombre que se muestra en pantalla y que leen los lectores de pantalla.
   final String label;
 
-  // Traducción literal a texto (minúsculas y sin tildes). Es lo que se
-  // usa para formar el usuario y la contraseña.
+  /// Traducción literal a texto (minúsculas y sin tildes). Es lo que se
+  /// usa para formar el usuario y la contraseña.
   final String text;
 
-  // Id del pictograma en ARASAAC. Si es null, se busca en la API con
-  // `keyword`. Se rellena a mano solo para fijar un dibujo concreto.
+  /// Id del pictograma en ARASAAC. Si es null, se busca en la API con
+  /// `keyword`. Se rellena a mano solo para fijar un dibujo concreto.
   final int? id;
 
-  // Palabra con la que se busca en ARASAAC. Si es null, la etiqueta.
+  /// Palabra con la que se busca en ARASAAC. Si es null, la etiqueta.
   final String? search;
 
+  /// Crea un pictograma de login con su etiqueta y texto.
   const LoginPicto(this.label, this.text, {this.id, this.search});
 
+  /// Palabra clave usada para buscar el pictograma en ARASAAC.
   String get keyword => search ?? label.toLowerCase();
 
+  /// URL de la imagen del pictograma para un id de ARASAAC.
   static String urlFor(int id) =>
       'https://api.arasaac.org/v1/pictograms/$id?download=false';
 }
 
-// Una categoría de pictogramas: su nombre, su picto y sus pictogramas.
+/// Una categoría de pictogramas: su nombre, su picto y sus pictogramas.
 class LoginCategory {
+  /// Nombre visible de la categoría.
   final String name;
-  // Icono de reserva, por si no hay imagen o no carga.
+
+  /// Icono de reserva, por si no hay imagen o no carga.
   final IconData icon;
-  // Nombre del archivo dentro de assets/pictos/.
+
+  /// Nombre del archivo dentro de assets/pictos/.
   final String? image;
+  /// Pictogramas que componen la categoría.
   final List<LoginPicto> pictos;
 
+  /// Crea una categoría con su nombre, icono y pictogramas.
   const LoginCategory(this.name, this.icon, this.pictos, {this.image});
 }
 
@@ -87,8 +95,8 @@ String _toText(String label) {
 LoginPicto _p(String label, {int? id, String? search}) =>
     LoginPicto(label, _toText(label), id: id, search: search);
 
-// Las categorías, en el orden en que salen en pantalla.
-// No puede haber dos pictogramas con la misma etiqueta (repetirían usuario).
+/// Las categorías, en el orden en que salen en pantalla.
+/// No puede haber dos pictogramas con la misma etiqueta (repetirían usuario).
 final List<LoginCategory> loginCategories = [
   LoginCategory('Animales', Icons.pets, image: 'huella.png', [
     _p('Perro'),
@@ -321,35 +329,39 @@ final List<LoginCategory> loginCategories = [
     _p('Diez'),
   ]),
   LoginCategory(
-      'Cuerpo', Icons.emoji_emotions, image: 'persona_medio_cuerpo.png', [
-    _p('Feliz'),
-    _p('Triste'),
-    _p('Enfadado'),
-    _p('Sorprendido'),
-    _p('Cansado'),
-    _p('Enfermo'),
-    _p('Tranquilo'),
-    _p('Aburrido'),
-    _p('Asustado'),
-    _p('Cabeza'),
-    _p('Pelo'),
-    _p('Cara'),
-    _p('Ojo'),
-    _p('Nariz'),
-    _p('Boca'),
-    _p('Oreja'),
-    _p('Diente'),
-    _p('Lengua'),
-    _p('Cuello'),
-    _p('Brazo'),
-    _p('Mano'),
-    _p('Dedo'),
-    _p('Barriga'),
-    _p('Espalda'),
-    _p('Pierna'),
-    _p('Rodilla'),
-    _p('Pie'),
-  ]),
+    'Cuerpo',
+    Icons.emoji_emotions,
+    image: 'persona_medio_cuerpo.png',
+    [
+      _p('Feliz'),
+      _p('Triste'),
+      _p('Enfadado'),
+      _p('Sorprendido'),
+      _p('Cansado'),
+      _p('Enfermo'),
+      _p('Tranquilo'),
+      _p('Aburrido'),
+      _p('Asustado'),
+      _p('Cabeza'),
+      _p('Pelo'),
+      _p('Cara'),
+      _p('Ojo'),
+      _p('Nariz'),
+      _p('Boca'),
+      _p('Oreja'),
+      _p('Diente'),
+      _p('Lengua'),
+      _p('Cuello'),
+      _p('Brazo'),
+      _p('Mano'),
+      _p('Dedo'),
+      _p('Barriga'),
+      _p('Espalda'),
+      _p('Pierna'),
+      _p('Rodilla'),
+      _p('Pie'),
+    ],
+  ),
   LoginCategory('Acciones', Icons.directions_run, image: 'correr.png', [
     _p('Comer'),
     _p('Beber'),
@@ -413,14 +425,14 @@ final List<LoginCategory> loginCategories = [
   ]),
 ];
 
-// Todos los pictogramas en una sola lista. La selección se guarda como
-// posiciones de esta lista (igual que antes), así que el resto de pantallas
-// no cambia.
+/// Todos los pictogramas en una sola lista. La selección se guarda como
+/// posiciones de esta lista (igual que antes), así que el resto de pantallas
+/// no cambia.
 final List<LoginPicto> loginPictos = [
   for (final c in loginCategories) ...c.pictos,
 ];
 
-// Posición, en `loginPictos`, del primer pictograma de cada categoría.
+/// Posición, en `loginPictos`, del primer pictograma de cada categoría.
 final List<int> loginCategoryStarts = _computeCategoryStarts();
 
 List<int> _computeCategoryStarts() {
@@ -433,7 +445,7 @@ List<int> _computeCategoryStarts() {
   return starts;
 }
 
-// Categoría a la que pertenece una posición de `loginPictos`.
+/// Categoría a la que pertenece una posición de `loginPictos`.
 int loginCategoryOf(int index) {
   for (var c = loginCategories.length - 1; c >= 0; c--) {
     if (index >= loginCategoryStarts[c]) return c;
@@ -441,8 +453,8 @@ int loginCategoryOf(int index) {
   return 0;
 }
 
-// Convierte una secuencia de posiciones de `loginPictos` en su texto.
-// Ejemplo: [Perro] -> "perro".
+/// Convierte una secuencia de posiciones de `loginPictos` en su texto.
+/// Ejemplo: [Perro] -> "perro".
 String loginTextOf(List<int> indexes) {
   return indexes.map((i) => loginPictos[i].text).join(loginPictoSeparator);
 }
@@ -451,15 +463,16 @@ String loginTextOf(List<int> indexes) {
 
 // region Búsqueda de IDs en ARASAAC
 
-// Busca en ARASAAC el ID del pictograma de una palabra (el mejor resultado
-// de /bestsearch, en español) y lo guarda en memoria para no repetir la
-// petición. Hace como mucho 6 peticiones a la vez para no saturar la API.
+/// Busca en ARASAAC el ID del pictograma de una palabra (el mejor resultado
+/// de /bestsearch, en español) y lo guarda en memoria para no repetir la
+/// petición. Hace como mucho 6 peticiones a la vez para no saturar la API.
 class ArasaacIds {
   static final Map<String, Future<int?>> _cache = {};
   static const _maxParallel = 6;
   static int _running = 0;
   static final List<Completer<void>> _waiting = [];
 
+  /// Busca y memoriza el id de ARASAAC del pictograma de una palabra.
   static Future<int?> of(String keyword) {
     final future = _cache.putIfAbsent(keyword, () => _fetch(keyword));
     // Si falla (sin internet...), se olvida para poder reintentarlo luego.
@@ -474,7 +487,7 @@ class ArasaacIds {
     try {
       final uri = Uri.parse(
         'https://api.arasaac.org/v1/pictograms/es/bestsearch/'
-            '${Uri.encodeComponent(keyword)}',
+        '${Uri.encodeComponent(keyword)}',
       );
       final res = await http.get(uri).timeout(const Duration(seconds: 10));
       // 404: la palabra no tiene ningún pictograma.
@@ -514,15 +527,17 @@ class ArasaacIds {
 
 // region Imagen
 
-// Dibuja el pictograma de ARASAAC. Si tarda en cargar muestra una ruedecita
-// y si falla (sin internet, CORS, palabra sin pictograma...) un icono de
-// "no disponible".
+/// Dibuja el pictograma de ARASAAC. Si tarda en cargar muestra una ruedecita
+/// y si falla (sin internet, CORS, palabra sin pictograma...) un icono de
+/// "no disponible".
 class LoginPictoImage extends StatefulWidget {
+  /// Pictograma que se dibuja.
   final LoginPicto picto;
 
-  // Lado del cuadrado donde se dibuja (ancho = alto).
+  /// Lado del cuadrado donde se dibuja (ancho = alto).
   final double size;
 
+  /// Crea la imagen del pictograma con el tamaño indicado.
   const LoginPictoImage(this.picto, {super.key, required this.size});
 
   @override
@@ -643,40 +658,42 @@ const _minTabWidth = 64.0;
 const _compactWidth = 600.0;
 const _shortHeight = 500.0;
 
-// Casilla con lo elegido, borrar y, debajo, el teclado: una fila de
-// categorías arriba (dentro del mismo marco) y los pictogramas de la
-// categoría elegida debajo. Fuera del marco, a los lados de la fila de
-// categorías, hay dos flechas para pasar a la categoría anterior o siguiente.
-//
-// Tamaño: si la pantalla le da una altura limitada (por ejemplo dentro de
-// un Expanded), el teclado se estira para ocupar justo ese hueco y los
-// botones se adaptan, sin scroll. Si no hay límite de altura (dentro de un
-// SingleChildScrollView), usa botones de 100 px de alto.
-//
-// La lista elegida (`value`, posiciones de `loginPictos`) la guarda la
-// pantalla; aquí solo se guarda qué categoría y qué página se están viendo.
+/// Casilla con lo elegido, borrar y, debajo, el teclado: una fila de
+/// categorías arriba (dentro del mismo marco) y los pictogramas de la
+/// categoría elegida debajo. Fuera del marco, a los lados de la fila de
+/// categorías, hay dos flechas para pasar a la categoría anterior o siguiente.
+///
+/// Tamaño: si la pantalla le da una altura limitada (por ejemplo dentro de
+/// un Expanded), el teclado se estira para ocupar justo ese hueco y los
+/// botones se adaptan, sin scroll. Si no hay límite de altura (dentro de un
+/// SingleChildScrollView), usa botones de 100 px de alto.
+///
+/// La lista elegida (`value`, posiciones de `loginPictos`) la guarda la
+/// pantalla; aquí solo se guarda qué categoría y qué página se están viendo.
 class PictoSequencePicker extends StatefulWidget {
-  // Posiciones elegidas hasta ahora (máximo `loginPictoLength`).
+  /// Posiciones elegidas hasta ahora (máximo `loginPictoLength`).
   final List<int> value;
+  /// Se invoca cuando cambia la secuencia de pictogramas elegida.
   final ValueChanged<List<int>> onChanged;
 
-  // false = botones bloqueados (por ejemplo, mientras se envía).
+  /// false = botones bloqueados (por ejemplo, mientras se envía).
   final bool enabled;
 
-  // Si no es null, junto a la casilla se enseña la traducción a texto:
-  // "Usuario: perro".
+  /// Si no es null, junto a la casilla se enseña la traducción a texto:
+  /// "Usuario: perro".
   final String? textLabel;
 
-  // true = centrado (login del alumno); false = a la izquierda (menús de
-  // tutor y administración).
+  /// true = centrado (login del alumno); false = a la izquierda (menús de
+  /// tutor y administración).
   final bool centered;
 
-  // Si no es null, SOLO se puede elegir ese pictograma (posición en
-  // `loginPictos`) y el resto sale en gris. Se usa en el paso de la
-  // contraseña, que tiene que coincidir con el del usuario. Además, se
-  // enseña directamente su categoría y su página, y no se puede cambiar.
+  /// Si no es null, SOLO se puede elegir ese pictograma (posición en
+  /// `loginPictos`) y el resto sale en gris. Se usa en el paso de la
+  /// contraseña, que tiene que coincidir con el del usuario. Además, se
+  /// enseña directamente su categoría y su página, y no se puede cambiar.
   final int? onlyIndex;
 
+  /// Crea el selector de secuencia de pictogramas.
   const PictoSequencePicker({
     super.key,
     required this.value,
@@ -709,7 +726,8 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     super.initState();
     // Se empieza en el pictograma obligatorio o, si no hay, en el ya elegido.
     final first =
-        widget.onlyIndex ?? (widget.value.isNotEmpty ? widget.value.first : null);
+        widget.onlyIndex ??
+        (widget.value.isNotEmpty ? widget.value.first : null);
     if (first != null) {
       _category = loginCategoryOf(first);
       _offset = first - loginCategoryStarts[_category];
@@ -720,9 +738,8 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
 
   // Categoría y posición que se enseñan: las del pictograma obligatorio, si
   // lo hay.
-  int get _shownCategory => widget.onlyIndex != null
-      ? loginCategoryOf(widget.onlyIndex!)
-      : _category;
+  int get _shownCategory =>
+      widget.onlyIndex != null ? loginCategoryOf(widget.onlyIndex!) : _category;
 
   int get _shownOffset => widget.onlyIndex != null
       ? widget.onlyIndex! - loginCategoryStarts[_shownCategory]
@@ -777,8 +794,9 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
 
         return Column(
           mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
-          crossAxisAlignment:
-          centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+          crossAxisAlignment: centered
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
           children: [
             _buildTopRow(context),
             SizedBox(height: _short ? 8 : 16),
@@ -795,8 +813,9 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     final showText = widget.textLabel != null && widget.value.isNotEmpty;
 
     return Row(
-      mainAxisAlignment:
-      widget.centered ? MainAxisAlignment.center : MainAxisAlignment.start,
+      mainAxisAlignment: widget.centered
+          ? MainAxisAlignment.center
+          : MainAxisAlignment.start,
       children: [
         for (var i = 0; i < loginPictoLength; i++) ...[
           _buildSlot(context, i),
@@ -901,8 +920,9 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
           iconSize: _compact ? 24 : 32,
           padding: EdgeInsets.zero,
           constraints: BoxConstraints(minWidth: side, minHeight: side),
-          onPressed:
-          (_canNavigate && valid) ? () => _goToCategory(target) : null,
+          onPressed: (_canNavigate && valid)
+              ? () => _goToCategory(target)
+              : null,
           icon: Icon(next ? Icons.arrow_forward : Icons.arrow_back),
         ),
       ),
@@ -912,11 +932,11 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
   // Calcula cuántos pictogramas caben y monta la cuadrícula con sus flechas
   // de página: a los lados en pantallas anchas y debajo en móvil.
   Widget _buildBody(
-      BuildContext context,
-      BoxConstraints box,
-      int category,
-      bool bounded,
-      ) {
+    BuildContext context,
+    BoxConstraints box,
+    int category,
+    bool bounded,
+  ) {
     final gap = _compact ? 8.0 : 12.0;
     const sideWidth = 64.0 + 8.0;
     const barHeight = 56.0;
@@ -925,9 +945,10 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     final width = box.maxWidth - gap * 2 - (_compact ? 0 : sideWidth * 2);
     final height = box.maxHeight - gap * 2 - (_compact ? barHeight : 0);
 
-    final columns = ((width + gap) / (_minCellWidth + gap))
-        .floor()
-        .clamp(_minColumns, _maxColumns);
+    final columns = ((width + gap) / (_minCellWidth + gap)).floor().clamp(
+      _minColumns,
+      _maxColumns,
+    );
     final rows = bounded
         ? ((height + gap) / (_minCellHeight + gap)).floor().clamp(1, _maxRows)
         : _maxRows;
@@ -1026,14 +1047,14 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
   // Cuadrícula de `columns` x `rowCount`. Si la última página no está llena,
   // los huecos que sobran se quedan vacíos para que nada se mueva.
   Widget _buildGrid(
-      BuildContext context,
-      int first,
-      int end,
-      int columns,
-      int rowCount,
-      double gap,
-      bool bounded,
-      ) {
+    BuildContext context,
+    int first,
+    int end,
+    int columns,
+    int rowCount,
+    double gap,
+    bool bounded,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     final rows = <Widget>[];
 
@@ -1078,11 +1099,9 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
       child: LayoutBuilder(
         builder: (context, box) {
           final total = loginCategories.length;
-          final visible =
-          (box.maxWidth / _minTabWidth).floor().clamp(1, total);
+          final visible = (box.maxWidth / _minTabWidth).floor().clamp(1, total);
           // El último grupo se rellena con las anteriores para no dejar huecos.
-          final start =
-          (shown ~/ visible * visible).clamp(0, total - visible);
+          final start = (shown ~/ visible * visible).clamp(0, total - visible);
 
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1185,23 +1204,23 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
         ),
         child: picto == null
             ? null
-        // FittedBox reduce el contenido si no cabe, en vez de desbordar.
+            // FittedBox reduce el contenido si no cabe, en vez de desbordar.
             : FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LoginPictoImage(picto, size: 36),
-                Text(
-                  picto.label,
-                  style: Theme.of(context).textTheme.labelMedium,
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      LoginPictoImage(picto, size: 36),
+                      Text(
+                        picto.label,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-        ),
+              ),
       ),
     );
   }
@@ -1231,9 +1250,10 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
               // del ancho disponible.
               final byHeight = box.maxHeight * 0.52;
               final byWidth = box.maxWidth * 0.7;
-              final imageSize =
-              (byHeight < byWidth ? byHeight : byWidth)
-                  .clamp(_minPictoSize, 80.0);
+              final imageSize = (byHeight < byWidth ? byHeight : byWidth).clamp(
+                _minPictoSize,
+                80.0,
+              );
 
               // Si aun así no cabe (letra muy grande), se encoge todo.
               return Center(

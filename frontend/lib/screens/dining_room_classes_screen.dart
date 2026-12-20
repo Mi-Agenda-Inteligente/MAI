@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/accessibility_personalization_options.dart';
 import '../models/activity.dart';
@@ -10,10 +11,14 @@ import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
 import 'dining_room_students_screen.dart';
 
+/// Pantalla para asignar los tipos de menú de comedor de los alumnos de cada clase.
 class DiningRoomClassesScreen extends StatefulWidget {
+  /// Alumno propietario de la actividad de comedor.
   final String studentId;
+  /// Actividad de comedor que se está completando.
   final Activity activity;
 
+  /// Crea la pantalla de selección de clases para la actividad de comedor.
   const DiningRoomClassesScreen({
     super.key,
     required this.studentId,
@@ -57,9 +62,11 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
 
       if (!mounted) return;
       final sorted = List.from(classesData)
-        ..sort((a, b) => (a['nombre']?.toString() ?? '')
-            .toLowerCase()
-            .compareTo((b['nombre']?.toString() ?? '').toLowerCase()));
+        ..sort(
+          (a, b) => (a['nombre']?.toString() ?? '').toLowerCase().compareTo(
+            (b['nombre']?.toString() ?? '').toLowerCase(),
+          ),
+        );
 
       setState(() {
         _classes = sorted;
@@ -213,16 +220,19 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
                     child: _saving
                         ? const CircularProgressIndicator()
                         : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showPictos) ...[
-                          const Icon(Icons.check_circle_outline, size: 32),
-                          if (showText) const SizedBox(width: 12),
-                        ],
-                        if (showText || !showPictos)
-                          const Text('Guardar'),
-                      ],
-                    ),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (showPictos) ...[
+                                const Icon(
+                                  Icons.check_circle_outline,
+                                  size: 32,
+                                ),
+                                if (showText) const SizedBox(width: 12),
+                              ],
+                              if (showText || !showPictos)
+                                const Text('Guardar'),
+                            ],
+                          ),
                   ),
                 ],
               ),
@@ -233,10 +243,7 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
     );
   }
 
-  Widget _buildPagedBody({
-    required bool showText,
-    required bool showPictos,
-  }) {
+  Widget _buildPagedBody({required bool showText, required bool showPictos}) {
     final text = Theme.of(context).textTheme;
 
     if (_loading) {
@@ -326,8 +333,10 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
                   IconButton.filledTonal(
                     tooltip: 'Página anterior',
                     iconSize: 36,
-                    constraints:
-                    const BoxConstraints(minWidth: 64, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: 56,
+                    ),
                     onPressed: currentPage > 0
                         ? () => setState(() => _page = currentPage - 1)
                         : null,
@@ -344,8 +353,10 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
                   IconButton.filledTonal(
                     tooltip: 'Página siguiente',
                     iconSize: 36,
-                    constraints:
-                    const BoxConstraints(minWidth: 64, minHeight: 56),
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: 56,
+                    ),
                     onPressed: currentPage < totalPages - 1
                         ? () => setState(() => _page = currentPage + 1)
                         : null,
@@ -361,10 +372,10 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
   }
 
   Widget _buildClassCard(
-      Map classItem, {
-        required bool showText,
-        required bool showPictos,
-      }) {
+    Map classItem, {
+    required bool showText,
+    required bool showPictos,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final classId = (classItem['id'] as num).toInt();
@@ -383,11 +394,7 @@ class _DiningRoomClassesScreenState extends State<DiningRoomClassesScreen> {
       child: Row(
         children: [
           if (showPictos) ...[
-            const Icon(
-              Icons.groups_rounded,
-              size: 44,
-              color: Colors.black87,
-            ),
+            const Icon(Icons.groups_rounded, size: 44, color: Colors.black87),
             const SizedBox(width: 14),
           ],
           Expanded(

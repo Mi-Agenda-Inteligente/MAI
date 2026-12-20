@@ -1,31 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../state/session.dart';
 import 'task_pictos.dart';
 import 'ui_pictos.dart';
 
-// Botón de "Volver" para la esquina superior izquierda del AppBar. Es
-// de un rojo pastel y se pone rojo chillón al pasar el ratón por encima, al
-// pulsarlo o al llegar a él con el teclado.
-// Por defecto lleva la flecha y el texto "Volver" (pensado para los alumnos).
-// Si el alumno tiene pictogramas activados, junto a la flecha sale el
-// pictograma de "volver" (ver ui_pictos.dart).
-// Con `showLabel: false` queda solo la flecha, más minimalista (pensado para
-// los tutores); en ese caso hay que reservar `iconOnlyWidth` en el AppBar.
+/// Botón de "Volver" para la esquina superior izquierda del AppBar. Es
+/// de un rojo pastel y se pone rojo chillón al pasar el ratón por encima, al
+/// pulsarlo o al llegar a él con el teclado.
+/// Por defecto lleva la flecha y el texto "Volver" (pensado para los alumnos).
+/// Si el alumno tiene pictogramas activados, junto a la flecha sale el
+/// pictograma de "volver" (ver ui_pictos.dart).
+/// Con `showLabel: false` queda solo la flecha, más minimalista (pensado para
+/// los tutores); en ese caso hay que reservar `iconOnlyWidth` en el AppBar.
 class AppBackButton extends StatelessWidget {
-  // Ancho que debe reservar el AppBar para el botón con texto (leadingWidth).
+  /// Ancho que debe reservar el AppBar para el botón con texto (leadingWidth).
   static const double width = 192;
 
-  // Ancho que debe reservar el AppBar para el botón de solo icono
-  // (`showLabel: false`).
+  /// Ancho que debe reservar el AppBar para el botón de solo icono
+  /// (`showLabel: false`).
   static const double iconOnlyWidth = 76;
 
-  // Qué hacer al pulsarlo. Si es null, el botón se ve desactivado.
+  /// Qué hacer al pulsarlo. Si es null, el botón se ve desactivado.
   final VoidCallback? onPressed;
 
-  // true = flecha y texto "Volver"; false = solo la flecha.
+  /// true = flecha y texto "Volver"; false = solo la flecha.
   final bool showLabel;
 
+  /// Crea el botón de volver con la etiqueta y acción indicadas.
   const AppBackButton({
     super.key,
     required this.onPressed,
@@ -45,8 +47,8 @@ class AppBackButton extends StatelessWidget {
 
     bool isHot(Set<WidgetState> states) =>
         states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed) ||
-            states.contains(WidgetState.focused);
+        states.contains(WidgetState.pressed) ||
+        states.contains(WidgetState.focused);
 
     // Estilo común a las dos versiones (con y sin texto).
     final style = ButtonStyle(
@@ -80,7 +82,12 @@ class AppBackButton extends StatelessWidget {
     );
 
     // Margen exterior para separarlo de la esquina superior izquierda.
-    const outerPadding = EdgeInsets.only(left: 20, right: 8, top: 14, bottom: 2);
+    const outerPadding = EdgeInsets.only(
+      left: 20,
+      right: 8,
+      top: 14,
+      bottom: 2,
+    );
 
     // Solo icono.
     if (!showLabel) {
@@ -111,9 +118,8 @@ class AppBackButton extends StatelessWidget {
               EdgeInsets.symmetric(horizontal: 14),
             ),
             textStyle: WidgetStatePropertyAll(
-              Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           // Flecha, pictograma (si los tiene activados) y texto.

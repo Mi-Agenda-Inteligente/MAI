@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 
+/// Pantalla de administración para consultar y anotar la entrega de menús.
 class AdminMenuDeliveryScreen extends StatefulWidget {
+  /// Crea la pantalla de entregas de menú.
   const AdminMenuDeliveryScreen({super.key});
 
   @override
@@ -48,13 +51,12 @@ class _AdminMenuDeliveryScreenState extends State<AdminMenuDeliveryScreen> {
 
       // 1. Estado de entrega de menús de todos los alumnos.
       final data = await api.getDeliveredMenus();
-      final deliveries = List.from(data)
-          .whereType()
-          .map((e) => Map.from(e))
-          .toList()
-        ..sort((a, b) => (a['alias']?.toString() ?? '')
-            .toLowerCase()
-            .compareTo((b['alias']?.toString() ?? '').toLowerCase()));
+      final deliveries =
+          List.from(data).whereType().map((e) => Map.from(e)).toList()..sort(
+            (a, b) => (a['alias']?.toString() ?? '').toLowerCase().compareTo(
+              (b['alias']?.toString() ?? '').toLowerCase(),
+            ),
+          );
 
       // 2. Buscar la última tarea de reparto de menú completada.
       String? lastText;
@@ -72,7 +74,7 @@ class _AdminMenuDeliveryScreenState extends State<AdminMenuDeliveryScreen> {
             final titleLower = act.title.toLowerCase().trim();
             final isMenu =
                 (raw['tipo']?.toString().toLowerCase() == 'menu') ||
-                    (act.isCenterTask && titleLower == 'repartir menú mensual');
+                (act.isCenterTask && titleLower == 'repartir menú mensual');
 
             if (act.done && isMenu) {
               if (latestAct == null || act.compareTo(latestAct) > 0) {
@@ -85,7 +87,7 @@ class _AdminMenuDeliveryScreenState extends State<AdminMenuDeliveryScreen> {
 
         if (latestAct != null && latestStudent != null) {
           lastText =
-          'Última anotación realizada por "${latestStudent.username}" '
+              'Última anotación realizada por "${latestStudent.username}" '
               'el día ${latestAct.dateLabel} a las ${latestAct.timeRange}.';
         }
       } catch (e) {
@@ -266,10 +268,10 @@ class _AdminMenuDeliveryScreenState extends State<AdminMenuDeliveryScreen> {
               suffixIcon: _search.text.isEmpty
                   ? null
                   : IconButton(
-                tooltip: 'Limpiar búsqueda',
-                icon: const Icon(Icons.clear),
-                onPressed: () => setState(() => _search.clear()),
-              ),
+                      tooltip: 'Limpiar búsqueda',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () => setState(() => _search.clear()),
+                    ),
             ),
           ),
         ),
@@ -278,73 +280,73 @@ class _AdminMenuDeliveryScreenState extends State<AdminMenuDeliveryScreen> {
         Expanded(
           child: students.isEmpty
               ? Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'No hay alumnos que coincidan.',
-              style: text.titleMedium,
-            ),
-          )
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'No hay alumnos que coincidan.',
+                    style: text.titleMedium,
+                  ),
+                )
               : ListView.separated(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-            itemCount: students.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (_, i) {
-              final item = students[i] as Map;
-              final alias = item['alias']?.toString() ?? 'Alumno';
-              final delivered = item['entregado'] == true;
+                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+                  itemCount: students.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (_, i) {
+                    final item = students[i] as Map;
+                    final alias = item['alias']?.toString() ?? 'Alumno';
+                    final delivered = item['entregado'] == true;
 
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withAlpha(110),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.person_outline,
-                      color: scheme.primary,
-                      size: 26,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        alias,
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Container(
+                    return Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+                        horizontal: 16,
+                        vertical: 14,
                       ),
                       decoration: BoxDecoration(
-                        color: delivered
-                            ? scheme.primary
-                            : scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
+                        color: scheme.primaryContainer.withAlpha(110),
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Text(
-                        delivered ? 'Repartido' : 'No repartido',
-                        style: text.labelLarge?.copyWith(
-                          color: delivered
-                              ? scheme.onPrimary
-                              : scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.person_outline,
+                            color: scheme.primary,
+                            size: 26,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              alias,
+                              style: text.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: delivered
+                                  ? scheme.primary
+                                  : scheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              delivered ? 'Repartido' : 'No repartido',
+                              style: text.labelLarge?.copyWith(
+                                color: delivered
+                                    ? scheme.onPrimary
+                                    : scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
     );

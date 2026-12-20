@@ -22,36 +22,43 @@ import '../utils/picto_tts.dart';
 
 // region Datos
 
-// Un pictograma del teclado: lo que se ve y cómo se busca en ARASAAC.
+/// Un pictograma del teclado: lo que se ve y cómo se busca en ARASAAC.
 class TaskPicto {
-  // Nombre que se muestra en pantalla y que leen los lectores de pantalla.
+  /// Nombre que se muestra en pantalla y que leen los lectores de pantalla.
   final String label;
 
-  // Id del pictograma en ARASAAC. Si es null, se busca en la API con
-  // `keyword`. Se rellena a mano solo para fijar un dibujo concreto.
+  /// Id del pictograma en ARASAAC. Si es null, se busca en la API con
+  /// `keyword`. Se rellena a mano solo para fijar un dibujo concreto.
   final int? id;
 
-  // Palabra con la que se busca en ARASAAC. Si es null, la etiqueta.
+  /// Palabra con la que se busca en ARASAAC. Si es null, la etiqueta.
   final String? search;
 
+  /// Crea un pictograma de tarea con su etiqueta y búsqueda opcionales.
   const TaskPicto(this.label, {this.id, this.search});
 
+  /// Palabra clave usada para buscar el pictograma en ARASAAC.
   String get keyword => search ?? label.toLowerCase();
 
-  // Id definitivo: el fijado a mano o el que devuelve ARASAAC (null si la
-  // palabra no tiene pictograma o no hay conexión).
+  /// Id definitivo: el fijado a mano o el que devuelve ARASAAC (null si la
+  /// palabra no tiene pictograma o no hay conexión).
   Future<int?> resolveId() async => id ?? await TaskArasaacIds.of(keyword);
 
+  /// URL de la imagen del pictograma para un id de ARASAAC.
   static String urlFor(int id) =>
       'https://api.arasaac.org/v1/pictograms/$id?download=false';
 }
 
-// Una categoría: su nombre, su icono y sus pictogramas.
+/// Una categoría: su nombre, su icono y sus pictogramas.
 class TaskCategory {
+  /// Nombre visible de la categoría.
   final String name;
+  /// Icono de reserva de la categoría.
   final IconData icon;
+  /// Pictogramas que componen la categoría.
   final List<TaskPicto> pictos;
 
+  /// Crea una categoría con su nombre, icono y pictogramas.
   const TaskCategory(this.name, this.icon, this.pictos);
 }
 
@@ -59,7 +66,7 @@ class TaskCategory {
 TaskPicto _p(String label, {int? id, String? search}) =>
     TaskPicto(label, id: id, search: search);
 
-// Las categorías, en el orden en que salen en pantalla.
+/// Las categorías, en el orden en que salen en pantalla.
 final List<TaskCategory> taskCategories = [
   TaskCategory('Animales', Icons.pets, [
     _p('Perro'),
@@ -387,9 +394,9 @@ final List<TaskCategory> taskCategories = [
 
 // region Búsqueda de IDs y etiquetas en ARASAAC
 
-// Busca en ARASAAC el ID del pictograma de una palabra (el mejor resultado
-// de /bestsearch, en español) y lo guarda en memoria para no repetir la
-// petición. Hace como mucho 6 peticiones a la vez para no saturar la API.
+/// Busca en ARASAAC el ID del pictograma de una palabra (el mejor resultado
+/// de /bestsearch, en español) y lo guarda en memoria para no repetir la
+/// petición. Hace como mucho 6 peticiones a la vez para no saturar la API.
 class TaskArasaacIds {
   static final Map<String, Future<int?>> _cache = {};
   static final Map<int, Future<String?>> _labelCache = {};
@@ -397,6 +404,7 @@ class TaskArasaacIds {
   static int _running = 0;
   static final List<Completer<void>> _waiting = [];
 
+  /// Busca y memoriza el id de ARASAAC del pictograma de una palabra.
   static Future<int?> of(String keyword) {
     final future = _cache.putIfAbsent(keyword, () => _fetch(keyword));
     // Si falla (sin internet...), se olvida para poder reintentarlo luego.
@@ -406,6 +414,7 @@ class TaskArasaacIds {
     });
   }
 
+  /// Busca y memoriza la etiqueta de ARASAAC de un pictograma por su id.
   static Future<String?> labelOf(int id) {
     final future = _labelCache.putIfAbsent(id, () => _fetchLabel(id));
     return future.catchError((Object _) {
@@ -419,7 +428,7 @@ class TaskArasaacIds {
     try {
       final uri = Uri.parse(
         'https://api.arasaac.org/v1/pictograms/es/bestsearch/'
-            '${Uri.encodeComponent(keyword)}',
+        '${Uri.encodeComponent(keyword)}',
       );
       final res = await http.get(uri).timeout(const Duration(seconds: 10));
       // 404: la palabra no tiene ningún pictograma.
@@ -484,15 +493,17 @@ class TaskArasaacIds {
 
 // region Imagen
 
-// Dibuja el pictograma de ARASAAC. Si tarda en cargar muestra una ruedecita
-// y si falla (sin internet, palabra sin pictograma...) un icono de
-// "no disponible".
+/// Dibuja el pictograma de ARASAAC. Si tarda en cargar muestra una ruedecita
+/// y si falla (sin internet, palabra sin pictograma...) un icono de
+/// "no disponible".
 class TaskPictoImage extends StatefulWidget {
+  /// Pictograma que se dibuja.
   final TaskPicto picto;
 
-  // Lado del cuadrado donde se dibuja (ancho = alto).
+  /// Lado del cuadrado donde se dibuja (ancho = alto).
   final double size;
 
+  /// Crea la imagen del pictograma con el tamaño indicado.
   const TaskPictoImage(this.picto, {super.key, required this.size});
 
   @override
@@ -544,7 +555,7 @@ class _TaskPictoImageState extends State<TaskPictoImage> {
       fit: BoxFit.contain,
       semanticLabel: widget.picto.label,
       loadingBuilder: (context, child, progress) =>
-      progress == null ? child : _loading(size),
+          progress == null ? child : _loading(size),
       errorBuilder: (context, error, stackTrace) =>
           _notAvailable(context, size),
     );
@@ -580,22 +591,24 @@ const _columns = 5;
 const _rows = 3;
 const _perPage = _columns * _rows;
 
-// Teclado de pictogramas: fila de categorías arriba (dentro del marco) y los
-// pictogramas de la categoría elegida debajo, por páginas. Fuera del marco,
-// a los lados, dos flechas para pasar de categoría.
-//
-// No guarda lo elegido: cada vez que se pulsa un pictograma llama a
-// `onPicked`, y la pantalla decide qué hacer con él.
-//
-// Tamaño: con altura limitada (por ejemplo dentro de un Expanded) ocupa
-// justo ese hueco y los botones se adaptan. Sin límite de altura (dentro de
-// un SingleChildScrollView) usa botones de 100 px de alto.
+/// Teclado de pictogramas: fila de categorías arriba (dentro del marco) y los
+/// pictogramas de la categoría elegida debajo, por páginas. Fuera del marco,
+/// a los lados, dos flechas para pasar de categoría.
+///
+/// No guarda lo elegido: cada vez que se pulsa un pictograma llama a
+/// `onPicked`, y la pantalla decide qué hacer con él.
+///
+/// Tamaño: con altura limitada (por ejemplo dentro de un Expanded) ocupa
+/// justo ese hueco y los botones se adaptan. Sin límite de altura (dentro de
+/// un SingleChildScrollView) usa botones de 100 px de alto.
 class TaskPictoKeyboard extends StatefulWidget {
+  /// Se invoca cada vez que se pulsa un pictograma del teclado.
   final ValueChanged<TaskPicto> onPicked;
 
-  // false = todo bloqueado (por ejemplo, mientras se guarda).
+  /// false = todo bloqueado (por ejemplo, mientras se guarda).
   final bool enabled;
 
+  /// Crea el teclado de pictogramas con el callback de selección.
   const TaskPictoKeyboard({
     super.key,
     required this.onPicked,
@@ -680,8 +693,9 @@ class _TaskPictoKeyboardState extends State<TaskPictoKeyboard> {
           tooltip: next ? 'Categoría siguiente' : 'Categoría anterior',
           iconSize: 32,
           constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
-          onPressed:
-          (widget.enabled && valid) ? () => _goToCategory(target) : null,
+          onPressed: (widget.enabled && valid)
+              ? () => _goToCategory(target)
+              : null,
           icon: Icon(next ? Icons.arrow_forward : Icons.arrow_back),
         ),
       ),
@@ -703,10 +717,10 @@ class _TaskPictoKeyboardState extends State<TaskPictoKeyboard> {
 
   // Botón para pasar de página, con "1/2" debajo.
   Widget _buildPageButton(
-      BuildContext context, {
-        required bool next,
-        required int pages,
-      }) {
+    BuildContext context, {
+    required bool next,
+    required int pages,
+  }) {
     final target = next ? _page + 1 : _page - 1;
     final valid = target >= 0 && target < pages;
 
@@ -856,9 +870,9 @@ class _TaskPictoKeyboardState extends State<TaskPictoKeyboard> {
           borderRadius: BorderRadius.circular(16),
           onTap: widget.enabled
               ? () {
-            PictoSpeech.speak(picto.label);
-            widget.onPicked(picto);
-          }
+                  PictoSpeech.speak(picto.label);
+                  widget.onPicked(picto);
+                }
               : null,
           child: LayoutBuilder(
             builder: (context, box) {
@@ -866,8 +880,10 @@ class _TaskPictoKeyboardState extends State<TaskPictoKeyboard> {
               // del ancho disponible.
               final byHeight = box.maxHeight * 0.52;
               final byWidth = box.maxWidth * 0.7;
-              final imageSize =
-              (byHeight < byWidth ? byHeight : byWidth).clamp(24.0, 80.0);
+              final imageSize = (byHeight < byWidth ? byHeight : byWidth).clamp(
+                24.0,
+                80.0,
+              );
 
               return Center(
                 child: Column(

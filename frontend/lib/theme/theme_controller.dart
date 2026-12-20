@@ -10,34 +10,48 @@ class ThemeController extends ChangeNotifier {
   bool _animations = true;
   bool _highContrast = false;
 
+  /// Color base del tema cuando no hay un esquema explícito.
   Color get seed => _seed;
+
+  /// Esquema de color explícito, o null para generarlo desde `seed`.
   ColorScheme? get scheme => _scheme;
+
+  /// Escala aplicada a los textos de la aplicación.
   double get textScale => _textScale;
+
+  /// Indica si las animaciones están activadas.
   bool get animations => _animations;
+
+  /// Indica si el modo de contraste alto está activo.
   bool get highContrast => _highContrast;
 
+  /// Cambia el color base y limpia el esquema explícito.
   void setSeed(Color value) {
     _seed = value;
     _scheme = null;
     notifyListeners();
   }
 
+  /// Asigna un esquema de color; si no es null, actualiza `seed` con su primario.
   void setScheme(ColorScheme? value) {
     _scheme = value;
     if (value != null) _seed = value.primary;
     notifyListeners();
   }
 
+  /// Cambia la escala del texto.
   void setTextScale(double value) {
     _textScale = value;
     notifyListeners();
   }
 
+  /// Activa o desactiva las animaciones.
   void setAnimations(bool value) {
     _animations = value;
     notifyListeners();
   }
 
+  /// Activa o desactiva el modo de contraste alto.
   void setHighContrast(bool value) {
     _highContrast = value;
     notifyListeners();
@@ -56,7 +70,9 @@ class ThemeController extends ChangeNotifier {
       displayMedium: base.displayMedium?.copyWith(fontWeight: FontWeight.w700),
       displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w700),
       headlineLarge: base.headlineLarge?.copyWith(fontWeight: FontWeight.w700),
-      headlineMedium: base.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+      headlineMedium: base.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
       headlineSmall: base.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
       titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w700),
       titleMedium: base.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -70,6 +86,7 @@ class ThemeController extends ChangeNotifier {
     );
   }
 
+  /// Construye el `ThemeData` de Material 3 con los ajustes actuales.
   ThemeData get theme {
     final resolvedScheme = _scheme ?? ColorScheme.fromSeed(seedColor: _seed);
     const radius = BorderRadius.all(Radius.circular(16));

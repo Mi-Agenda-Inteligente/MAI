@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/plan_b.dart';
 import '../state/session.dart';
@@ -8,9 +9,10 @@ import '../widgets/back_button.dart';
 import 'activity_form_screen.dart' show Picto, PictoImage;
 import 'plan_b_form_screen.dart';
 
-// Lista de los planes B del tutor (GET /act/planb), con botones para
-// añadir, editar y eliminar.
+/// Lista de los planes B del tutor (GET /act/planb), con botones para
+/// añadir, editar y eliminar.
 class PlanBScreen extends StatefulWidget {
+  /// Crea la pantalla del listado de planes B.
   const PlanBScreen({super.key});
 
   @override
@@ -50,7 +52,9 @@ class _PlanBScreenState extends State<PlanBScreen> {
     try {
       final data = await session.api.getPlansB();
       final plans = data.map(PlanB.fromJson).toList()
-        ..sort((a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
+        ..sort(
+          (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+        );
       if (!mounted) return;
       setState(() => _plans = plans);
     } on ApiException catch (e) {
@@ -85,7 +89,7 @@ class _PlanBScreenState extends State<PlanBScreen> {
         title: const Text('Eliminar plan B'),
         content: Text(
           '¿Eliminar "${plan.nombre}"? Las actividades que lo usaban se '
-              'conservan, pero se quedarán sin plan B.',
+          'conservan, pero se quedarán sin plan B.',
         ),
         actions: [
           TextButton(
@@ -152,7 +156,8 @@ class _PlanBScreenState extends State<PlanBScreen> {
       appBar: AppBar(
         leadingWidth: AppBackButton.width,
         leading: AppBackButton(
-          onPressed: () => context.canPop() ? context.pop() : context.go('/tutor'),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/tutor'),
         ),
       ),
       body: SafeArea(
@@ -214,10 +219,7 @@ class _PlanBScreenState extends State<PlanBScreen> {
         ),
         const SizedBox(height: 16),
         if (_plans.isEmpty)
-          Text(
-            'Todavía no has creado ningún plan B.',
-            style: text.titleMedium,
-          )
+          Text('Todavía no has creado ningún plan B.', style: text.titleMedium)
         else
           for (final plan in _plans) ...[
             _PlanBCard(
@@ -232,7 +234,7 @@ class _PlanBScreenState extends State<PlanBScreen> {
     );
   }
 
-// endregion
+  // endregion
 }
 
 // region Tarjeta de plan B
@@ -298,10 +300,10 @@ class _PlanBCard extends StatelessWidget {
             tooltip: 'Eliminar ${plan.nombre}',
             icon: busy
                 ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Icon(Icons.delete_outline),
             onPressed: busy ? null : onDelete,
           ),

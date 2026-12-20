@@ -2,16 +2,18 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../state/session.dart';
 
-// Mascota de la app. Está quieta (primer fotograma) y, al pulsarla,
-// reproduce UNA animación y vuelve a quedarse quieta. Si hay menos estímulos
-// activados, permanece siempre quieta sin reproducir animaciones.
-//   const Pet(size: 140)                       -> animación al azar
-//   Pet(size: 300, animation: Pet.greeting, autoPlay: true)
+/// Mascota de la app. Está quieta (primer fotograma) y, al pulsarla,
+/// reproduce UNA animación y vuelve a quedarse quieta. Si hay menos estímulos
+/// activados, permanece siempre quieta sin reproducir animaciones.
+///   const Pet(size: 140)                       -> animación al azar
+///   Pet(size: 300, animation: Pet.greeting, autoPlay: true)
 class Pet extends StatefulWidget {
   // region Propiedades
 
@@ -30,6 +32,7 @@ class Pet extends StatefulWidget {
   /// Si es true, fuerza el modo de menos estímulos (sin movimiento).
   final bool? lessStimuli;
 
+  /// Crea la mascota con tamaño, animación y comportamiento opcionales.
   const Pet({
     super.key,
     this.size = 120,
@@ -71,8 +74,7 @@ class _PetState extends State<Pet> {
 
   bool _isReducedMotion(BuildContext context, {bool listen = false}) {
     if (widget.lessStimuli != null) return widget.lessStimuli!;
-    final session =
-    listen ? context.watch<Session>() : context.read<Session>();
+    final session = listen ? context.watch<Session>() : context.read<Session>();
     return session.lessStimuli;
   }
 
@@ -107,8 +109,9 @@ class _PetState extends State<Pet> {
     }
   }
 
-  Duration _safe(Duration d) =>
-      d < const Duration(milliseconds: 20) ? const Duration(milliseconds: 20) : d;
+  Duration _safe(Duration d) => d < const Duration(milliseconds: 20)
+      ? const Duration(milliseconds: 20)
+      : d;
 
   Future<void> _play() async {
     if (_playing || _bytes.isEmpty || _isReducedMotion(context)) return;
@@ -170,5 +173,5 @@ class _PetState extends State<Pet> {
     );
   }
 
-// endregion
+  // endregion
 }

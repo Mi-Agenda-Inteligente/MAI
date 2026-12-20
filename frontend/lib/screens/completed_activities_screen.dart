@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
 import '../widgets/ui_pictos.dart';
 import 'activities_screen.dart';
 
-// PROVISIONAL: lista de tareas completadas del alumno (HU-23, CA-02).
-// No hay prototipo de esta pantalla (T-03 y T-04): se ha hecho con las mismas
-// tarjetas de la lista de actividades, sin botones, y con textos propios.
-// TODO: sustituirla cuando el grupo tenga el diseño definitivo.
+/// PROVISIONAL: lista de tareas completadas del alumno (HU-23, CA-02).
+/// No hay prototipo de esta pantalla (T-03 y T-04): se ha hecho con las mismas
+/// tarjetas de la lista de actividades, sin botones, y con textos propios.
+/// TODO: sustituirla cuando el grupo tenga el diseño definitivo.
 class CompletedActivitiesScreen extends StatefulWidget {
+  /// Crea la pantalla de tareas completadas del alumno.
   const CompletedActivitiesScreen({super.key});
 
   @override
@@ -65,11 +67,8 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
       final data = await session.api.getActivities(id);
       if (!mounted) return;
       setState(
-            () => _completed = data
-            .map(Activity.fromJson)
-            .where((a) => a.done)
-            .toList()
-          ..sort(),
+        () => _completed =
+            data.map(Activity.fromJson).where((a) => a.done).toList()..sort(),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -159,10 +158,7 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
               textStyle: theme.textTheme.titleLarge,
             ),
             onPressed: _load,
-            child: const PictoLabel(
-              picto: UiPictos.retry,
-              text: 'Reintentar',
-            ),
+            child: const PictoLabel(picto: UiPictos.retry, text: 'Reintentar'),
           ),
         ),
       ];
@@ -197,5 +193,5 @@ class _CompletedActivitiesScreenState extends State<CompletedActivitiesScreen> {
     ];
   }
 
-// endregion
+  // endregion
 }

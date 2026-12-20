@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
 import '../utils/class_utils.dart';
 import '../widgets/back_button.dart';
 
-// Clases de la administradora (solo ella decide quién va a cada clase).
-// Las clases existen en la API (GET/POST /class) y tanto alumnos como
-// profesores pueden estar en varias:
-//  - crear una clase = POST /class con su nombre;
-//  - añadir o quitar miembros = POST/DELETE /users/{id}/classes/{class_id}.
+/// Clases de la administradora (solo ella decide quién va a cada clase).
+/// Las clases existen en la API (GET/POST /class) y tanto alumnos como
+/// profesores pueden estar en varias:
+///  - crear una clase = POST /class con su nombre;
+///  - añadir o quitar miembros = POST/DELETE /users/{id}/classes/{class_id}.
 class ClassesScreen extends StatefulWidget {
+  /// Crea la pantalla de gestión de clases.
   const ClassesScreen({super.key});
 
   @override
@@ -125,7 +127,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
     if (created == null) {
       _showMessage(
         'La clase se ha creado, pero no la encuentro en la lista. '
-            'Pulsa "Reintentar" o vuelve a entrar en Clases.',
+        'Pulsa "Reintentar" o vuelve a entrar en Clases.',
         error: true,
       );
       return;
@@ -186,11 +188,11 @@ class _ClassesScreenState extends State<ClassesScreen> {
     try {
       final added = await runBatch<AppUser>(
         toAdd,
-            (u) => api.addUserToClass(u.id, classId),
+        (u) => api.addUserToClass(u.id, classId),
       );
       final removed = await runBatch<AppUser>(
         toRemove,
-            (u) => api.removeUserFromClass(u.id, classId),
+        (u) => api.removeUserFromClass(u.id, classId),
       );
       failures
         ..addAll(added.failed)
@@ -208,7 +210,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
     // Si la sesión caducó, se cierra y el router vuelve al login.
     final expired = failures.any(
-          (f) => f.error is ApiException && (f.error as ApiException).isUnauthorized,
+      (f) =>
+          f.error is ApiException && (f.error as ApiException).isUnauthorized,
     );
     if (expired) {
       session.logout();
@@ -222,7 +225,10 @@ class _ClassesScreenState extends State<ClassesScreen> {
       final reason = failures.first.error is ApiException
           ? (failures.first.error as ApiException).message
           : 'Algo no ha ido bien.';
-      _showMessage('No se ha podido actualizar a: $names. $reason', error: true);
+      _showMessage(
+        'No se ha podido actualizar a: $names. $reason',
+        error: true,
+      );
     }
     await _load();
   }
@@ -357,7 +363,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
     );
   }
 
-// endregion
+  // endregion
 }
 
 // region Tarjeta de clase
@@ -498,10 +504,7 @@ class _MembersSelection {
   final Set<String> teacherIds;
   final Set<String> studentIds;
 
-  const _MembersSelection({
-    required this.teacherIds,
-    required this.studentIds,
-  });
+  const _MembersSelection({required this.teacherIds, required this.studentIds});
 }
 
 // Diálogo principal de miembros: muestra dos zonas (Profesores y Alumnos).
@@ -728,53 +731,53 @@ class _PickRoleMembersDialogState extends State<_PickRoleMembersDialog> {
         child: widget.users.isEmpty
             ? Text(widget.emptyMessage, style: theme.textTheme.bodyLarge)
             : Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Buscar usuario...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                  tooltip: 'Limpiar búsqueda',
-                  icon: const Icon(Icons.clear),
-                  onPressed: () => setState(() => _search.clear()),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: filteredUsers.isEmpty
-                  ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'No hay usuarios que coincidan.',
-                  style: theme.textTheme.bodyLarge,
-                ),
-              )
-                  : ListView(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final u in filteredUsers)
-                    CheckboxListTile(
-                      value: _selected.contains(u.id),
-                      onChanged: (v) => setState(() {
-                        v == true
-                            ? _selected.add(u.id)
-                            : _selected.remove(u.id);
-                      }),
-                      title: Text(u.username),
-                      subtitle: u.classes.isEmpty
+                  TextField(
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Buscar usuario...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _search.text.isEmpty
                           ? null
-                          : Text('Clases: ${u.classes.join(', ')}'),
+                          : IconButton(
+                              tooltip: 'Limpiar búsqueda',
+                              icon: const Icon(Icons.clear),
+                              onPressed: () => setState(() => _search.clear()),
+                            ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: filteredUsers.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Text(
+                              'No hay usuarios que coincidan.',
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          )
+                        : ListView(
+                            children: [
+                              for (final u in filteredUsers)
+                                CheckboxListTile(
+                                  value: _selected.contains(u.id),
+                                  onChanged: (v) => setState(() {
+                                    v == true
+                                        ? _selected.add(u.id)
+                                        : _selected.remove(u.id);
+                                  }),
+                                  title: Text(u.username),
+                                  subtitle: u.classes.isEmpty
+                                      ? null
+                                      : Text('Clases: ${u.classes.join(', ')}'),
+                                ),
+                            ],
+                          ),
+                  ),
                 ],
               ),
-            ),
-          ],
-        ),
       ),
       actions: [
         TextButton(

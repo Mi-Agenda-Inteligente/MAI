@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import '../state/session.dart';
@@ -7,9 +8,12 @@ import '../widgets/back_button.dart';
 import 'center_task_schedule_screen.dart';
 import 'center_tasks_screen.dart';
 
+/// Pantalla para elegir el alumno al que asignar una tarea de centro.
 class AssignCenterTaskStudentsScreen extends StatefulWidget {
+  /// Tipo de tarea de centro que se va a asignar.
   final CenterTaskType task;
 
+  /// Crea la pantalla de selección de alumnos para una tarea de centro.
   const AssignCenterTaskStudentsScreen({super.key, required this.task});
 
   @override
@@ -48,7 +52,7 @@ class _AssignCenterTaskStudentsScreenState
       if (!mounted) return;
       final students = data.map(AppUser.fromJson).toList()
         ..sort(
-              (a, b) =>
+          (a, b) =>
               a.username.toLowerCase().compareTo(b.username.toLowerCase()),
         );
       setState(() => _students = students);
@@ -76,10 +80,8 @@ class _AssignCenterTaskStudentsScreenState
   void _openSchedule(AppUser student) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => AssignCenterTaskScheduleScreen(
-          task: widget.task,
-          student: student,
-        ),
+        builder: (_) =>
+            AssignCenterTaskScheduleScreen(task: widget.task, student: student),
       ),
     );
   }
@@ -125,10 +127,10 @@ class _AssignCenterTaskStudentsScreenState
                       suffixIcon: _search.text.isEmpty
                           ? null
                           : IconButton(
-                        tooltip: 'Limpiar búsqueda',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => setState(() => _search.clear()),
-                      ),
+                              tooltip: 'Limpiar búsqueda',
+                              icon: const Icon(Icons.clear),
+                              onPressed: () => setState(() => _search.clear()),
+                            ),
                     ),
                   ),
                 ),
@@ -171,10 +173,7 @@ class _AssignCenterTaskStudentsScreenState
     if (students.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(24),
-        child: Text(
-          'No hay alumnos que coincidan.',
-          style: text.titleMedium,
-        ),
+        child: Text('No hay alumnos que coincidan.', style: text.titleMedium),
       );
     }
 
