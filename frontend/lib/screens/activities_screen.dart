@@ -8,6 +8,7 @@ import '../models/activity.dart';
 import '../state/session.dart';
 import 'activity_form_screen.dart';
 import 'dining_room_classes_screen.dart';
+import '../widgets/app_notice.dart';
 import '../widgets/back_button.dart';
 import '../widgets/complete_activity_dialogs.dart';
 import '../widgets/discard_activity_dialogs.dart';
@@ -412,45 +413,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
       // La API ya la ha borrado: ahora sí se quita de la lista.
       setState(() => _activities.removeWhere((a) => a.id == activity.id));
 
-      // Aviso grande y visible de que se ha eliminado (rojo con letras
-      // negras: el rojo claro da un contraste de 6:1 con el negro).
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFFEF5350),
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-            duration: const Duration(seconds: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: const BorderSide(color: Colors.black, width: 2),
-            ),
-            content: Semantics(
-              liveRegion: true,
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.delete_rounded,
-                    color: Colors.black,
-                    size: 36,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      'Actividad eliminada',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
+      // Aviso de que se ha eliminado: mismo aspecto que el resto de la app
+      // y se desvanece al final.
+      showAppNotice(
+        context,
+        message: 'Actividad eliminada',
+        icon: Icons.delete_rounded,
+        isError: true,
+      );
     } on ApiException catch (e) {
       _showError(e, session);
     } catch (e) {
@@ -614,7 +584,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen>
                               child: FilledButton.icon(
                                 onPressed: _addActivity,
                                 icon: const Icon(Icons.add, size: 28),
-                                label: const Text('Añadir'),
+                                label: const Text('Añadir actividad'),
                               ),
                             ),
                           ),

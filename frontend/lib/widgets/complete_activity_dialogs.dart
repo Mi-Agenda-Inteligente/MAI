@@ -23,8 +23,7 @@ Future<bool> askStudentToComplete(BuildContext context) async {
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Cerrar',
-    // Fondo más oscuro de lo normal, para dar énfasis al cuadro.
-    barrierColor: Colors.black.withAlpha(180),
+    barrierColor: Colors.black54,
     transitionDuration: _fadeDuration(context),
     transitionBuilder: _fade,
     pageBuilder: (_, _, _) => const _AskPanel(),
@@ -132,7 +131,10 @@ class _BigPanel extends StatelessWidget {
     return SafeArea(
       child: Center(
         child: Material(
-          color: Theme.of(context).colorScheme.surface,
+          // Mismo fondo que el resto de avisos.
+          color:
+              Theme.of(context).dialogTheme.backgroundColor ??
+              Theme.of(context).colorScheme.surfaceContainerHigh,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(40),
           ),
@@ -164,48 +166,69 @@ class _AskPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
 
-    // Botones muy grandes (72 px de alto) con texto grande.
+    // Mismo estilo que el aviso de descartar.
     final base = FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(72),
-      textStyle: text.headlineSmall,
+      minimumSize: const Size.fromHeight(64),
+      textStyle: text.titleLarge,
     );
+    final width = math.min(440.0, MediaQuery.sizeOf(context).width - 48);
+    final scheme = Theme.of(context).colorScheme;
 
-    return _BigPanel(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Los lectores de pantalla lo anuncian al abrirse.
-          Semantics(
-            header: true,
-            liveRegion: true,
-            child: Text(
-              '¿Has terminado esta tarea?',
-              textAlign: TextAlign.center,
-              style: text.displaySmall,
+    return Dialog(
+      insetPadding: const EdgeInsets.all(24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(40)),
+      // Sin scroll: si no cabe, se reduce.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: width,
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Los lectores de pantalla lo anuncian al abrirse.
+                Semantics(
+                  header: true,
+                  liveRegion: true,
+                  child: Text(
+                    '¿Has terminado esta tarea?',
+                    textAlign: TextAlign.center,
+                    style: text.headlineLarge,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                // Confirmar: verde, con el check detrás del texto.
+                FilledButton.icon(
+                  style: base.merge(
+                    FilledButton.styleFrom(
+                      backgroundColor: completedGreen,
+                      foregroundColor: Colors.black,
+                    ),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(true),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.check, size: 28),
+                  label: const Text('Confirmar'),
+                ),
+                const SizedBox(height: 16),
+                // Volver: más claro que Confirmar, pero con color y borde
+                // para que se vean sus límites.
+                FilledButton.tonal(
+                  style: base.merge(
+                    FilledButton.styleFrom(
+                      backgroundColor: scheme.primaryContainer,
+                      foregroundColor: scheme.onPrimaryContainer,
+                      side: BorderSide(color: scheme.primary, width: 2),
+                    ),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Volver'),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 40),
-          // Confirmar: verde, con el check detrás del texto.
-          FilledButton.icon(
-            style: base.merge(
-              FilledButton.styleFrom(
-                backgroundColor: completedGreen,
-                foregroundColor: Colors.black,
-              ),
-            ),
-            onPressed: () => Navigator.of(context).pop(true),
-            iconAlignment: IconAlignment.end,
-            icon: const Icon(Icons.check, size: 36),
-            label: const Text('Confirmar'),
-          ),
-          const SizedBox(height: 16),
-          // Volver: más claro, para que no destaque sobre Confirmar.
-          FilledButton.tonal(
-            style: base,
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Volver'),
-          ),
-        ],
+        ),
       ),
     );
   }

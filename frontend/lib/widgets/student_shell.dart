@@ -39,57 +39,45 @@ class StudentShell extends StatelessWidget {
     final session = context.watch<Session>();
     final showHome = session.reminders;
     final pictos = session.showPictograms;
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
 
     // Icono de una pestaña: su pictograma si el alumno los tiene activados y,
     // si no, el icono de siempre.
     Widget icon(TaskPicto picto, IconData fallback) =>
         pictos ? TaskPictoImage(picto, size: 36) : Icon(fallback);
 
-    final items = <({String route, NavigationDestination destination})>[
+    final items = <_NavItem>[
       if (showHome)
-        (
+        _NavItem(
           route: '/home',
-          destination: NavigationDestination(
-            icon: icon(UiPictos.home, Icons.home_outlined),
-            selectedIcon: icon(UiPictos.home, Icons.home),
-            label: 'Inicio',
-          ),
+          label: 'Inicio',
+          icon: icon(UiPictos.home, Icons.home_outlined),
+          selectedIcon: icon(UiPictos.home, Icons.home),
         ),
-      (
+      _NavItem(
         route: '/agenda',
-        destination: NavigationDestination(
-          icon: icon(UiPictos.today, Icons.today_outlined),
-          selectedIcon: icon(UiPictos.today, Icons.today),
-          label: 'Hoy',
-        ),
+        label: 'Hoy',
+        icon: icon(UiPictos.today, Icons.today_outlined),
+        selectedIcon: icon(UiPictos.today, Icons.today),
       ),
-      (
+      _NavItem(
         route: '/week',
-        destination: NavigationDestination(
-          icon: icon(UiPictos.week, Icons.calendar_view_week_outlined),
-          selectedIcon: icon(UiPictos.week, Icons.calendar_view_week),
-          label: 'Semana',
-        ),
+        label: 'Semana',
+        icon: icon(UiPictos.week, Icons.calendar_view_week_outlined),
+        selectedIcon: icon(UiPictos.week, Icons.calendar_view_week),
       ),
-      (
+      _NavItem(
         route: '/activities/completed',
-        destination: NavigationDestination(
-          icon: icon(UiPictos.completed, Icons.check_circle_outline),
-          selectedIcon: icon(UiPictos.completed, Icons.check_circle),
-          label: 'Completadas',
-        ),
+        label: 'Completadas',
+        icon: icon(UiPictos.completed, Icons.check_circle_outline),
+        selectedIcon: icon(UiPictos.completed, Icons.check_circle),
       ),
       // Solo los alumnos con independencia "Avanzado" cambian su personalización.
       if (session.isCapable)
-        (
+        _NavItem(
           route: '/settings',
-          destination: NavigationDestination(
-            icon: icon(UiPictos.settings, Icons.settings_outlined),
-            selectedIcon: icon(UiPictos.settings, Icons.settings),
-            label: 'Ajustes',
-          ),
+          label: 'Ajustes',
+          icon: icon(UiPictos.settings, Icons.settings_outlined),
+          selectedIcon: icon(UiPictos.settings, Icons.settings),
         ),
     ];
 
@@ -108,35 +96,153 @@ class StudentShell extends StatelessWidget {
       ),
       body: child,
       // Barra grande y con texto siempre visible: nunca solo iconos.
-      bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarTheme.of(context).copyWith(
-          height: 88,
-          labelTextStyle: WidgetStateProperty.resolveWith(
-            (states) => text.labelSmall?.copyWith(
-              fontSize: 12,
-              fontWeight: states.contains(WidgetState.selected)
-                  ? FontWeight.w800
-                  : FontWeight.w500,
-            ),
-          ),
-          iconTheme: WidgetStateProperty.resolveWith(
-            (states) => IconThemeData(
-              size: 36,
-              color: states.contains(WidgetState.selected)
-                  ? scheme.onSecondaryContainer
-                  : scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        child: NavigationBar(
-          selectedIndex: selectedIndex,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          onDestinationSelected: (i) => context.go(items[i].route),
-          destinations: [for (final item in items) item.destination],
-        ),
+      bottomNavigationBar: _StudentNavBar(
+        items: items,
+        selectedIndex: selectedIndex,
+        onSelected: (i) => context.go(items[i].route),
       ),
     );
   }
 
   // endregion
+}
+
+/// Un apartado de la barra inferior: su ruta, su texto y sus dos iconos.
+class _NavItem {
+  final String route;
+  final String label;
+  final Widget icon;
+  final Widget selectedIcon;
+
+  const _NavItem({
+    required this.route,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
+}
+
+/// Barra inferior del alumno: los apartados repartidos a partes iguales y
+/// separados por líneas finas. Si un texto no cabe, se encoge en vez de pasar
+/// a otra línea.
+class _StudentNavBar extends StatelessWidget {
+  final List<_NavItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  const _StudentNavBar({
+    required this.items,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  static const _height = 88.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: scheme.surfaceContainer,
+      elevation: 3,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: _height,
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                // Línea fina entre un apartado y el siguiente.
+                if (i > 0)
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: scheme.outlineVariant,
+                  ),
+                Expanded(
+                  child: _NavButton(
+                    item: items[i],
+                    selected: i == selectedIndex,
+                    onTap: () => onSelected(i),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Un apartado de la barra: icono (con fondo si está elegido) y texto debajo.
+class _NavButton extends StatelessWidget {
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavButton({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final color =
+        selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          // Margen a los lados: el texto nunca llega a tocar las líneas.
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? scheme.secondaryContainer
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: IconTheme(
+                  data: IconThemeData(size: 36, color: color),
+                  child: selected ? item.selectedIcon : item.icon,
+                ),
+              ),
+              const SizedBox(height: 4),
+              // Si el texto no cabe, se hace más pequeño en lugar de pasar a
+              // una segunda línea.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: text.labelSmall?.copyWith(
+                    fontSize: 12,
+                    color: color,
+                    fontWeight:
+                        selected ? FontWeight.w800 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -273,23 +273,11 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
         const SizedBox(height: 28),
 
         // Sección 2: Tareas de la clase
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Semantics(
-              header: true,
-              child: Text('Tareas de $_className', style: text.headlineMedium),
-            ),
-            FilledButton.icon(
-              onPressed: widget.schoolClass.id == null
-                  ? null
-                  : _addClassActivity,
-              icon: const Icon(Icons.add),
-              label: const Text('Añadir tarea'),
-            ),
-          ],
+        Semantics(
+          header: true,
+          child: Text('Tareas de $_className', style: text.headlineMedium),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         if (_activities.isEmpty)
           Text('Todavía no hay tareas en esta clase.', style: text.titleMedium)
         else
@@ -322,6 +310,19 @@ class _TeacherClassScreenState extends State<TeacherClassScreen> {
             ),
             const SizedBox(height: 24),
           ],
+        if (_activities.isEmpty) const SizedBox(height: 24),
+        // Botón al final de la sección, a todo el ancho: no puede desbordar.
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: widget.schoolClass.id == null
+                ? null
+                : _addClassActivity,
+            icon: const Icon(Icons.add),
+            label: const Text('Añadir tarea'),
+          ),
+        ),
+        const SizedBox(height: 24),
       ],
     );
   }

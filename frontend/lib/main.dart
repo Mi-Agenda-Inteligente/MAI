@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -87,6 +88,10 @@ class _MaiAppState extends State<MaiApp> {
             debugShowCheckedModeBanner: false,
             theme: theme.theme,
             routerConfig: _router,
+            // Textos del sistema (calendario, etc.) en español.
+            locale: const Locale('es', 'ES'),
+            supportedLocales: const [Locale('es', 'ES')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             builder: (context, child) {
               final mq = MediaQuery.of(context);
               return MediaQuery(

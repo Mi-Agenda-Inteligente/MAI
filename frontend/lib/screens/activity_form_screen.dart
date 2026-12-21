@@ -234,12 +234,31 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
   // region Días y horas
 
-  Future<void> _pickStartDate() async {
-    final picked = await showDatePicker(
+  // Selector de día: calendario en español, sin el modo de escribir la fecha
+  // a mano (más simple y con menos errores) y con textos claros.
+  Future<DateTime?> _pickDate({
+    required DateTime initial,
+    required DateTime first,
+    required String help,
+  }) {
+    return showDatePicker(
       context: context,
-      initialDate: _startDate,
-      firstDate: DateTime(2000),
+      initialDate: initial,
+      firstDate: first,
       lastDate: DateTime(2100),
+      locale: const Locale('es', 'ES'),
+      helpText: help,
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+    );
+  }
+
+  Future<void> _pickStartDate() async {
+    final picked = await _pickDate(
+      initial: _startDate,
+      first: DateTime(2000),
+      help: 'Elige el día de inicio',
     );
     if (picked == null) return;
     setState(() {
@@ -250,12 +269,11 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   }
 
   Future<void> _pickEndDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _endDate,
+    final picked = await _pickDate(
+      initial: _endDate,
       // El fin no puede ser antes del inicio.
-      firstDate: _startDate,
-      lastDate: DateTime(2100),
+      first: _startDate,
+      help: 'Elige el día de fin',
     );
     if (picked != null) setState(() => _endDate = picked);
   }
@@ -855,8 +873,21 @@ class _PickerButton extends StatelessWidget {
         width: double.infinity,
         child: FilledButton.tonalIcon(
           onPressed: onPressed,
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
           icon: Icon(icon, size: 28),
-          label: Text('$label: $value'),
+          // La fecha va en su propia línea y nunca se parte.
+          label: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$label:'),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(value, maxLines: 1, softWrap: false),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -952,39 +983,54 @@ class _DigitalTimeFieldState extends State<_DigitalTimeField> {
         children: [
           Text(widget.label, style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _digitColumn(
-                controller: _h,
-                focus: _hFocus,
-                max: 23,
-                upTooltip: 'Subir hora',
-                downTooltip: 'Bajar hora',
-                onUp: () => _stepHour(1),
-                onDown: () => _stepHour(-1),
-                onTyped: (v) => widget.onChanged(
-                  TimeOfDay(hour: v, minute: widget.value.minute),
+          // En pantallas estrechas las casillas se encogen para no desbordar.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final boxWidth = ((constraints.maxWidth - 24) / 2)
+                  .clamp(48.0, 80.0)
+                  .toDouble();
+              // Si aun así no cabe, se reduce entero: nunca desborda.
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _digitColumn(
+                      width: boxWidth,
+                      controller: _h,
+                      focus: _hFocus,
+                      max: 23,
+                      upTooltip: 'Subir hora',
+                      downTooltip: 'Bajar hora',
+                      onUp: () => _stepHour(1),
+                      onDown: () => _stepHour(-1),
+                      onTyped: (v) => widget.onChanged(
+                        TimeOfDay(hour: v, minute: widget.value.minute),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(':', style: theme.textTheme.displaySmall),
+                    ),
+                    _digitColumn(
+                      width: boxWidth,
+                      controller: _m,
+                      focus: _mFocus,
+                      max: 59,
+                      upTooltip: 'Subir minutos',
+                      downTooltip: 'Bajar minutos',
+                      onUp: () => _stepMinute(1),
+                      onDown: () => _stepMinute(-1),
+                      onTyped: (v) => widget.onChanged(
+                        TimeOfDay(hour: widget.value.hour, minute: v),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(':', style: theme.textTheme.displaySmall),
-              ),
-              _digitColumn(
-                controller: _m,
-                focus: _mFocus,
-                max: 59,
-                upTooltip: 'Subir minutos',
-                downTooltip: 'Bajar minutos',
-                onUp: () => _stepMinute(1),
-                onDown: () => _stepMinute(-1),
-                onTyped: (v) => widget.onChanged(
-                  TimeOfDay(hour: widget.value.hour, minute: v),
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ],
       ),
@@ -993,6 +1039,7 @@ class _DigitalTimeFieldState extends State<_DigitalTimeField> {
 
   // Una casilla (horas o minutos) con su flecha arriba y abajo.
   Widget _digitColumn({
+    required double width,
     required TextEditingController controller,
     required FocusNode focus,
     required int max,
@@ -1013,7 +1060,7 @@ class _DigitalTimeFieldState extends State<_DigitalTimeField> {
           onPressed: onUp,
         ),
         SizedBox(
-          width: 80,
+          width: width,
           child: TextField(
             controller: controller,
             focusNode: focus,

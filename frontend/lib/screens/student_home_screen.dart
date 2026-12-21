@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
+import '../models/accessibility_personalization_options.dart';
 import '../models/activity.dart';
 import '../state/session.dart';
 import '../widgets/complete_activity_dialogs.dart';
+import '../widgets/faded_text.dart';
 import '../widgets/mascot.dart';
 import '../widgets/task_pictos.dart';
 import '../widgets/ui_pictos.dart';
@@ -194,6 +196,44 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     }
   }
 
+  // HU-23: pregunta, marca la actividad como hecha en la API, felicita y
+  // recarga la lista.
+  Future<void> _markDone(Activity activity) async {
+    final confirmed = await askStudentToComplete(context);
+    if (!confirmed || !mounted) return;
+    final id = _studentId;
+    if (id == null) return;
+    final session = context.read<Session>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final data = await session.api.setActivityCompletion(
+        id,
+        activity.id,
+        done: true,
+      );
+      if (!mounted) return;
+      if (data['completa'] == true) {
+        // Si no se puede leer la opción de confeti, sale sin confeti.
+        var confetti = false;
+        try {
+          final user = await session.api.getUser(id);
+          confetti = personalizationFromApi(user)[confettiKey] ?? false;
+        } catch (e) {
+          debugPrint('No he podido leer la opción de confeti: $e');
+        }
+        if (!mounted) return;
+        await showCelebration(context, confetti: confetti);
+      }
+      if (mounted) await _load();
+    } on ApiException catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+      if (e.isUnauthorized) session.logout();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
@@ -206,6 +246,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             final sideSpace = (screen.maxWidth - _contentMaxWidth) / 2;
             final roomy = sideSpace >= 120;
             final cornerSize = (sideSpace - 8).clamp(120.0, 180.0).toDouble();
+            // Con poca altura, la cabecera se encoge para dejar sitio.
+            final short = screen.maxHeight < 800;
 
             return Stack(
               children: [
@@ -216,13 +258,18 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                       maxWidth: _contentMaxWidth,
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(32, 16, 32, 32),
+                      padding: EdgeInsets.fromLTRB(
+                        32,
+                        short ? 8 : 16,
+                        32,
+                        short ? 12 : 32,
+                      ),
                       child: Column(
                         children: [
                           if (!roomy) ...[
-                            const Align(
+                            Align(
                               alignment: Alignment.centerRight,
-                              child: Pet(size: 120),
+                              child: Pet(size: short ? 72 : 120),
                             ),
                             const SizedBox(height: 8),
                           ],
@@ -231,17 +278,17 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                             child: PictoLabel(
                               picto: UiPictos.activity,
                               text: 'Estas son tus próximas actividades:',
-                              style: text.headlineMedium,
+                              style: short ? text.titleLarge : text.headlineMedium,
                               textAlign: TextAlign.center,
-                              pictoSize: 56,
+                              pictoSize: short ? 36 : 56,
                               direction: Axis.vertical,
                               gap: 8,
                             ),
                           ),
-                          const SizedBox(height: 24),
+                          SizedBox(height: short ? 8 : 24),
                           Expanded(child: _buildBubble()),
                           if (session.isCapable) ...[
-                            const SizedBox(height: 24),
+                            SizedBox(height: short ? 8 : 24),
                             _buildAddButton(),
                           ],
                         ],
@@ -262,32 +309,40 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   Widget _buildBubble() {
     final scheme = Theme.of(context).colorScheme;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer.withAlpha(140),
-        borderRadius: BorderRadius.circular(32),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Center(
+    // Sin scroll (accesibilidad). Siempre salen las dos actividades: con
+    // poca altura se usan tarjetas compactas y, solo si aún no caben, se
+    // reducen.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 420;
+        final dense = constraints.maxHeight < (narrow ? 600 : 430);
+        return Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: SizedBox(
+            // Cuadro que engloba las tareas, con el color pálido de la paleta.
+            child: Container(
               width: constraints.maxWidth,
+              // Ocupa todo el alto libre y reparte en él las tareas.
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(32),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: _buildBubbleContent(),
+                children: _buildBubbleContent(dense),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  List<Widget> _buildBubbleContent() {
+  List<Widget> _buildBubbleContent(bool dense) {
     final theme = Theme.of(context);
 
     if (_loading) {
@@ -340,11 +395,17 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     }
 
     return [
-      for (var i = 0; i < _upcoming.length; i++) ...[
-        if (i > 0) const SizedBox(height: 32),
-        _UpcomingItem(
+      for (var i = 0; i < _upcoming.length; i++)
+        Padding(
+          padding: EdgeInsets.only(top: i > 0 ? (dense ? 20 : 24) : 0),
+          child: _UpcomingItem(
+          dense: dense,
           activity: _upcoming[i],
           when: _whenLabel(_upcoming[i]),
+          // Las tareas de clase no tienen endpoint para completarse.
+          onDone: _upcoming[i].isClassTask
+              ? null
+              : () => _markDone(_upcoming[i]),
           // Plan B (botón naranja): solo si la actividad tiene uno.
           onPlanB: _upcoming[i].planId != null
               ? () => context.push('/activities/planb/${_upcoming[i].planId}')
@@ -361,7 +422,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               ? () => _openMenuDelivery(_upcoming[i])
               : null,
         ),
-      ],
+        ),
     ];
   }
 
@@ -387,12 +448,18 @@ class _UpcomingItem extends StatelessWidget {
   final String when;
   final VoidCallback? onAnnotate;
   final VoidCallback? onPlanB;
+  final VoidCallback? onDone;
+
+  /// Tarjeta baja, con la hora dentro, para cuando falta altura.
+  final bool dense;
 
   const _UpcomingItem({
     required this.activity,
     required this.when,
     this.onAnnotate,
     this.onPlanB,
+    this.onDone,
+    this.dense = false,
   });
 
   @override
@@ -418,15 +485,10 @@ class _UpcomingItem extends StatelessWidget {
         ? '. Tarea de clase'
         : (isCenterTask ? '. Tarea del centro' : '');
 
-    return Semantics(
-      container: true,
-      label: '$when. $spokenLabel$spokenClass',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ExcludeSemantics(
+    final Widget timeChip = ExcludeSemantics(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: 14,
+                vertical: 10),
               decoration: BoxDecoration(
                 color: scheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(12),
@@ -440,18 +502,33 @@ class _UpcomingItem extends StatelessWidget {
                   if (showText || !showPictos)
                     Text(
                       when,
-                      style: text.titleLarge?.copyWith(
+                      style: text.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 12),
+          );
+
+    return Semantics(
+      container: true,
+      label: '$when. $spokenLabel$spokenClass',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!dense) ...[
+            timeChip,
+            const SizedBox(height: 12),
+          ],
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              dense ? 18 : 24,
+              28,
+              dense ? 18 : 24,
+            ),
             decoration: BoxDecoration(
               color: isCenterTask ? const Color(0xFFFFE082) : scheme.surface,
               borderRadius: BorderRadius.circular(16),
@@ -468,7 +545,8 @@ class _UpcomingItem extends StatelessWidget {
             // y botones, cada uno en su línea.
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final compact = constraints.maxWidth < 460;
+                // Solo se apila en anchos de móvil: en fila ocupa mucho menos.
+                final compact = constraints.maxWidth < 360;
                 final hasLead = hasPicto || needsDefaultPicto;
                 final hasTitleArea =
                     hasText || needsTextFallback || isClassTask;
@@ -513,10 +591,13 @@ class _UpcomingItem extends StatelessWidget {
                     runSpacing: 6,
                     children: [
                       if (hasText || needsTextFallback)
-                        Text(
+                        // Si el título es muy largo, solo se ven las primeras
+                        // líneas y el resto se desvanece (con "...").
+                        FadedText(
                           hasText ? activity.title : 'Actividad',
                           textAlign: TextAlign.center,
-                          style: text.titleLarge,
+                          style: text.headlineSmall,
+                          maxLines: dense ? 2 : 3,
                         ),
                       if (isClassTask)
                         Container(
@@ -560,8 +641,25 @@ class _UpcomingItem extends StatelessWidget {
                 )
                     : null;
 
-                // Botones: Anotar y plan B.
+                // Botones: Terminar, Anotar y plan B.
                 final actions = <Widget>[
+                  // Terminar: botón redondo con el tick blanco, sin texto.
+                  if (onDone != null)
+                    IconButton.filled(
+                      tooltip: 'Terminar',
+                      onPressed: onDone,
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size.square(54),
+                        padding: EdgeInsets.zero,
+                        backgroundColor: completedGreen,
+                        shape: const CircleBorder(),
+                      ),
+                      icon: Image.asset(
+                        'assets/pictos/tick.png',
+                        width: 30,
+                        height: 30,
+                      ),
+                    ),
                   if (onAnnotate != null)
                     FilledButton(
                       onPressed: onAnnotate,
@@ -591,10 +689,10 @@ class _UpcomingItem extends StatelessWidget {
                   if (onPlanB != null)
                     IconButton.filled(
                       tooltip: 'Ver plan B',
-                      iconSize: 32,
-                      constraints:
-                      const BoxConstraints(minWidth: 56, minHeight: 56),
+                      iconSize: 30,
                       style: IconButton.styleFrom(
+                        fixedSize: const Size.square(54),
+                        padding: EdgeInsets.zero,
                         backgroundColor: const Color(0xFFFF9800),
                         foregroundColor: Colors.black,
                       ),
@@ -602,6 +700,52 @@ class _UpcomingItem extends StatelessWidget {
                       icon: const Icon(Icons.priority_high),
                     ),
                 ];
+
+                if (dense) {
+                  final small = lead == null
+                      ? null
+                      : SizedBox(
+                          width: 72,
+                          height: 60,
+                          child: FittedBox(child: lead),
+                        );
+                  final buttons = Wrap(spacing: 8, runSpacing: 12, children: actions);
+
+                  // Ancho suficiente: todo en una sola línea.
+                  if (constraints.maxWidth >= 360) {
+                    return Row(
+                      children: [
+                        timeChip,
+                        const SizedBox(width: 8),
+                        if (small != null) small,
+                        const SizedBox(width: 8),
+                        Expanded(child: titleArea ?? const SizedBox()),
+                        const SizedBox(width: 8),
+                        buttons,
+                      ],
+                    );
+                  }
+                  // Móvil: hora y pictograma a la izquierda; título y
+                  // botones a la derecha.
+                  return Row(
+                    children: [
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [timeChip, if (small != null) small],
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (titleArea != null) titleArea,
+                            buttons,
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                }
 
                 if (compact) {
                   // Móvil: todo apilado, cada parte con todo el ancho.
@@ -612,30 +756,13 @@ class _UpcomingItem extends StatelessWidget {
                       if (lead != null && titleArea != null)
                         const SizedBox(height: 12),
                       if (titleArea != null) titleArea,
-                      if (actions.isNotEmpty || onPlanB != null) ...[
+                      if (actions.isNotEmpty) ...[
                         const SizedBox(height: 16),
                         Wrap(
                           alignment: WrapAlignment.center,
                           spacing: 12,
                           runSpacing: 12,
-                          children: [
-                            ...actions,
-                            if (onPlanB != null)
-                              IconButton.filled(
-                                tooltip: 'Ver plan B',
-                                iconSize: 32,
-                                constraints: const BoxConstraints(
-                                  minWidth: 56,
-                                  minHeight: 56,
-                                ),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: const Color(0xFFFF9800),
-                                  foregroundColor: Colors.black,
-                                ),
-                                onPressed: onPlanB,
-                                icon: const Icon(Icons.priority_high),
-                              ),
-                          ],
+                          children: actions,
                         ),
                       ],
                     ],
@@ -655,23 +782,6 @@ class _UpcomingItem extends StatelessWidget {
                     for (final action in actions) ...[
                       const SizedBox(width: 12),
                       action,
-                    ],
-                    if (onPlanB != null) ...[
-                      const SizedBox(width: 12),
-                      IconButton.filled(
-                        tooltip: 'Ver plan B',
-                        iconSize: 32,
-                        constraints: const BoxConstraints(
-                          minWidth: 56,
-                          minHeight: 56,
-                        ),
-                        style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF9800),
-                          foregroundColor: Colors.black,
-                        ),
-                        onPressed: onPlanB,
-                        icon: const Icon(Icons.priority_high),
-                      ),
                     ],
                   ],
                 );

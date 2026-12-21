@@ -416,6 +416,25 @@ class ApiClient {
     _check(res);
   }
 
+  /// GET /alum/{studentId}/tutores. Todos los tutores (profesores y
+  /// familiares) que tiene asignados un alumno, con el mismo formato que
+  /// GET /users: `[{ id, username, role, ... }]`.
+  Future<List<Map<String, dynamic>>> getStudentTutors(String studentId) async {
+    final res = await _send(
+      () => _client.get(
+        Uri.parse('$baseUrl/alum/$studentId/tutores'),
+        headers: _headers,
+      ),
+    );
+    // 404: el alumno no existe.
+    if (res.statusCode == 404) {
+      throw ApiException('No se ha encontrado al alumno.', statusCode: 404);
+    }
+    _check(res);
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
   // endregion
 
   // region Actividades

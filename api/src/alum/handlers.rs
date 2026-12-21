@@ -1,6 +1,10 @@
 //! Manejadores HTTP de alumnos y asignaciones a tutores.
 
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
 use axum_login::AuthSession;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -8,10 +12,10 @@ use crate::{
     AppState,
     auth::{
         UserRole,
-        access::{has_role, require_tutor},
+        access::{has_role, require_admin, require_tutor},
         backend::Backend,
     },
-    db::alum,
+    db::{alum, users},
     users::dto::GetUsersResponse,
 };
 
@@ -89,10 +93,64 @@ pub async fn assign_alum(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Tutores de un alumno
+///
+/// Permite a un administrador consultar los tutores asignados a un alumno.
+#[utoipa::path(
+    get,
+    path = "/alum/{id}/tutores",
+    params(("id" = String, Path, description = "Identificador del alumno")),
+    responses(
+        (status = 200, body = [GetUsersResponse]),
+        (status = 401, description = "Token ausente, inválido o caducado"),
+        (status = 403, description = "El usuario no es administrador"),
+        (status = 404, description = "El alumno no existe")
+    ),
+    security(("bearerAuth" = [])),
+    tag = "alum"
+)]
+pub async fn get_tutores(
+    auth_session: AuthSession<Backend>,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<GetUsersResponse>>, StatusCode> {
+    let actor = auth_session.user.ok_or(StatusCode::UNAUTHORIZED)?;
+    require_admin(&state, &actor.id).await?;
+    let student_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)")
+            .bind(&id)
+            .fetch_one(&state.pool)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !student_exists {
+        return Err(StatusCode::NOT_FOUND);
+    }
+
+    let all_users = users::get_users(&state.pool, None, None)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut tutors = Vec::new();
+    for user in all_users {
+        if alum::is_tutor_of(&state.pool, &user.id, &id)
+            .await
+            .map_err(map_alum_error)?
+        {
+            tutors.push(GetUsersResponse {
+                id: user.id,
+                username: user.username,
+                role: user.role,
+                classes: user.classes,
+            });
+        }
+    }
+    Ok(Json(tutors))
+}
+
 /// Construye el router de alumnos y asignaciones a tutores.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_alum))
         .routes(routes!(assign_alum))
+        .routes(routes!(get_tutores))
         .merge(super::activities::handlers::router())
 }

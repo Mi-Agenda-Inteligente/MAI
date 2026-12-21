@@ -227,7 +227,62 @@ class _StudentAccessibilityScreenState
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          // Si la opción explica cada respuesta (como el nivel de
+          // independencia), se muestran las dos siempre, para que se sepa qué
+          // significa cada una antes de elegir. La elegida se resalta.
+          if (option.yesHelp != null && option.noHelp != null) ...[
+            const SizedBox(height: 10),
+            _buildLevelHelp(
+              title: option.kind.yesLabel,
+              help: option.yesHelp!,
+              selected: _values[option.key] == AccessibilityValue.yes,
+            ),
+            const SizedBox(height: 8),
+            _buildLevelHelp(
+              title: option.kind.noLabel,
+              help: option.noHelp!,
+              selected: _values[option.key] == AccessibilityValue.no,
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  // Explicación de una respuesta: su nombre en negrita y qué implica. Va en un
+  // recuadro suave, con el borde marcado cuando es la respuesta elegida.
+  Widget _buildLevelHelp({
+    required String title,
+    required String help,
+    required bool selected,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: selected
+            ? scheme.secondaryContainer
+            : scheme.surfaceContainerHighest.withAlpha(120),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: selected ? scheme.primary : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$title: ',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            TextSpan(text: help),
+          ],
+        ),
+        style: theme.textTheme.bodyMedium,
       ),
     );
   }

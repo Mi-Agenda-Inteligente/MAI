@@ -1,16 +1,3 @@
-// ╔══════════════════════════════════════════════════════════════════╗
-// ║                                                                  ║
-// ║               P R O V I S I O N A L                              ║
-// ║                                                                  ║
-// ║   Esta pantalla NO está prototipada ni diseñada.                 ║
-// ║   Es solo un marcador de sitio para que el router tenga          ║
-// ║   un destino válido cuando entra un tutor (profesor/familiar).   ║
-// ║                                                                  ║
-// ║   TODO: sustituir por el diseño real cuando el grupo lo defina   ║
-// ║         y la API tenga un endpoint de "mis alumnos".             ║
-// ║                                                                  ║
-// ╚══════════════════════════════════════════════════════════════════╝
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -20,10 +7,9 @@ import '../models/app_user.dart';
 import '../widgets/back_button.dart';
 import '../state/session.dart';
 
-/// HU-43: tutores asociados a un alumno (vista de administradora).
-/// Asignar un tutor ya usa la API (POST /alum). PROVISIONAL: la API no tiene
-/// endpoint para listar los tutores de un alumno ni para quitarlos, así que
-/// la lista solo enseña los que se añaden en esta visita a la pantalla.
+/// HU-43: tutores asociados a un alumno (vista de administradora). Enseña
+/// siempre todos los tutores que tiene asignados (GET /alum/{id}/tutores) y
+/// permite añadir más (POST /alum).
 class StudentTutorsScreen extends StatefulWidget {
   /// Nombre del alumno cuyos tutores se muestran.
   final String studentName;
@@ -37,8 +23,17 @@ class StudentTutorsScreen extends StatefulWidget {
 class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
   // region Estado
 
-  // Tutores añadidos en esta visita (no se pueden consultar los anteriores).
+  // Todos los tutores que tiene asignados el alumno (los pide la API).
   final List<AppUser> _tutors = [];
+
+  // true mientras se piden los tutores asignados.
+  bool _loading = true;
+
+  // Motivo del fallo al pedir los tutores (null si todo ha ido bien).
+  String? _error;
+
+  // Para pedir los tutores una sola vez, al abrir la pantalla.
+  bool _started = false;
 
   // true mientras se cargan los candidatos o se asigna un tutor.
   bool _busy = false;
@@ -46,6 +41,56 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
   // endregion
 
   // region Lógica
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _loadAssigned();
+  }
+
+  // Pide a la API los tutores que ya tiene asignados el alumno.
+  Future<void> _loadAssigned() async {
+    // El id del alumno viene en la ruta: /admin/users/:id/tutors.
+    final studentId = GoRouterState.of(context).pathParameters['id']!;
+    final session = context.read<Session>();
+
+    try {
+      final list = await session.api.getStudentTutors(studentId);
+      if (!mounted) return;
+      setState(() {
+        _tutors
+          ..clear()
+          ..addAll(list.map(AppUser.fromJson));
+        _loading = false;
+        _error = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.message;
+      });
+      // Si la sesión caducó, se cierra y el router vuelve al login.
+      if (e.isUnauthorized) session.logout();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'No se han podido cargar los tutores.';
+      });
+    }
+  }
+
+  // Vuelve a pedir los tutores desde el botón "Reintentar".
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    _loadAssigned();
+  }
 
   // Pide a la API todos los profesores y familiares (GET /users por rol).
   Future<List<AppUser>> _loadTutors(ApiClient api) async {
@@ -68,7 +113,7 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
       final all = await _loadTutors(session.api);
       if (!mounted) return;
 
-      // Quitamos los que ya se han añadido en esta visita.
+      // Quitamos los que ya tiene asignados.
       final added = _tutors.map((t) => t.id).toSet();
       final candidates = all.where((t) => !added.contains(t.id)).toList();
 
@@ -81,7 +126,9 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
 
       await session.api.assignStudent(studentId: studentId, tutorId: chosen.id);
       if (!mounted) return;
-      setState(() => _tutors.add(chosen));
+      // Se vuelve a pedir la lista, para que sea siempre la de la API.
+      await _loadAssigned();
+      if (!mounted) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -146,18 +193,34 @@ class _StudentTutorsScreenState extends State<StudentTutorsScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Aviso: la API no deja consultar los tutores ya asignados.
-                Text(
-                  'Aquí solo aparecen los tutores que añadas ahora. '
-                  'Los que ya tenía asignados no se pueden consultar todavía.',
-                  style: text.bodyLarge,
-                ),
-                const SizedBox(height: 16),
-
-                for (final tutor in _tutors) ...[
-                  _TutorCard(tutor: tutor),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_error != null) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(_error!, style: text.bodyLarge),
+                  ),
                   const SizedBox(height: 12),
-                ],
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 56),
+                      ),
+                      onPressed: _retry,
+                      child: const Text('Reintentar'),
+                    ),
+                  ),
+                ] else if (_tutors.isEmpty)
+                  Text('Todavía no tiene tutores asignados.', style: text.bodyLarge)
+                else
+                  for (final tutor in _tutors) ...[
+                    _TutorCard(tutor: tutor),
+                    const SizedBox(height: 12),
+                  ],
               ],
             ),
           ),
@@ -314,5 +377,3 @@ class _TutorCard extends StatelessWidget {
     );
   }
 }
-
-// endregion

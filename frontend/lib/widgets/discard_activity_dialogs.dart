@@ -67,6 +67,7 @@ class _BigDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
 
     // Botones grandes (64 px de alto) con texto grande.
     final buttonStyle = FilledButton.styleFrom(
@@ -104,9 +105,16 @@ class _BigDialog extends StatelessWidget {
                             Navigator.of(context).pop(buttons[i].value),
                         child: Text(buttons[i].label),
                       )
-                    // Botón más claro: el que no destaca.
+                    // Botón más claro, con color y borde para que se vean
+                    // sus límites.
                     : FilledButton.tonal(
-                        style: buttonStyle,
+                        style: buttonStyle.merge(
+                          FilledButton.styleFrom(
+                            backgroundColor: scheme.primaryContainer,
+                            foregroundColor: scheme.onPrimaryContainer,
+                            side: BorderSide(color: scheme.primary, width: 2),
+                          ),
+                        ),
                         onPressed: () =>
                             Navigator.of(context).pop(buttons[i].value),
                         child: Text(buttons[i].label),

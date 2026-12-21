@@ -1422,6 +1422,12 @@ class _ActivityBlock extends StatelessWidget {
               final showLead = leadSize > 0;
               final pictoSize = showLead ? leadSize : maxPicto;
 
+              // Bloque estrecho (móvil o actividades a la vez): título
+              // arriba y botones debajo, escalados para que siempre quepan.
+              final narrow = constraints.maxWidth <
+                  (onAnnotate != null ? 368 : 240);
+              if (narrow) buttonSize = 44;
+
               // Botones de acción, en el orden en que se ven.
               final actionButtons = <Widget>[
                 // Plan B: botón naranja con exclamación.
@@ -1466,6 +1472,86 @@ class _ActivityBlock extends StatelessWidget {
                   ),
               ];
               // endregion
+
+              if (narrow) {
+                final title = hasText
+                    ? activity.title
+                    : (needsTextFallback ? 'Actividad' : null);
+                final Widget? picto = !hasLead
+                    ? null
+                    : (hasPicto
+                          ? Image.network(
+                              TaskPicto.urlFor(activity.titlePictos.first),
+                              fit: BoxFit.contain,
+                            )
+                          : const FittedBox(
+                              child: TaskPictoImage(
+                                TaskPicto('Actividad', search: 'tarea'),
+                                size: 56,
+                              ),
+                            ));
+                final buttons = <Widget>[
+                  if (onAnnotate != null)
+                    _ActionButton(
+                      tooltip: 'Anotar',
+                      icon: Icons.edit_note,
+                      size: buttonSize,
+                      background: const Color(0xFF004D5E),
+                      foreground: Colors.white,
+                      onPressed: onAnnotate!,
+                    ),
+                  ...actionButtons,
+                ];
+
+                return Column(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        label:
+                            '${activity.start}. $spokenLabel$spokenClass',
+                        excludeSemantics: true,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (picto != null)
+                              Flexible(child: SizedBox(height: 40, child: picto)),
+                            if (title != null)
+                              Flexible(
+                                child: Text(
+                                  title,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: text.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (buttons.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight * 0.6,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < buttons.length; i++) ...[
+                                if (i > 0) const SizedBox(width: btnGap),
+                                buttons[i],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              }
 
               return Row(
                 children: [

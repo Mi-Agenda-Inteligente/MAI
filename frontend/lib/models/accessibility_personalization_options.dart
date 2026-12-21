@@ -94,7 +94,7 @@ enum AccessibilityValue {
 
   /// Texto que se muestra en el desplegable, según el tipo de opción.
   String labelFor(AccessibilityKind kind) => switch (this) {
-    AccessibilityValue.empty => 'Vacío',
+    AccessibilityValue.empty => 'Elegir...',
     AccessibilityValue.yes => kind.yesLabel,
     AccessibilityValue.no => kind.noLabel,
   };
@@ -137,6 +137,13 @@ class AccessibilityOption {
   /// Cómo se llaman las respuestas: Avanzado / Básico o Sí / No.
   final AccessibilityKind kind;
 
+  /// Qué significa elegir la respuesta afirmativa (opcional). Si existe, la
+  /// pantalla lo explica junto a la opción, para elegir con conocimiento.
+  final String? yesHelp;
+
+  /// Qué significa elegir la respuesta negativa (opcional).
+  final String? noHelp;
+
   /// Define una opción con su clave, etiqueta y comportamiento.
   const AccessibilityOption({
     required this.key,
@@ -144,6 +151,8 @@ class AccessibilityOption {
     required this.description,
     this.inApi = false,
     this.kind = AccessibilityKind.yesNo,
+    this.yesHelp,
+    this.noHelp,
   });
 }
 
@@ -155,7 +164,11 @@ const accessibilityOptions = [
   AccessibilityOption(
     key: 'independencia',
     label: 'Nivel de independencia',
-    description: 'Permite al alumno crear y descartar sus propias actividades en la agenda.',
+    description: 'Cuánta autonomía tiene el alumno con su agenda.',
+    yesHelp: 'Puede crear, editar y descartar sus propias actividades, '
+        'y cambiar su personalización.',
+    noHelp: 'Solo ve y completa las actividades que le asignan. No puede '
+        'crear ni descartar actividades ni cambiar ajustes.',
     inApi: true,
     kind: AccessibilityKind.ability,
   ),

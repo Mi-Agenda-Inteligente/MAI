@@ -569,39 +569,54 @@ class _DigitalTimeFieldState extends State<_DigitalTimeField> {
         children: [
           Text(widget.label, style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _digitColumn(
-                controller: _h,
-                focus: _hFocus,
-                max: 23,
-                upTooltip: 'Subir hora',
-                downTooltip: 'Bajar hora',
-                onUp: () => _stepHour(1),
-                onDown: () => _stepHour(-1),
-                onTyped: (v) => widget.onChanged(
-                  TimeOfDay(hour: v, minute: widget.value.minute),
+          // En pantallas estrechas las casillas se encogen para no desbordar.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final boxWidth = ((constraints.maxWidth - 24) / 2)
+                  .clamp(48.0, 80.0)
+                  .toDouble();
+              // Si aun así no cabe, se reduce entero: nunca desborda.
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _digitColumn(
+                      width: boxWidth,
+                      controller: _h,
+                      focus: _hFocus,
+                      max: 23,
+                      upTooltip: 'Subir hora',
+                      downTooltip: 'Bajar hora',
+                      onUp: () => _stepHour(1),
+                      onDown: () => _stepHour(-1),
+                      onTyped: (v) => widget.onChanged(
+                        TimeOfDay(hour: v, minute: widget.value.minute),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(':', style: theme.textTheme.displaySmall),
+                    ),
+                    _digitColumn(
+                      width: boxWidth,
+                      controller: _m,
+                      focus: _mFocus,
+                      max: 59,
+                      upTooltip: 'Subir minutos',
+                      downTooltip: 'Bajar minutos',
+                      onUp: () => _stepMinute(1),
+                      onDown: () => _stepMinute(-1),
+                      onTyped: (v) => widget.onChanged(
+                        TimeOfDay(hour: widget.value.hour, minute: v),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(':', style: theme.textTheme.displaySmall),
-              ),
-              _digitColumn(
-                controller: _m,
-                focus: _mFocus,
-                max: 59,
-                upTooltip: 'Subir minutos',
-                downTooltip: 'Bajar minutos',
-                onUp: () => _stepMinute(1),
-                onDown: () => _stepMinute(-1),
-                onTyped: (v) => widget.onChanged(
-                  TimeOfDay(hour: widget.value.hour, minute: v),
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ],
       ),
@@ -609,6 +624,7 @@ class _DigitalTimeFieldState extends State<_DigitalTimeField> {
   }
 
   Widget _digitColumn({
+    required double width,
     required TextEditingController controller,
     required FocusNode focus,
     required int max,
@@ -629,7 +645,7 @@ class _DigitalTimeFieldState extends State<_DigitalTimeField> {
           onPressed: onUp,
         ),
         SizedBox(
-          width: 80,
+          width: width,
           child: TextField(
             controller: controller,
             focusNode: focus,
