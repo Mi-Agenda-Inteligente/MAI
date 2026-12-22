@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, user-scalable=no">
+  <meta name="description" content="accessibility_personalization_options library API docs, for the Dart programming language.">
+  <title>accessibility_personalization_options library - Dart API</title>
+
+
+  
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+  
+  <link rel="stylesheet" href="../static-assets/github.css?v1">
+  <link rel="stylesheet" href="../static-assets/styles.css?v1">
+  <link rel="icon" href="../static-assets/favicon.png?v1">
+  
+</head>
+
+<body data-base-href="../" data-using-base-href="false" class="light-theme">
+<div id="overlay-under-drawer"></div>
+<header id="title">
+  <span id="sidenav-left-toggle" class="material-symbols-outlined" role="button" tabindex="0">menu</span>
+  <ol class="breadcrumbs gt-separated dark hidden-xs">
+    <li><a href="../index.html">mai</a></li>
+    <li class="self-crumb">models/accessibility_personalization_options.dart</li>
+  </ol>
+  <div class="self-name">accessibility_personalization_options</div>
+  <form class="search navbar-right" role="search">
+    <input type="text" id="search-box" autocomplete="off" disabled class="form-control typeahead" placeholder="Loading search...">
+  </form>
+  <button class="toggle" id="theme-button" title="Toggle between light and dark mode" aria-label="Light and dark mode toggle">
+    <span id="dark-theme-button" class="material-symbols-outlined" aria-hidden="true">
+      dark_mode
+    </span>
+    <span id="light-theme-button" class="material-symbols-outlined" aria-hidden="true">
+      light_mode
+    </span>
+  </button>
+</header>
+<main>
+<div
+    id="dartdoc-main-content"
+    class="main-content"
+    data-above-sidebar=""
+    data-below-sidebar="models_accessibility_personalization_options&#47;models_accessibility_personalization_options-library-sidebar.html">
+  
+    <div>
+      
+
+      <h1>
+        <span class="kind-library">models/accessibility_personalization_options</span>
+        library 
+ 
+
+      </h1>
+    </div>
+
+    
+
+
+    <section class="summary offset-anchor" id="classes">
+      <h2>Classes</h2>
+      <dl>
+          <dt id="AccessibilityOption">
+  <span class="name "><a href="../models_accessibility_personalization_options/AccessibilityOption-class.html">AccessibilityOption</a></span> 
+
+</dt>
+<dd>
+  Una opción: cómo se llama en la API, cómo se muestra y qué hace. Se usa para
+los dos grupos (accesibilidad y personalización).
+</dd>
+
+          <dt id="PersonalizationArgs">
+  <span class="name "><a href="../models_accessibility_personalization_options/PersonalizationArgs-class.html">PersonalizationArgs</a></span> 
+
+</dt>
+<dd>
+  Lo que necesita la pantalla de personalización. Lo prepara la pantalla de
+accesibilidad y llega por la ruta (<code>extra</code>).
+</dd>
+
+      </dl>
+    </section>
+
+    <section class="summary offset-anchor" id="enums">
+      <h2>Enums</h2>
+      <dl>
+          <dt id="AccessibilityKind">
+  <span class="name "><a href="../models_accessibility_personalization_options/AccessibilityKind.html">AccessibilityKind</a></span> 
+
+</dt>
+<dd>
+  Cómo se llaman las dos respuestas de una opción en pantalla.
+</dd>
+
+          <dt id="AccessibilityValue">
+  <span class="name "><a href="../models_accessibility_personalization_options/AccessibilityValue.html">AccessibilityValue</a></span> 
+
+</dt>
+<dd>
+  Valor elegido en pantalla para una opción de accesibilidad.
+</dd>
+
+      </dl>
+    </section>
+
+
+
+
+    <section class="summary offset-anchor" id="constants">
+      <h2>Constants</h2>
+      <dl class="properties">
+          <dt id="accessibilityOptions" class="constant">
+    <span class="name "><a href="../models_accessibility_personalization_options/accessibilityOptions-constant.html">accessibilityOptions</a></span>
+  <span class="signature">&#8594; const <a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../models_accessibility_personalization_options/AccessibilityOption-class.html">AccessibilityOption</a></span>&gt;</span></span>
+  
+
+</dt>
+<dd>
+  Accesibilidad (pantalla solo para el personal). Todas obligatorias.
+Para añadir una nueva basta con una línea aquí.
+Las claves son las columnas de Opciones_Accesibilidad en la BD, y la API
+las guarda y devuelve dentro de <code>opciones_accesibilidad</code>.
+  
+
+</dd>
+
+          <dt id="confettiKey" class="constant">
+    <span class="name "><a href="../models_accessibility_personalization_options/confettiKey-constant.html">confettiKey</a></span>
+  <span class="signature">&#8594; const <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>
+  
+
+</dt>
+<dd>
+  Clave del confeti en la API y en la BD (columna Confeti). Si está activado,
+al completar una tarea sale el confeti; si no, solo el "¡Bien hecho!".
+  
+
+</dd>
+
+          <dt id="largeTextKey" class="constant">
+    <span class="name "><a href="../models_accessibility_personalization_options/largeTextKey-constant.html">largeTextKey</a></span>
+  <span class="signature">&#8594; const <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>
+  
+
+</dt>
+<dd>
+  Clave del tamaño de letra (columna tamano_letra, BOOLEAN): true = letra
+grande, false = normal.
+  
+
+</dd>
+
+          <dt id="largeTextScale" class="constant">
+    <span class="name "><a href="../models_accessibility_personalization_options/largeTextScale-constant.html">largeTextScale</a></span>
+  <span class="signature">&#8594; const <a href="https://api.flutter.dev/flutter/dart-core/double-class.html">double</a></span>
+  
+
+</dt>
+<dd>
+  Cuánto se amplía el texto de toda la app con la letra grande (1.0 = normal).
+  
+
+</dd>
+
+          <dt id="personalizationOptions" class="constant">
+    <span class="name "><a href="../models_accessibility_personalization_options/personalizationOptions-constant.html">personalizationOptions</a></span>
+  <span class="signature">&#8594; const <a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../models_accessibility_personalization_options/AccessibilityOption-class.html">AccessibilityOption</a></span>&gt;</span></span>
+  
+
+</dt>
+<dd>
+  Personalización (pantalla a la que también tendrá acceso el alumno).
+Las claves son las columnas de Opciones_Personalizacion en la BD, y la API
+las guarda y devuelve dentro de <code>opciones_personalizacion</code> (un objeto aparte
+del de accesibilidad).
+  
+
+</dd>
+
+          <dt id="remindersKey" class="constant">
+    <span class="name "><a href="../models_accessibility_personalization_options/remindersKey-constant.html">remindersKey</a></span>
+  <span class="signature">&#8594; const <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>
+  
+
+</dt>
+<dd>
+  Clave de recordatorios / pantalla de inicio (columna recordatorio, BOOLEAN):
+true = muestra la pantalla de inicio con recordatorios, false = la oculta.
+  
+
+</dd>
+
+          <dt id="themeKey" class="constant">
+    <span class="name "><a href="../models_accessibility_personalization_options/themeKey-constant.html">themeKey</a></span>
+  <span class="signature">&#8594; const <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>
+  
+
+</dt>
+<dd>
+  Clave del tema de color (columna tema, TEXT). Guarda el id de un tema de
+<code>appThemes</code> o <code>highContrastThemes</code> (<code>theme/app_themes.dart</code>).
+  
+
+</dd>
+
+      </dl>
+    </section>
+
+
+    <section class="summary offset-anchor" id="functions">
+      <h2>Functions</h2>
+      <dl class="callables">
+          <dt id="accessibilityFromApi" class="callable">
+  <span class="name"><a href="../models_accessibility_personalization_options/accessibilityFromApi.html">accessibilityFromApi</a></span><span class="signature">(<wbr><span class="parameter" id="accessibilityFromApi-param-json"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter">dynamic</span>&gt;</span>?</span> <span class="parameter-name">json</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter"><a href="../models_accessibility_personalization_options/AccessibilityValue.html">AccessibilityValue</a></span>&gt;</span></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Lee las opciones que devuelve la API (<code>opciones_accesibilidad</code>) y las
+convierte en valores de pantalla, por clave. Si el usuario no tiene
+opciones guardadas (null), o la API aún no guarda esa opción, sale en
+"Vacío".
+  
+
+</dd>
+
+          <dt id="accessibilityToApi" class="callable">
+  <span class="name"><a href="../models_accessibility_personalization_options/accessibilityToApi.html">accessibilityToApi</a></span><span class="signature">(<wbr><span class="parameter" id="accessibilityToApi-param-values"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter"><a href="../models_accessibility_personalization_options/AccessibilityValue.html">AccessibilityValue</a></span>&gt;</span></span> <span class="parameter-name">values</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter">dynamic</span>&gt;</span></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Convierte lo elegido en pantalla (por clave de opción) en el JSON de la
+API, por ejemplo {"independencia": true}. Las opciones en "Vacío" no se
+incluyen, ni tampoco las que la API todavía no admite (<code>inApi</code> en false).
+  
+
+</dd>
+
+          <dt id="personalizationFromApi" class="callable">
+  <span class="name"><a href="../models_accessibility_personalization_options/personalizationFromApi.html">personalizationFromApi</a></span><span class="signature">(<wbr><span class="parameter" id="personalizationFromApi-param-userJson"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter">dynamic</span>&gt;</span>?</span> <span class="parameter-name">userJson</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter">dynamic</span>&gt;</span></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Lee las opciones de personalización de lo que devuelve GET /users/{id}.
+La API las devuelve dentro de <code>opciones_personalizacion</code>; por si algún día
+las pusiera en el otro objeto, también se mira en <code>opciones_accesibilidad</code>.
+Solo salen en el mapa las que vienen con valor y con el tipo correcto.
+  
+
+</dd>
+
+          <dt id="splitOptionsForApi" class="callable">
+  <span class="name"><a href="../models_accessibility_personalization_options/splitOptionsForApi.html">splitOptionsForApi</a></span><span class="signature">(<wbr><span class="parameter" id="splitOptionsForApi-param-options"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter">dynamic</span>&gt;</span></span> <span class="parameter-name">options</span></span>)
+    <span class="returntype parameter">&#8594; (<span class="field">{<span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter">dynamic</span>&gt;</span></span> <span class="field-name">accessibility</span>, </span><span class="field"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter">dynamic</span>&gt;</span></span> <span class="field-name">personalization</span>}</span>)</span>
+  </span>
+  
+
+</dt>
+<dd>
+  Separa las opciones de accesibilidad y personalización en los dos objetos que espera la API.
+  
+
+</dd>
+
+      </dl>
+    </section>
+
+
+  </div> <!-- /.main-content -->
+  <div id="dartdoc-sidebar-left" class="sidebar sidebar-offcanvas-left">
+    <!-- The search input and breadcrumbs below are only responsively visible at low resolutions. -->
+<header id="header-search-sidebar" class="hidden-l">
+  <form class="search-sidebar" role="search">
+    <input type="text" id="search-sidebar" autocomplete="off" disabled class="form-control typeahead" placeholder="Loading search...">
+  </form>
+</header>
+<ol class="breadcrumbs gt-separated dark hidden-l" id="sidebar-nav">
+    <li><a href="../index.html">mai</a></li>
+    <li class="self-crumb">models/accessibility_personalization_options.dart</li>
+</ol>
+
+    <h5><span class="package-name">mai</span> <span class="package-kind">package</span></h5>
+    <ol>
+      <li class="section-title">Libraries</li>
+      <li><a href="../api_api_client/">api/api_client</a></li>
+      <li><a href="../main/">main</a></li>
+      <li><a href="../models_accessibility_personalization_options/">models/accessibility_personalization_options</a></li>
+      <li><a href="../models_activity/">models/activity</a></li>
+      <li><a href="../models_app_user/">models/app_user</a></li>
+      <li><a href="../models_plan_b/">models/plan_b</a></li>
+      <li><a href="../router/">router</a></li>
+      <li><a href="../screens_activities_screen/">screens/activities_screen</a></li>
+      <li><a href="../screens_activity_form_screen/">screens/activity_form_screen</a></li>
+      <li><a href="../screens_admin_dining_annotations_screen/">screens/admin_dining_annotations_screen</a></li>
+      <li><a href="../screens_admin_menu_delivery_screen/">screens/admin_menu_delivery_screen</a></li>
+      <li><a href="../screens_agenda_screen/">screens/agenda_screen</a></li>
+      <li><a href="../screens_assign_center_tasks_screen/">screens/assign_center_tasks_screen</a></li>
+      <li><a href="../screens_center_task_schedule_screen/">screens/center_task_schedule_screen</a></li>
+      <li><a href="../screens_center_tasks_screen/">screens/center_tasks_screen</a></li>
+      <li><a href="../screens_class_screen/">screens/class_screen</a></li>
+      <li><a href="../screens_completed_activities_screen/">screens/completed_activities_screen</a></li>
+      <li><a href="../screens_dining_room_classes_screen/">screens/dining_room_classes_screen</a></li>
+      <li><a href="../screens_dining_room_students_screen/">screens/dining_room_students_screen</a></li>
+      <li><a href="../screens_login_pictograms_screen/">screens/login_pictograms_screen</a></li>
+      <li><a href="../screens_login_staff_screen/">screens/login_staff_screen</a></li>
+      <li><a href="../screens_login_student_screen/">screens/login_student_screen</a></li>
+      <li><a href="../screens_login_username_screen/">screens/login_username_screen</a></li>
+      <li><a href="../screens_menu_delivery_classes_screen/">screens/menu_delivery_classes_screen</a></li>
+      <li><a href="../screens_menu_delivery_students_screen/">screens/menu_delivery_students_screen</a></li>
+      <li><a href="../screens_menu_types_screen/">screens/menu_types_screen</a></li>
+      <li><a href="../screens_plan_b_form_screen/">screens/plan_b_form_screen</a></li>
+      <li><a href="../screens_plan_b_screen/">screens/plan_b_screen</a></li>
+      <li><a href="../screens_plan_b_view_screen/">screens/plan_b_view_screen</a></li>
+      <li><a href="../screens_student_accessibility_screen/">screens/student_accessibility_screen</a></li>
+      <li><a href="../screens_student_home_screen/">screens/student_home_screen</a></li>
+      <li><a href="../screens_student_personalization_screen/">screens/student_personalization_screen</a></li>
+      <li><a href="../screens_student_settings_screen/">screens/student_settings_screen</a></li>
+      <li><a href="../screens_student_tutors_screen/">screens/student_tutors_screen</a></li>
+      <li><a href="../screens_teacher_class_screen/">screens/teacher_class_screen</a></li>
+      <li><a href="../screens_tutor_home_screen/">screens/tutor_home_screen</a></li>
+      <li><a href="../screens_ui_pictos_preview_screen/">screens/ui_pictos_preview_screen</a></li>
+      <li><a href="../screens_user_edit_screen/">screens/user_edit_screen</a></li>
+      <li><a href="../screens_user_form_screen/">screens/user_form_screen</a></li>
+      <li><a href="../screens_users_list_screen/">screens/users_list_screen</a></li>
+      <li><a href="../screens_welcome_screen/">screens/welcome_screen</a></li>
+      <li><a href="../state_session/">state/session</a></li>
+      <li><a href="../theme_app_themes/">theme/app_themes</a></li>
+      <li><a href="../theme_theme_controller/">theme/theme_controller</a></li>
+      <li><a href="../utils_class_utils/">utils/class_utils</a></li>
+      <li><a href="../utils_picto_tts/">utils/picto_tts</a></li>
+      <li><a href="../widgets_back_button/">widgets/back_button</a></li>
+      <li><a href="../widgets_complete_activity_dialogs/">widgets/complete_activity_dialogs</a></li>
+      <li><a href="../widgets_discard_activity_dialogs/">widgets/discard_activity_dialogs</a></li>
+      <li><a href="../widgets_login_pictos/">widgets/login_pictos</a></li>
+      <li><a href="../widgets_logout_button/">widgets/logout_button</a></li>
+      <li><a href="../widgets_mascot/">widgets/mascot</a></li>
+      <li><a href="../widgets_student_shell/">widgets/student_shell</a></li>
+      <li><a href="../widgets_task_pictos/">widgets/task_pictos</a></li>
+      <li><a href="../widgets_ui_pictos/">widgets/ui_pictos</a></li>
+</ol>
+
+  </div>
+  <div id="dartdoc-sidebar-right" class="sidebar sidebar-offcanvas-right">
+    <h5>accessibility_personalization_options library</h5>
+  </div><!--/sidebar-offcanvas-right-->
+</main>
+<footer>
+  <span class="no-break">
+    mai
+      1.0.0+1
+  </span>
+  
+</footer>
+
+
+<script src="../static-assets/highlight.pack.js?v1"></script>
+<script src="../static-assets/docs.dart.js"></script>
+
+</body>
+</html>
+

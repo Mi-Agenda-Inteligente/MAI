@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, user-scalable=no">
+  <meta name="description" content="class_utils library API docs, for the Dart programming language.">
+  <title>class_utils library - Dart API</title>
+
+
+  
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+  
+  <link rel="stylesheet" href="../static-assets/github.css?v1">
+  <link rel="stylesheet" href="../static-assets/styles.css?v1">
+  <link rel="icon" href="../static-assets/favicon.png?v1">
+  
+</head>
+
+<body data-base-href="../" data-using-base-href="false" class="light-theme">
+<div id="overlay-under-drawer"></div>
+<header id="title">
+  <span id="sidenav-left-toggle" class="material-symbols-outlined" role="button" tabindex="0">menu</span>
+  <ol class="breadcrumbs gt-separated dark hidden-xs">
+    <li><a href="../index.html">mai</a></li>
+    <li class="self-crumb">utils/class_utils.dart</li>
+  </ol>
+  <div class="self-name">class_utils</div>
+  <form class="search navbar-right" role="search">
+    <input type="text" id="search-box" autocomplete="off" disabled class="form-control typeahead" placeholder="Loading search...">
+  </form>
+  <button class="toggle" id="theme-button" title="Toggle between light and dark mode" aria-label="Light and dark mode toggle">
+    <span id="dark-theme-button" class="material-symbols-outlined" aria-hidden="true">
+      dark_mode
+    </span>
+    <span id="light-theme-button" class="material-symbols-outlined" aria-hidden="true">
+      light_mode
+    </span>
+  </button>
+</header>
+<main>
+<div
+    id="dartdoc-main-content"
+    class="main-content"
+    data-above-sidebar=""
+    data-below-sidebar="utils_class_utils&#47;utils_class_utils-library-sidebar.html">
+  
+    <div>
+      
+
+      <h1>
+        <span class="kind-library">utils/class_utils</span>
+        library 
+ 
+
+      </h1>
+    </div>
+
+    
+
+
+    <section class="summary offset-anchor" id="classes">
+      <h2>Classes</h2>
+      <dl>
+          <dt id="BatchFailure">
+  <span class="name "><a href="../utils_class_utils/BatchFailure-class.html">BatchFailure</a><span class="signature">&lt;<wbr><span class="type-parameter">T</span>&gt;</span></span> 
+
+</dt>
+<dd>
+  Un elemento que ha fallado en un lote, con su error.
+</dd>
+
+          <dt id="BatchResult">
+  <span class="name "><a href="../utils_class_utils/BatchResult-class.html">BatchResult</a><span class="signature">&lt;<wbr><span class="type-parameter">T</span>&gt;</span></span> 
+
+</dt>
+<dd>
+  Resultado de un lote: los que han ido bien y los que han fallado.
+</dd>
+
+          <dt id="SchoolClass">
+  <span class="name "><a href="../utils_class_utils/SchoolClass-class.html">SchoolClass</a></span> 
+
+</dt>
+<dd>
+  Una clase: su nombre, sus alumnos, sus profesores y, si viene de GET /class,
+su id.
+</dd>
+
+      </dl>
+    </section>
+
+
+
+
+
+
+
+    <section class="summary offset-anchor" id="functions">
+      <h2>Functions</h2>
+      <dl class="callables">
+          <dt id="buildClasses" class="callable">
+  <span class="name"><a href="../utils_class_utils/buildClasses.html">buildClasses</a></span><span class="signature">(<wbr><span class="parameter" id="buildClasses-param-data"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a></span> <span class="parameter-name">data</span>, </span><span class="parameter" id="buildClasses-param-students"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../models_app_user/AppUser-class.html">AppUser</a></span>&gt;</span></span> <span class="parameter-name">students</span>, [</span><span class="parameter" id="buildClasses-param-teachers"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../models_app_user/AppUser-class.html">AppUser</a></span>&gt;</span></span> <span class="parameter-name">teachers</span> = <span class="default-value">const []</span></span>])
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../utils_class_utils/SchoolClass-class.html">SchoolClass</a></span>&gt;</span></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Construye las clases a partir de GET /class (con id, incluso las que no
+tienen miembros) y reparte en ellas a los alumnos y profesores.
+  
+
+</dd>
+
+          <dt id="classKey" class="callable">
+  <span class="name"><a href="../utils_class_utils/classKey.html">classKey</a></span><span class="signature">(<wbr><span class="parameter" id="classKey-param-name"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a>?</span> <span class="parameter-name">name</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Para comparar nombres de clase sin fijarse en mayúsculas ni espacios
+("1A", "1a" y " 1A " son la misma clase).
+  
+
+</dd>
+
+          <dt id="groupClasses" class="callable">
+  <span class="name"><a href="../utils_class_utils/groupClasses.html">groupClasses</a></span><span class="signature">(<wbr><span class="parameter" id="groupClasses-param-students"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../models_app_user/AppUser-class.html">AppUser</a></span>&gt;</span></span> <span class="parameter-name">students</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../utils_class_utils/SchoolClass-class.html">SchoolClass</a></span>&gt;</span></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Agrupa a los alumnos por las clases que traen (sin ids). Sirve para los
+tutores, que no pueden llamar a GET /class pero sí ven las clases de sus
+alumnos. Los alumnos sin clase no salen. Ordenadas por nombre.
+  
+
+</dd>
+
+          <dt id="inClass" class="callable">
+  <span class="name"><a href="../utils_class_utils/inClass.html">inClass</a></span><span class="signature">(<wbr><span class="parameter" id="inClass-param-user"><span class="type-annotation"><a href="../models_app_user/AppUser-class.html">AppUser</a></span> <span class="parameter-name">user</span>, </span><span class="parameter" id="inClass-param-name"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a>?</span> <span class="parameter-name">name</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span>
+  </span>
+  
+
+</dt>
+<dd>
+  ¿Está este usuario en la clase <code>name</code>?
+  
+
+</dd>
+
+          <dt id="loadAllStudents" class="callable">
+  <span class="name"><a href="../utils_class_utils/loadAllStudents.html">loadAllStudents</a></span><span class="signature">(<wbr><span class="parameter" id="loadAllStudents-param-session"><span class="type-annotation"><a href="../state_session/Session-class.html">Session</a></span> <span class="parameter-name">session</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../models_app_user/AppUser-class.html">AppUser</a></span>&gt;</span></span>&gt;</span></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Todos los alumnos que puede ver quien ha entrado:
+  
+
+</dd>
+
+          <dt id="loadAllTeachers" class="callable">
+  <span class="name"><a href="../utils_class_utils/loadAllTeachers.html">loadAllTeachers</a></span><span class="signature">(<wbr><span class="parameter" id="loadAllTeachers-param-session"><span class="type-annotation"><a href="../state_session/Session-class.html">Session</a></span> <span class="parameter-name">session</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../models_app_user/AppUser-class.html">AppUser</a></span>&gt;</span></span>&gt;</span></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Todos los profesores (solo disponible para el admin con GET /users).
+Salen ordenados por nombre de usuario.
+  
+
+</dd>
+
+          <dt id="runBatch" class="callable">
+  <span class="name"><a href="../utils_class_utils/runBatch.html">runBatch</a></span><span class="signature">&lt;<wbr><span class="type-parameter">T</span>&gt;</span><span class="signature">(<wbr><span class="parameter" id="runBatch-param-items"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter">T</span>&gt;</span></span> <span class="parameter-name">items</span>, </span><span class="parameter" id="runBatch-param-task"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter">void</span>&gt;</span></span> <span class="parameter-name">task</span>(<span class="parameter" id="param-item"><span class="type-annotation">T</span> <span class="parameter-name">item</span></span>), {</span><span class="parameter" id="runBatch-param-limit"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a></span> <span class="parameter-name">limit</span> = <span class="default-value">5</span></span>})
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="../utils_class_utils/BatchResult-class.html">BatchResult</a><span class="signature">&lt;<wbr><span class="type-parameter">T</span>&gt;</span></span>&gt;</span></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Ejecuta <code>task</code> para cada elemento, de <code>limit</code> en <code>limit</code> a la vez (para no
+lanzar 30 peticiones de golpe). Si una falla, las demás siguen: al final
+se devuelve quién ha ido bien y quién no, para poder reintentar solo a los
+que fallaron.
+  
+
+</dd>
+
+      </dl>
+    </section>
+
+
+  </div> <!-- /.main-content -->
+  <div id="dartdoc-sidebar-left" class="sidebar sidebar-offcanvas-left">
+    <!-- The search input and breadcrumbs below are only responsively visible at low resolutions. -->
+<header id="header-search-sidebar" class="hidden-l">
+  <form class="search-sidebar" role="search">
+    <input type="text" id="search-sidebar" autocomplete="off" disabled class="form-control typeahead" placeholder="Loading search...">
+  </form>
+</header>
+<ol class="breadcrumbs gt-separated dark hidden-l" id="sidebar-nav">
+    <li><a href="../index.html">mai</a></li>
+    <li class="self-crumb">utils/class_utils.dart</li>
+</ol>
+
+    <h5><span class="package-name">mai</span> <span class="package-kind">package</span></h5>
+    <ol>
+      <li class="section-title">Libraries</li>
+      <li><a href="../api_api_client/">api/api_client</a></li>
+      <li><a href="../main/">main</a></li>
+      <li><a href="../models_accessibility_personalization_options/">models/accessibility_personalization_options</a></li>
+      <li><a href="../models_activity/">models/activity</a></li>
+      <li><a href="../models_app_user/">models/app_user</a></li>
+      <li><a href="../models_plan_b/">models/plan_b</a></li>
+      <li><a href="../router/">router</a></li>
+      <li><a href="../screens_activities_screen/">screens/activities_screen</a></li>
+      <li><a href="../screens_activity_form_screen/">screens/activity_form_screen</a></li>
+      <li><a href="../screens_admin_dining_annotations_screen/">screens/admin_dining_annotations_screen</a></li>
+      <li><a href="../screens_admin_menu_delivery_screen/">screens/admin_menu_delivery_screen</a></li>
+      <li><a href="../screens_agenda_screen/">screens/agenda_screen</a></li>
+      <li><a href="../screens_assign_center_tasks_screen/">screens/assign_center_tasks_screen</a></li>
+      <li><a href="../screens_center_task_schedule_screen/">screens/center_task_schedule_screen</a></li>
+      <li><a href="../screens_center_tasks_screen/">screens/center_tasks_screen</a></li>
+      <li><a href="../screens_class_screen/">screens/class_screen</a></li>
+      <li><a href="../screens_completed_activities_screen/">screens/completed_activities_screen</a></li>
+      <li><a href="../screens_dining_room_classes_screen/">screens/dining_room_classes_screen</a></li>
+      <li><a href="../screens_dining_room_students_screen/">screens/dining_room_students_screen</a></li>
+      <li><a href="../screens_login_pictograms_screen/">screens/login_pictograms_screen</a></li>
+      <li><a href="../screens_login_staff_screen/">screens/login_staff_screen</a></li>
+      <li><a href="../screens_login_student_screen/">screens/login_student_screen</a></li>
+      <li><a href="../screens_login_username_screen/">screens/login_username_screen</a></li>
+      <li><a href="../screens_menu_delivery_classes_screen/">screens/menu_delivery_classes_screen</a></li>
+      <li><a href="../screens_menu_delivery_students_screen/">screens/menu_delivery_students_screen</a></li>
+      <li><a href="../screens_menu_types_screen/">screens/menu_types_screen</a></li>
+      <li><a href="../screens_plan_b_form_screen/">screens/plan_b_form_screen</a></li>
+      <li><a href="../screens_plan_b_screen/">screens/plan_b_screen</a></li>
+      <li><a href="../screens_plan_b_view_screen/">screens/plan_b_view_screen</a></li>
+      <li><a href="../screens_student_accessibility_screen/">screens/student_accessibility_screen</a></li>
+      <li><a href="../screens_student_home_screen/">screens/student_home_screen</a></li>
+      <li><a href="../screens_student_personalization_screen/">screens/student_personalization_screen</a></li>
+      <li><a href="../screens_student_settings_screen/">screens/student_settings_screen</a></li>
+      <li><a href="../screens_student_tutors_screen/">screens/student_tutors_screen</a></li>
+      <li><a href="../screens_teacher_class_screen/">screens/teacher_class_screen</a></li>
+      <li><a href="../screens_tutor_home_screen/">screens/tutor_home_screen</a></li>
+      <li><a href="../screens_ui_pictos_preview_screen/">screens/ui_pictos_preview_screen</a></li>
+      <li><a href="../screens_user_edit_screen/">screens/user_edit_screen</a></li>
+      <li><a href="../screens_user_form_screen/">screens/user_form_screen</a></li>
+      <li><a href="../screens_users_list_screen/">screens/users_list_screen</a></li>
+      <li><a href="../screens_welcome_screen/">screens/welcome_screen</a></li>
+      <li><a href="../state_session/">state/session</a></li>
+      <li><a href="../theme_app_themes/">theme/app_themes</a></li>
+      <li><a href="../theme_theme_controller/">theme/theme_controller</a></li>
+      <li><a href="../utils_class_utils/">utils/class_utils</a></li>
+      <li><a href="../utils_picto_tts/">utils/picto_tts</a></li>
+      <li><a href="../widgets_back_button/">widgets/back_button</a></li>
+      <li><a href="../widgets_complete_activity_dialogs/">widgets/complete_activity_dialogs</a></li>
+      <li><a href="../widgets_discard_activity_dialogs/">widgets/discard_activity_dialogs</a></li>
+      <li><a href="../widgets_login_pictos/">widgets/login_pictos</a></li>
+      <li><a href="../widgets_logout_button/">widgets/logout_button</a></li>
+      <li><a href="../widgets_mascot/">widgets/mascot</a></li>
+      <li><a href="../widgets_student_shell/">widgets/student_shell</a></li>
+      <li><a href="../widgets_task_pictos/">widgets/task_pictos</a></li>
+      <li><a href="../widgets_ui_pictos/">widgets/ui_pictos</a></li>
+</ol>
+
+  </div>
+  <div id="dartdoc-sidebar-right" class="sidebar sidebar-offcanvas-right">
+    <h5>class_utils library</h5>
+  </div><!--/sidebar-offcanvas-right-->
+</main>
+<footer>
+  <span class="no-break">
+    mai
+      1.0.0+1
+  </span>
+  
+</footer>
+
+
+<script src="../static-assets/highlight.pack.js?v1"></script>
+<script src="../static-assets/docs.dart.js"></script>
+
+</body>
+</html>
+
