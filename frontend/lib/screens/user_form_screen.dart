@@ -20,6 +20,7 @@ import '../models/app_user.dart';
 import '../state/session.dart';
 import '../widgets/back_button.dart';
 import '../widgets/login_pictos.dart';
+import '../utils/class_utils.dart';
 import 'student_accessibility_screen.dart';
 
 // Cómo va a entrar el alumno que crea el profesor.
@@ -81,13 +82,17 @@ class _UserFormScreenState extends State<UserFormScreen> {
   String? _error;
 
   // La clase solo se pide a alumnos y profesores.
-  bool get _asksClass => _role == UserRole.student || _role == UserRole.teacher;
+  // Solo la administradora puede crear clases y apuntar a gente en ellas.
+  bool get _asksClass =>
+      !widget.studentOnly &&
+      (_role == UserRole.student || _role == UserRole.teacher);
 
   // Los alumnos pasan por la pantalla de accesibilidad antes de crearse.
   bool get _isStudent => _role == UserRole.student;
 
   // true si el profesor ha elegido crear la cuenta con pictogramas.
-  bool get _usesPictos => widget.studentOnly && _mode == _CredentialMode.pictos;
+  // Lo pueden elegir el profesor y la administradora, solo para alumnos.
+  bool get _usesPictos => _isStudent && _mode == _CredentialMode.pictos;
 
   // La pregunta inicial y la creación con pictogramas van centradas (es para
   // tablet). La creación con texto y la de la administradora, a la izquierda.
@@ -159,6 +164,57 @@ class _UserFormScreenState extends State<UserFormScreen> {
     );
   }
 
+  // Apunta al usuario recién creado en la clase escrita, creando la clase si
+  // no existe. La cuenta ya está creada, así que un fallo aquí no lanza error:
+  // devuelve el aviso que hay que enseñar (null si todo ha ido bien).
+  Future<String?> _assignClass(ApiClient api, String username) async {
+    final name = _asksClass ? _className.text.trim() : '';
+    if (name.isEmpty) return null;
+
+    try {
+      Future<int?> findClass() async {
+        for (final c in await api.getClasses()) {
+          if (classKey(c['nombre'] as String) == classKey(name)) {
+            return (c['id'] as num).toInt();
+          }
+        }
+        return null;
+      }
+
+      var classId = await findClass();
+      if (classId == null) {
+        await api.createClass(name);
+        classId = await findClass();
+      }
+
+      // POST /users no se lee: el id se busca por el nombre de usuario.
+      final users = await api.getUsers(username: username);
+      final user = users.firstWhere(
+        (u) =>
+            (u['username'] as String).toLowerCase() == username.toLowerCase(),
+      );
+      await api.addUserToClass(user['id'] as String, classId!);
+      return null;
+    } catch (e) {
+      debugPrint('No he podido asignar la clase: $e');
+      return 'La cuenta se ha creado, pero no se ha podido añadir a la clase '
+          '"$name". Añádela desde el apartado de clases.';
+    }
+  }
+
+  Future<void> _showClassWarning(String message) => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Entendido'),
+        ),
+      ],
+    ),
+  );
+
   // Alumnos: valida esta pantalla y pasa a la de opciones de accesibilidad,
   // donde se crea la cuenta. Si allí se crea, se cierra esta también.
   Future<void> _next() async {
@@ -207,6 +263,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
     // aquí y las opciones de accesibilidad que se elijan allí.
     final api = session.api;
     final password = _passwordValue;
+    String? classWarning;
 
     final created = await context.push<bool>(
       widget.studentOnly
@@ -223,6 +280,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
               role: UserRole.student.apiName,
               accessibilityOptions: options,
             );
+            classWarning = await _assignClass(api, username);
           } on ApiException catch (e) {
             // 409 y 400 se arreglan en la primera pantalla: se avisa de ello.
             if (e.statusCode == 409) {
@@ -248,7 +306,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
       ),
     );
     // Si la cuenta se creó, volvemos al listado avisando de ello.
-    if (created == true && mounted) context.pop(true);
+    if (created != true || !mounted) return;
+    if (classWarning != null) await _showClassWarning(classWarning!);
+    if (mounted) context.pop(true);
   }
 
   // Resto de roles: valida el formulario y crea el usuario con POST /users.
@@ -281,6 +341,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
         password: _passwordValue,
         role: _role!.apiName,
       );
+      final classWarning = await _assignClass(api, username);
+      if (!mounted) return;
+      if (classWarning != null) await _showClassWarning(classWarning);
       if (!mounted) return;
       // Volvemos al listado avisando de que se ha creado.
       context.pop(true);
@@ -356,6 +419,11 @@ class _UserFormScreenState extends State<UserFormScreen> {
                         if (!widget.studentOnly) ...[
                           _buildRoleField(),
                           const SizedBox(height: 16),
+                          // Administradora con un alumno: cómo va a entrar.
+                          if (_isStudent) ...[
+                            _buildModeSelector(theme),
+                            const SizedBox(height: 16),
+                          ],
                         ],
 
                         // Con pictogramas: un solo pictograma (usuario y
@@ -476,6 +544,39 @@ class _UserFormScreenState extends State<UserFormScreen> {
     ];
   }
 
+  // Administradora: texto (por defecto) o pictograma.
+  Widget _buildModeSelector(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('¿Cómo va a entrar el alumno?', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<_CredentialMode>(
+          segments: const [
+            ButtonSegment(
+              value: _CredentialMode.text,
+              icon: Icon(Icons.keyboard),
+              label: Text('Con texto'),
+            ),
+            ButtonSegment(
+              value: _CredentialMode.pictos,
+              icon: Icon(Icons.image),
+              label: Text('Con pictograma'),
+            ),
+          ],
+          selected: {_mode ?? _CredentialMode.text},
+          style: SegmentedButton.styleFrom(minimumSize: const Size(0, 56)),
+          onSelectionChanged: _saving
+              ? null
+              : (selection) => setState(() {
+                  _mode = selection.first;
+                  _error = null;
+                }),
+        ),
+      ],
+    );
+  }
+
   // Desplegable de rol.
   Widget _buildRoleField() {
     return DropdownButtonFormField<UserRole>(
@@ -523,11 +624,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
     );
   }
 
-  // Clase: opcional para alumnos y para profesores.
-  // OJO: la API actual ya no admite `class` al crear un usuario (solo al
-  // editarlo), así que lo que se escriba aquí NO se envía.
-  // TODO: decidir qué es `class` (la tabla Clase está vacía y el listado
-  //  mostrará "ninguna" aunque se rellene) y si este campo se queda.
+  // Clase: opcional para alumnos y profesores. Si no existe, se crea (ver
+  // _assignClass).
   Widget _buildClassField() {
     return TextFormField(
       controller: _className,

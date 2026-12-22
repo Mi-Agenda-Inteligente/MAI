@@ -245,9 +245,13 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           builder: (context, screen) {
             final sideSpace = (screen.maxWidth - _contentMaxWidth) / 2;
             final roomy = sideSpace >= 120;
-            final cornerSize = (sideSpace - 8).clamp(120.0, 180.0).toDouble();
+            final cornerSize = (sideSpace - 8).clamp(120.0, 220.0).toDouble();
             // Con poca altura, la cabecera se encoge para dejar sitio.
             final short = screen.maxHeight < 800;
+            // En vertical se recortan márgenes para ensanchar las tarjetas.
+            final portrait = screen.maxHeight > screen.maxWidth;
+            final side = portrait ? 12.0 : 32.0;
+            final smallHeader = short || (portrait && screen.maxWidth < 600);
 
             return Stack(
               children: [
@@ -259,31 +263,47 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                     ),
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
-                        32,
+                        side,
                         short ? 8 : 16,
-                        32,
+                        side,
                         short ? 12 : 32,
                       ),
                       child: Column(
                         children: [
-                          if (!roomy) ...[
+                          // En vertical la mascota va encima del título; en
+                          // horizontal, a su lado, para no quitar alto a las
+                          // tarjetas.
+                          if (!roomy && portrait) ...[
                             Align(
                               alignment: Alignment.centerRight,
-                              child: Pet(size: short ? 72 : 120),
+                              child: Pet(size: smallHeader ? 110 : 160),
                             ),
                             const SizedBox(height: 8),
                           ],
-                          Semantics(
-                            header: true,
-                            child: PictoLabel(
-                              picto: UiPictos.activity,
-                              text: 'Estas son tus próximas actividades:',
-                              style: short ? text.titleLarge : text.headlineMedium,
-                              textAlign: TextAlign.center,
-                              pictoSize: short ? 36 : 56,
-                              direction: Axis.vertical,
-                              gap: 8,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Semantics(
+                                  header: true,
+                                  child: PictoLabel(
+                                    picto: UiPictos.activity,
+                                    text:
+                                        'Estas son tus próximas actividades:',
+                                    style: smallHeader
+                                        ? text.titleLarge
+                                        : text.headlineMedium,
+                                    textAlign: TextAlign.center,
+                                    pictoSize: smallHeader ? 36 : 56,
+                                    direction: Axis.vertical,
+                                    gap: 8,
+                                  ),
+                                ),
+                              ),
+                              if (!roomy && !portrait) ...[
+                                const SizedBox(width: 12),
+                                Pet(size: short ? 130 : 160),
+                              ],
+                            ],
                           ),
                           SizedBox(height: short ? 8 : 24),
                           Expanded(child: _buildBubble()),
@@ -324,7 +344,11 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               width: constraints.maxWidth,
               // Ocupa todo el alto libre y reparte en él las tareas.
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(
+                MediaQuery.orientationOf(context) == Orientation.portrait
+                    ? 10
+                    : 20,
+              ),
               decoration: BoxDecoration(
                 color: scheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(32),
@@ -517,17 +541,11 @@ class _UpcomingItem extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!dense) ...[
-            timeChip,
-            const SizedBox(height: 12),
-          ],
           Container(
             width: double.infinity,
-            padding: EdgeInsets.fromLTRB(
-              16,
-              dense ? 18 : 24,
-              28,
-              dense ? 18 : 24,
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: dense ? 12 : 20,
             ),
             decoration: BoxDecoration(
               color: isCenterTask ? const Color(0xFFFFE082) : scheme.surface,
@@ -545,9 +563,10 @@ class _UpcomingItem extends StatelessWidget {
             // y botones, cada uno en su línea.
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // Solo se apila en anchos de móvil: en fila ocupa mucho menos.
-                final compact = constraints.maxWidth < 360;
-                final hasLead = hasPicto || needsDefaultPicto;
+                // En vertical (o con poco ancho) se apila todo.
+                final stacked = constraints.maxWidth < 480 ||
+                    MediaQuery.orientationOf(context) == Orientation.portrait;
+                final pictoSize = dense ? 60.0 : 72.0;
                 final hasTitleArea =
                     hasText || needsTextFallback || isClassTask;
 
@@ -555,20 +574,18 @@ class _UpcomingItem extends StatelessWidget {
                 final Widget? lead = hasPicto
                     ? ExcludeSemantics(
                   child: Wrap(
-                    alignment: compact
-                        ? WrapAlignment.center
-                        : WrapAlignment.start,
+                    alignment: WrapAlignment.center,
                     spacing: 12,
                     runSpacing: 12,
                     children: [
                       for (final id in activity.titlePictos)
                         SizedBox(
-                          width: 72,
-                          height: 72,
+                          width: pictoSize,
+                          height: pictoSize,
                           child: Image.network(
                             TaskPicto.urlFor(id),
-                            width: 72,
-                            height: 72,
+                            width: pictoSize,
+                            height: pictoSize,
                             fit: BoxFit.contain,
                           ),
                         ),
@@ -576,8 +593,8 @@ class _UpcomingItem extends StatelessWidget {
                   ),
                 )
                     : (needsDefaultPicto
-                    ? const ExcludeSemantics(
-                  child: TaskPictoImage(UiPictos.activity, size: 72),
+                    ? ExcludeSemantics(
+                  child: TaskPictoImage(UiPictos.activity, size: pictoSize),
                 )
                     : null);
 
@@ -597,7 +614,7 @@ class _UpcomingItem extends StatelessWidget {
                           hasText ? activity.title : 'Actividad',
                           textAlign: TextAlign.center,
                           style: text.headlineSmall,
-                          maxLines: dense ? 2 : 3,
+                          maxLines: 4,
                         ),
                       if (isClassTask)
                         Container(
@@ -701,88 +718,62 @@ class _UpcomingItem extends StatelessWidget {
                     ),
                 ];
 
-                if (dense) {
-                  final small = lead == null
-                      ? null
-                      : SizedBox(
-                          width: 72,
-                          height: 60,
-                          child: FittedBox(child: lead),
-                        );
-                  final buttons = Wrap(spacing: 8, runSpacing: 12, children: actions);
+                // La hora y, debajo, el pictograma. FittedBox los encoge si
+                // no caben, en vez de desbordar.
+                final timeAndPicto = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(fit: BoxFit.scaleDown, child: timeChip),
+                    if (lead != null) ...[const SizedBox(height: 8), lead],
+                  ],
+                );
 
-                  // Ancho suficiente: todo en una sola línea.
-                  if (constraints.maxWidth >= 360) {
-                    return Row(
-                      children: [
-                        timeChip,
-                        const SizedBox(width: 8),
-                        if (small != null) small,
-                        const SizedBox(width: 8),
-                        Expanded(child: titleArea ?? const SizedBox()),
-                        const SizedBox(width: 8),
-                        buttons,
-                      ],
-                    );
-                  }
-                  // Móvil: hora y pictograma a la izquierda; título y
-                  // botones a la derecha.
-                  return Row(
-                    children: [
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [timeChip, if (small != null) small],
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (titleArea != null) titleArea,
-                            buttons,
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                }
+                // Los botones pasan de línea si no caben juntos.
+                final buttons = Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final action in actions)
+                      FittedBox(fit: BoxFit.scaleDown, child: action),
+                  ],
+                );
 
-                if (compact) {
-                  // Móvil: todo apilado, cada parte con todo el ancho.
+                if (stacked) {
                   return Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (lead != null) lead,
-                      if (lead != null && titleArea != null)
-                        const SizedBox(height: 12),
-                      if (titleArea != null) titleArea,
+                      timeAndPicto,
+                      if (titleArea != null) ...[
+                        const SizedBox(height: 8),
+                        titleArea,
+                      ],
                       if (actions.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: actions,
-                        ),
+                        const SizedBox(height: 12),
+                        buttons,
                       ],
                     ],
                   );
                 }
 
-                // Pantalla ancha: todo en una fila. El Flexible va
-                // directamente dentro del Row (si lo envuelve otro widget,
-                // deja de funcionar y los pictogramas se comen el ancho).
+                // Horizontal: hora y pictograma, título y botones.
                 return Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    if (lead != null) Flexible(flex: 1, child: lead),
-                    if (hasLead && titleArea != null) const SizedBox(width: 16),
-                    if (titleArea != null)
-                      Expanded(flex: hasLead ? 2 : 1, child: titleArea),
-                    for (final action in actions) ...[
-                      const SizedBox(width: 12),
-                      action,
-                    ],
+                    SizedBox(
+                      width: constraints.maxWidth * 0.27,
+                      child: timeAndPicto,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: titleArea ?? const SizedBox()),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.33,
+                      ),
+                      child: buttons,
+                    ),
                   ],
                 );
               },

@@ -1,16 +1,3 @@
-// ╔══════════════════════════════════════════════════════════════════╗
-// ║                                                                  ║
-// ║               P R O V I S I O N A L                              ║
-// ║                                                                  ║
-// ║   Esta pantalla NO está prototipada ni diseñada.                 ║
-// ║   Es solo un marcador de sitio para que el router tenga          ║
-// ║   un destino válido cuando entra un tutor (profesor/familiar).   ║
-// ║                                                                  ║
-// ║   TODO: sustituir por el diseño real cuando el grupo lo defina   ║
-// ║         y la API tenga un endpoint de "mis alumnos".             ║
-// ║                                                                  ║
-// ╚══════════════════════════════════════════════════════════════════╝
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -95,9 +82,17 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+              // Rectángulo pálido que engloba el formulario.
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer.withAlpha(100),
+                  borderRadius: BorderRadius.circular(32),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                   Semantics(
                     header: true,
                     child: Text(
@@ -115,6 +110,11 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
                     controller: _username,
                     style: theme.textTheme.titleLarge,
                     textInputAction: TextInputAction.next,
+                    // Casillas claras, para que destaquen sobre el rectángulo.
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: theme.colorScheme.surface,
+                    ),
                   ),
                   const SizedBox(height: 24),
 
@@ -128,6 +128,8 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _enter(),
                     decoration: InputDecoration(
+                      filled: true,
+                      fillColor: theme.colorScheme.surface,
                       suffixIcon: IconButton(
                         tooltip: _hidePassword
                             ? 'Mostrar contraseña'
@@ -171,6 +173,7 @@ class _LoginUsernameScreenState extends State<LoginUsernameScreen> {
                         : const Text('Entrar'),
                   ),
                 ],
+                ),
               ),
             ),
           ),

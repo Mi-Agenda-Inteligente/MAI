@@ -1,16 +1,3 @@
-// ╔══════════════════════════════════════════════════════════════════╗
-// ║                                                                  ║
-// ║               P R O V I S I O N A L                              ║
-// ║                                                                  ║
-// ║   Esta pantalla NO está prototipada ni diseñada.                 ║
-// ║   Es solo un marcador de sitio para que el router tenga          ║
-// ║   un destino válido cuando entra un tutor (profesor/familiar).   ║
-// ║                                                                  ║
-// ║   TODO: sustituir por el diseño real cuando el grupo lo defina   ║
-// ║         y la API tenga un endpoint de "mis alumnos".             ║
-// ║                                                                  ║
-// ╚══════════════════════════════════════════════════════════════════╝
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -203,7 +190,6 @@ class _LoginPictogramsScreenState extends State<LoginPictogramsScreen> {
                       value: _current,
                       onChanged: _onChanged,
                       enabled: !_loading,
-                      textLabel: _step == 0 ? 'Usuario' : null,
                       // Paso 2: solo queda activo el pictograma elegido como
                       // usuario; el resto salen en gris.
                       onlyIndex: _step == 1 && _chosen[0].isNotEmpty

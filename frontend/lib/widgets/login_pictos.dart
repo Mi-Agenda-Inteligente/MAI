@@ -903,13 +903,18 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: scheme.outline, width: 2),
       ),
-      child: Column(
-        mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          tabs,
-          Container(height: 2, color: scheme.outline),
-          if (bounded) Expanded(child: body) else body,
-        ],
+      // Se recorta también por dentro del borde: si no, la esquina de la
+      // pestaña elegida se pinta encima del borde redondeado.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Column(
+          mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            tabs,
+            Container(height: 2, color: scheme.outline),
+            if (bounded) Expanded(child: body) else body,
+          ],
+        ),
       ),
     );
 
@@ -1215,13 +1220,15 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
     final picto = i < widget.value.length ? loginPictos[widget.value[i]] : null;
 
     return Semantics(
+      // El lector de pantalla anuncia el pictograma al elegirlo.
+      liveRegion: true,
       label: picto == null
           ? 'Pictograma ${i + 1}: vacío'
           : 'Pictograma ${i + 1}: ${picto.label}',
       excludeSemantics: true,
       child: Container(
-        width: _short ? 56 : 80,
-        height: _short ? 56 : 80,
+        width: _short ? 80 : 120,
+        height: _short ? 72 : 112,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: scheme.primaryContainer.withAlpha(140),
@@ -1237,10 +1244,10 @@ class _PictoSequencePickerState extends State<PictoSequencePicker> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      LoginPictoImage(picto, size: 36),
+                      LoginPictoImage(picto, size: _short ? 44 : 72),
                       Text(
                         picto.label,
-                        style: Theme.of(context).textTheme.labelMedium,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ],
                   ),
