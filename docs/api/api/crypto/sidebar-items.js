@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["CryptoError"],"fn":["decrypt","encrypt"],"struct":["EncryptionKey"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["create_admin_activity","list_admin_activities","router"]};

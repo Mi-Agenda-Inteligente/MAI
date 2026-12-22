@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["router"],"mod":["comedor","dto","handlers","menu","planb","types"]};

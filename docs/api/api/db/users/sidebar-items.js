@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["AdminDbError","DeleteUserError","UpdateRoleError"],"fn":["create_user","create_user_with_options","delete_user","get_user","get_users","update_password","update_role","update_user","update_user_with_options"],"struct":["NewUserWithOptions","UserDetailRecord","UserRecord"]};

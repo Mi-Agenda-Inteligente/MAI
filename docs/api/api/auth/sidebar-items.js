@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["add_security_scheme","router"],"mod":["backend","dto","entity","handlers","password"]};

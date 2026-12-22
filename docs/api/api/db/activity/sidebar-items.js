@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["ActivityDbError"],"fn":["create","create_for_class","create_unassigned","delete","delete_for_class","get","get_for_class","list","list_all","list_for_class","set_completion","student_has_activity_type","update","update_for_class"],"mod":["types"]};

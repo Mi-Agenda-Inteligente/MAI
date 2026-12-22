@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["list_delivered_menus","router","set_delivered_menu"]};

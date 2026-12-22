@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["MenuTypeDbError"],"fn":["create_menu_type","delete_menu_type","get_menu_type","list_menu_types","rename_menu_type"],"struct":["MenuTypeRecord"]};

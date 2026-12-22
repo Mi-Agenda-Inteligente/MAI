@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["StudentMenuDbError"],"fn":["assign_student_menu","list_student_menus"],"mod":["types"],"struct":["StudentMenuRecord"]};

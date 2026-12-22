@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"struct":["ChangePasswordRequest","ChangeRoleRequest","GetUserResponse","GetUsersQuery","GetUsersResponse","NewUserRequest","UpdateUserRequest"]};

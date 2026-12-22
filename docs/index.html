@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAI — Documentación</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      max-width: 40rem;
+      margin: 4rem auto;
+      padding: 0 1.5rem;
+      line-height: 1.6;
+    }
+    h1 { margin-bottom: 1.5rem; }
+    ul { list-style: none; padding: 0; display: grid; gap: 1rem; }
+    a {
+      display: block;
+      padding: 1rem 1.25rem;
+      border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+      border-radius: 0.5rem;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    a:hover, a:focus-visible {
+      border-color: currentColor;
+      background-color: color-mix(in srgb, currentColor 6%, transparent);
+    }
+    .title { font-weight: 600; }
+    .desc { font-size: 0.9rem; opacity: 0.75; }
+  </style>
+</head>
+<body>
+  <h1>Documentación de MAI</h1>
+  <ul>
+    <li>
+      <a href="api/api/index.html">
+        <span class="title">API (Rust)</span>
+        <span class="desc">Documentación generada con rustdoc.</span>
+      </a>
+    </li>
+    <li>
+      <a href="frontend/index.html">
+        <span class="title">Frontend (Flutter)</span>
+        <span class="desc">Documentación generada con dartdoc.</span>
+      </a>
+    </li>
+  </ul>
+</body>
+</html>

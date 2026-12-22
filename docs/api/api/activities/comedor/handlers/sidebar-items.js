@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["assign_student_menu","list_student_menus","router"]};

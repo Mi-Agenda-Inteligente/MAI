@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["assign_alum","get_alum","router"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["create_menu_type","delete_menu_type","list_menu_types","router","update_menu_type"]};

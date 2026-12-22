@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["AlumDbError"],"fn":["assign_student","get_accessibility_options","get_students","has_independence","is_tutor_of","set_accessibility_options"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["AuthDbError"],"fn":["find_by_id","find_by_username","has_role"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["create_activity","delete_activity","get_activities","get_activity","router","set_activity_completion","update_activity"]};

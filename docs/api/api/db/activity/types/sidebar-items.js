@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["ActivityTypeDbError"],"fn":["create_activity_type","delete_activity_type","get_activity_type","list_activity_types","rename_activity_type"],"struct":["ActivityTypeRecord"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["create_plan_b","delete_plan_b","get_plan_b","list_plan_b","router","update_plan_b"],"struct":["PlanBRequest","PlanBResponse"]};

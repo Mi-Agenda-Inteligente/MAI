@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["PlanBDbError"],"fn":["create","delete","get","get_by_id","list","update"]};

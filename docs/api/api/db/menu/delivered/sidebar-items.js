@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["DeliveredMenuDbError"],"fn":["list_delivered_menus","set_delivered_menu"],"struct":["DeliveredMenuRecord"]};

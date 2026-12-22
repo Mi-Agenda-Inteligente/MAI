@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["DbError"],"fn":["backup_database","connect","database_path","regenerate_database"],"mod":["activity","alum","auth","classes","comedor","menu","planb","users"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["add_user_to_class","add_user_to_classes","change_password","change_role","create_user","delete_user","get_user","get_users","remove_user_from_all_classes","remove_user_from_class","router","update_user"]};

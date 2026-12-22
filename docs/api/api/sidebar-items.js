@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["BuildError"],"fn":["build_app","build_app_with_key","openapi"],"mod":["activities","alum","auth","classes","crypto","db","startup","users"],"struct":["AppState"]};
