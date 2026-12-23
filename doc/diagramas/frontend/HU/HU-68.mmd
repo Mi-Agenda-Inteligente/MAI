@@ -1,0 +1,19 @@
+sequenceDiagram
+    title "HU-68: Mascota bonita de la agenda"
+    actor A as Alumno
+    participant AS as AgendaScreen
+    participant P as Pet (mascot)
+    participant LS as StudentHomeScreen
+    participant WS as WelcomeScreen
+    participant LSS as LoginStudentScreen
+
+    A->>AS: abre la agenda
+    AS->>P: muestra mascota (Pet)
+    Note over AS,P: La mascota no bloquea ninguna información<br/>de la agenda.
+    A->>P: interactúa con la mascota (gesto)
+    P->>P: ejecuta gesto correspondiente
+    A->>AS: visualiza actividades normalmente
+    AS->>LS: mascota también en inicio del alumno
+    LS->>P: muestra mascota
+    LSS->>P: mascota en el login del alumno
+    WS->>P: WelcomeScreen muestra mascota con autoPlay

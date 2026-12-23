@@ -20,6 +20,7 @@ classDiagram
         +_filtered
         +initState()
         +dispose()
+        +_openMenuTypes()
         +_openCenterTasks()
         +_openClasses()
         +_load()
@@ -49,6 +50,15 @@ classDiagram
         +classes
         +roleLabel
         +filterKeys
+    }
+
+    class Session {
+        +user
+        +logout()
+    }
+
+    class MenuTypesScreen {
+        +createState()
     }
 
     class CenterTasksScreen {
@@ -90,6 +100,8 @@ classDiagram
     _UsersListScreenState *-- _UserCard : tarjetas
     _UserCard ..> ActivitiesScreen : /admin/users/{id}/activities
     _UserCard ..> StudentTutorsScreen : /admin/users/{id}/tutors
+    _UsersListScreenState ..> Session : user / logout
+    _UsersListScreenState ..> MenuTypesScreen : _openMenuTypes
     _UsersListScreenState ..> CenterTasksScreen : push
     _UsersListScreenState ..> ClassesScreen : push
     _UsersListScreenState ..> UserFormScreen : /admin/users/new

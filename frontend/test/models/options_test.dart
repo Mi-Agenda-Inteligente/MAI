@@ -13,7 +13,7 @@ void main() {
     test('labelFor usa el tipo indicado', () {
       expect(
         AccessibilityValue.empty.labelFor(AccessibilityKind.ability),
-        'Vacío',
+        'Elegir...',
       );
       expect(
         AccessibilityValue.yes.labelFor(AccessibilityKind.ability),

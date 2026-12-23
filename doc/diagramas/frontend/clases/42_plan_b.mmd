@@ -1,0 +1,87 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class PlanB {
+        +id
+        +nombre
+        +descripcion
+        +pictogramas
+        +fromJson(json)
+    }
+
+    class PlanBScreen {
+        +createState()
+    }
+
+    class _PlanBScreenState {
+        -_plans
+        -_loading
+        -_error
+        -_deletingId
+        +initState()
+        +_load()
+        +_openForm(plan?)
+        +_delete(plan)
+        +_showMessage(message, error?)
+        +build()
+        +_buildContent()
+    }
+
+    class _PlanBCard {
+        +plan
+        +busy
+        +onEdit
+        +onDelete
+        +build()
+    }
+
+    class PlanBFormArgs {
+        +plan
+    }
+
+    class PlanBFormScreen {
+        +plan
+        +createState()
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +getPlansB()
+        +deletePlanB(id)
+    }
+
+    class Picto {
+        +id
+        +fromId(id)
+    }
+
+    class PictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    PlanBScreen ..> _PlanBScreenState : createState
+    _PlanBScreenState o-- PlanB : _plans
+    _PlanBScreenState *-- _PlanBCard : tarjetas
+    _PlanBScreenState *-- AppBackButton
+    _PlanBScreenState ..> Session : api / logout
+    _PlanBScreenState ..> ApiClient : getPlansB / deletePlanB
+    _PlanBScreenState ..> PlanBFormArgs : _openForm
+    _PlanBScreenState ..> PlanBFormScreen : /tutor/planb/form
+    _PlanBCard --> PlanB : plan
+    _PlanBCard ..> Picto : fromId
+    _PlanBCard ..> PictoImage : pictogramas

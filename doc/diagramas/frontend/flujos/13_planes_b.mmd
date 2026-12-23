@@ -1,0 +1,86 @@
+sequenceDiagram
+    title "Flujo 13: Planes B del tutor y vista del alumno"
+    actor T as Tutor
+    actor A as Alumno
+    participant TH as TutorHomeScreen
+    participant PS as PlanBScreen
+    participant PF as PlanBFormScreen
+    participant AF as ActivityFormScreen
+    participant AC as StudentHomeScreen / ActivitiesScreen / AgendaScreen
+    participant PV as PlanBViewScreen
+    participant API as ApiClient
+    participant S as Session
+
+    rect rgb(245, 245, 255)
+        Note over T,PF: Tutor: listar, crear, editar y eliminar Planes B
+        T->>TH: pulsa "Añadir plan B" o "Mis planes B"
+        TH->>PF: context.push('/tutor/planb/form')
+        TH->>PS: context.push('/tutor/planb')
+        PS->>API: getPlansB()
+        API-->>PS: [{id, nombre, descripcion, pictogramas}]
+        PS->>PS: PlanB.fromJson y ordena por nombre
+        PS-->>T: tarjetas _PlanBCard con editar y eliminar
+        alt Error de carga
+            API-->>PS: ApiException
+            PS-->>T: _error y "Reintentar" (401 -> logout)
+        end
+
+        opt Crear o editar
+            T->>PS: pulsa "Añadir plan B" o editar
+            PS->>PF: context.push('/tutor/planb/form', extra: PlanBFormArgs(plan?))
+            PF->>PF: initState(): rellena campos si es edición
+            T->>PF: escribe nombre/descripción y elige pictogramas
+            T->>PF: pulsa "Guardar"
+            PF->>PF: _save() valida nombre no vacío
+            alt Edición
+                PF->>API: updatePlanB(id, nombre, descripcion, pictogramas)
+            else Alta
+                PF->>API: createPlanB(nombre, descripcion, pictogramas)
+            end
+            alt 2xx
+                API-->>PF: PlanBResponse
+                PF->>PF: context.pop(true)
+                PF-->>PS: recarga y muestra aviso
+            else Error
+                API-->>PF: ApiException
+                PF->>PF: _error = mensaje (401 -> logout)
+            end
+        end
+
+        opt Eliminar
+            T->>PS: pulsa eliminar en una tarjeta
+            PS-->>T: AlertDialog de confirmación
+            alt Confirma
+                PS->>API: deletePlanB(plan.id)
+                API-->>PS: 204
+                PS-->>T: aviso y recarga (_load)
+            end
+        end
+    end
+
+    rect rgb(255, 248, 240)
+        Note over T,PF: Tutor: asociar Plan B desde el formulario de actividad
+        T->>AF: abre alta/edición con _showPlanB
+        AF->>API: getPlansB()
+        API-->>AF: planes del tutor
+        T->>AF: elige Plan B o "Sin plan B" (o pulsa "Crear plan B")
+        AF->>PF: context.push('/tutor/planb/form')
+        PF-->>AF: si se creó -> _reloadPlans()
+        T->>AF: guarda actividad
+        AF->>API: createActivity/updateActivity(..., planbId: _planId)
+    end
+
+    rect rgb(240, 255, 240)
+        Note over A,PV: Alumno: ver el Plan B de una actividad
+        A->>AC: pulsa botón de Plan B en una actividad con planId
+        AC->>PV: context.push('/activities/planb/:id')
+        PV->>API: getPlanB(planId)
+        API-->>PV: {id, nombre, descripcion, pictogramas}
+        PV-->>A: pictogramas, título y descripción
+        alt Error
+            API-->>PV: ApiException
+            PV-->>A: _error (401 -> logout)
+        end
+        A->>PV: pulsa atrás
+        PV->>PV: _back(): pop o /home / /agenda
+    end

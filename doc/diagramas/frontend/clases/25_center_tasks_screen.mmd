@@ -38,6 +38,7 @@ classDiagram
         +_deleteAssignment(task, item)
         +_onOpenDiningAnnotations()
         +_onOpenMenuDelivery()
+        +_buildBottomButtons()
         +build()
     }
 
@@ -90,6 +91,16 @@ classDiagram
         +createState()
     }
 
+    class AdminDiningAnnotationsScreen {
+        +createState()
+    }
+
+    class AdminMenuDeliveryScreen {
+        +createState()
+    }
+
+
+
     class AppBackButton {
         +onPressed
         +build()
@@ -102,6 +113,8 @@ classDiagram
     _CenterTasksScreenState ..> Session : api / logout
     _CenterTasksScreenState ..> ApiClient : getUsers / getActivities / deleteActivity
     _CenterTasksScreenState ..> AssignCenterTaskStudentsScreen : _onAssign
+    _CenterTasksScreenState ..> AdminDiningAnnotationsScreen : _onOpenDiningAnnotations
+    _CenterTasksScreenState ..> AdminMenuDeliveryScreen : _onOpenMenuDelivery
     _CenterTasksScreenState *-- AppBackButton
     _CenterTaskAssignment --> AppUser : student
     _CenterTaskAssignment --> Activity : activity

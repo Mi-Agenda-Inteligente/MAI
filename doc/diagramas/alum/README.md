@@ -16,6 +16,8 @@
   `DELETE /alum/{id}/act/{idAct}`.
 - [`consultar_alumnos.mmd`](consultar_alumnos.mmd): `GET /alum`.
 - [`asignar_alumno.mmd`](asignar_alumno.mmd): `POST /alum`.
+- [`consultar_tutores.mmd`](consultar_tutores.mmd):
+  `GET /alum/{id}/tutores` (solo administradores).
 
 ## Fechas y DTOs de las actividades
 
@@ -27,8 +29,11 @@
 - `fecha_inicio` y `fecha_fin`: fecha y hora local en ISO 8601
   (`AAAA-MM-DDTHH:MM:SS`), sin zona horaria.
 - `descripcion: Option<String>`.
-- `planb_id: Option<i64>`: Plan B asociado; si no existe la API devuelve
-  `422`.
+- `planb_id: Option<i64>`: Plan B asociado. Solo un tutor puede asignar un
+  Plan B y únicamente uno de los suyos; si no existe o no le pertenece la API
+  devuelve `422`. Si el actor no es tutor, se conserva el Plan B actual de la
+  actividad al actualizar (el valor enviado se ignora) y al crear se devuelve
+  `403` si se intenta enviar uno.
 - `pictogramas: Vec<u32>` en el orden en que deben mostrarse.
 
 `ActivityResponse` añade `id` y `completa: bool`. El listado admite los
@@ -57,7 +62,15 @@ administradores.
 `StudentNotFound`, `ClassNotFound` y `ActivityNotFound` a `404`;
 `Database` e `InvalidDateTime` a `500`.
 
-Solo un administrador puede asignar alumnos a tutores mediante `POST /alum`.
+Solo un administrador puede asignar alumnos a tutores mediante `POST /alum` y
+consultar los tutores de un alumno mediante `GET /alum/{id}/tutores`.
+
+`ensure_can_assign_plan` comprueba que el actor es tutor y que el Plan B le
+pertenece cuando se asigna uno distinto del actual. Al crear una actividad,
+cualquier `planb_id` enviado por un alumno o administrador termina en `403`.
+Al actualizar, un alumno o administrador conserva el `planb_id` que ya tenía la
+actividad; un tutor puede cambiarlo por otro de los suyos (`422` si no existe o
+no es suyo).
 
 ## Cobertura de las historias
 
@@ -69,3 +82,5 @@ Solo un administrador puede asignar alumnos a tutores mediante `POST /alum`.
 | HU-50 / HU-55 | Crear o actualizar tareas; el alumno necesita independencia. |
 | HU-51 | `DELETE /alum/{id}/act/{idAct}`; el alumno necesita independencia. |
 | HU-54 | `POST /users/{id}/password`; el endpoint existe y aún no tiene pantalla Flutter. |
+| Tutores del alumno | `GET /alum/{id}/tutores` para administradores; `GET /alum` y `POST /alum` para la relación tutor-alumno. |
+| Plan B en actividades | `POST /alum/{id}/act` y `POST /alum/{id}/act/{idAct}` con `planb_id`, restringido a tutores. |

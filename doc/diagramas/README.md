@@ -59,6 +59,8 @@ repositorio.
     `DELETE /alum/{id}/act/{idAct}`.
   - [`consultar_alumnos.mmd`](alum/consultar_alumnos.mmd): `GET /alum`.
   - [`asignar_alumno.mmd`](alum/asignar_alumno.mmd): `POST /alum`.
+  - [`consultar_tutores.mmd`](alum/consultar_tutores.mmd):
+    `GET /alum/{id}/tutores`.
 
 ### Clases
 
@@ -162,7 +164,7 @@ repositorio.
   - [`29_dining_room_students_screen.mmd`](frontend/clases/29_dining_room_students_screen.mmd):
     alumnos y menús por clase del comedor.
   - [`30_menu_types_screen.mmd`](frontend/clases/30_menu_types_screen.mmd):
-    tipos de menú antes de asignar comedor.
+    gestión de tipos de menú desde administración.
   - [`31_login_pictos.mmd`](frontend/clases/31_login_pictos.mmd): login con
     pictogramas y `PictoSequencePicker`.
   - [`32_task_pictos.mmd`](frontend/clases/32_task_pictos.mmd): catálogo de
@@ -184,6 +186,26 @@ repositorio.
     modelos de opciones de accesibilidad y personalización.
   - [`41_welcome_preview.mmd`](frontend/clases/41_welcome_preview.mmd):
     `WelcomeScreen` y vista previa de bienvenida.
+  - [`42_plan_b.mmd`](frontend/clases/42_plan_b.mmd): `PlanBScreen`, `PlanB` y
+    tarjetas de planes B del tutor.
+  - [`43_plan_b_form_screen.mmd`](frontend/clases/43_plan_b_form_screen.mmd):
+    alta y edición de planes B.
+  - [`44_plan_b_view_screen.mmd`](frontend/clases/44_plan_b_view_screen.mmd):
+    vista del Plan B de una actividad para el alumno.
+  - [`45_menu_delivery_classes_screen.mmd`](frontend/clases/45_menu_delivery_classes_screen.mmd):
+    reparto de menús por clase.
+  - [`46_menu_delivery_students_screen.mmd`](frontend/clases/46_menu_delivery_students_screen.mmd):
+    alumnos y entrega de menús de una clase.
+  - [`47_admin_menu_delivery_screen.mmd`](frontend/clases/47_admin_menu_delivery_screen.mmd):
+    consulta administrativa del reparto de menús.
+  - [`48_admin_dining_annotations_screen.mmd`](frontend/clases/48_admin_dining_annotations_screen.mmd):
+    anotaciones de comedor de administración.
+  - [`49_student_settings_screen.mmd`](frontend/clases/49_student_settings_screen.mmd):
+    ajustes de personalización del alumno.
+  - [`50_faded_text.mmd`](frontend/clases/50_faded_text.mmd): `FadedText`, texto
+    con fundido para títulos largos.
+  - [`51_app_notice.mmd`](frontend/clases/51_app_notice.mmd): avisos emergentes
+    (`showAppNotice`).
 
 ### Historias de usuario (HU)
 
@@ -193,6 +215,10 @@ repositorio.
   familiar.
 - [`frontend/HU/HU-05.mmd`](frontend/HU/HU-05.mmd): adaptación familiar con
   texto y pictogramas.
+- [`frontend/HU/HU-08.mmd`](frontend/HU/HU-08.mmd): familiar asocia un plan B a
+  actividades.
+- [`frontend/HU/HU-09.mmd`](frontend/HU/HU-09.mmd): familiar hace seguimiento
+  de tareas realizadas de forma independiente.
 - [`frontend/HU/HU-15.mmd`](frontend/HU/HU-15.mmd): vuelta atrás y deshacer
   acciones.
 - [`frontend/HU/HU-18.mmd`](frontend/HU/HU-18.mmd): consulta de la secuencia
@@ -206,17 +232,27 @@ repositorio.
 - [`frontend/HU/HU-31.mmd`](frontend/HU/HU-31.mmd): personalización del alumno.
 - [`frontend/HU/HU-32.mmd`](frontend/HU/HU-32.mmd): asignación de pictogramas
   por el profesor.
+- [`frontend/HU/HU-34.mmd`](frontend/HU/HU-34.mmd): supervisión ocasional de la agenda de un
+  alumno por el profesor.
+- [`frontend/HU/HU-35.mmd`](frontend/HU/HU-35.mmd): uso móvil para gestionar perfiles y
+  supervisar al alumno.
 - [`frontend/HU/HU-36.mmd`](frontend/HU/HU-36.mmd): edición de accesibilidad y
   personalización de un alumno por su profesor.
 - [`frontend/HU/HU-38.mmd`](frontend/HU/HU-38.mmd): gestión de tutores de un
   alumno.
 - [`frontend/HU/HU-40.mmd`](frontend/HU/HU-40.mmd): edición de un usuario por
   la administradora.
+- [`frontend/HU/HU-41.mmd`](frontend/HU/HU-41.mmd): asignación de alumnos a una clase.
+- [`frontend/HU/HU-42.mmd`](frontend/HU/HU-42.mmd): asignación de profesores a una clase.
 - [`frontend/HU/HU-43.mmd`](frontend/HU/HU-43.mmd): eliminar usuarios.
 - [`frontend/HU/HU-44.mmd`](frontend/HU/HU-44.mmd): modificación de datos de
   usuario por la administradora.
+- [`frontend/HU/HU-45.mmd`](frontend/HU/HU-45.mmd): dar de baja o eliminar la
+  cuenta de un usuario.
 - [`frontend/HU/HU-47.mmd`](frontend/HU/HU-47.mmd): revisión y adaptación de
   opciones de un alumno por la administradora.
+- [`frontend/HU/HU-48.mmd`](frontend/HU/HU-48.mmd): asignación de tareas de la escuela a
+  uno o varios estudiantes.
 - [`frontend/HU/HU-50.mmd`](frontend/HU/HU-50.mmd): adaptación de tareas por el
   alumno con independencia.
 - [`frontend/HU/HU-51.mmd`](frontend/HU/HU-51.mmd): descarte confirmado de una
@@ -239,6 +275,11 @@ repositorio.
   inicio de sesión del alumno con pictogramas.
 - [`frontend/HU/HU-59.mmd`](frontend/HU/HU-59.mmd): alta de un alumno por su
   profesor con opciones de accesibilidad y personalización.
+- [`frontend/HU/HU-60.mmd`](frontend/HU/HU-60.mmd): familiar enlaza su cuenta con la del
+  niño para ver y modificar su agenda.
+- [`frontend/HU/HU-68.mmd`](frontend/HU/HU-68.mmd): mascota bonita de la agenda (Pet).
+- [`frontend/HU/HU-69.mmd`](frontend/HU/HU-69.mmd): escuchar los nombres de los pictogramas (PictoSpeech).
+- [`frontend/HU/HU-70.mmd`](frontend/HU/HU-70.mmd): interfaz amigable y fácil de usar.
 
 ### Flujos de la app
 
@@ -264,6 +305,14 @@ repositorio.
   comedor de alumnos (`DiningRoomClassesScreen` y
   `DiningRoomStudentsScreen`).
 - [`frontend/flujos/11_menus_entregados.mmd`](frontend/flujos/11_menus_entregados.mmd):
-  menús entregados (API sin pantalla Flutter).
+  reparto de menús entregados (`MenuDeliveryClassesScreen`,
+  `MenuDeliveryStudentsScreen` y `AdminMenuDeliveryScreen`).
 - [`frontend/flujos/12_tipos_menu.mmd`](frontend/flujos/12_tipos_menu.mmd):
-  tipos de menú antes de asignar comedor (`MenuTypesScreen`).
+  gestión de tipos de menú (`MenuTypesScreen`).
+- [`frontend/flujos/13_planes_b.mmd`](frontend/flujos/13_planes_b.mmd): planes B
+  del tutor, asociación a actividades y vista del alumno.
+- [`frontend/flujos/14_ajustes_alumno.mmd`](frontend/flujos/14_ajustes_alumno.mmd):
+  ajustes de personalización del alumno (`StudentSettingsScreen`).
+- [`frontend/flujos/15_anotaciones_comedor.mmd`](frontend/flujos/15_anotaciones_comedor.mmd):
+  anotaciones de comedor de administración
+  (`AdminDiningAnnotationsScreen`).

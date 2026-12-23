@@ -1,0 +1,33 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class app_notice <<module>> {
+        +showAppNotice(context, message, icon?, isError?, duration?)
+    }
+
+    class _FadingNotice {
+        +visibleFor
+        +child
+        +createState()
+    }
+
+    class _FadingNoticeState {
+        -_fadeIn
+        -_fadeOut
+        -_inController
+        -_outController
+        -_in
+        -_out
+        -_timer
+        +initState()
+        +dispose()
+        +build()
+    }
+
+    app_notice ..> _FadingNotice : contenido del SnackBar
+    _FadingNotice ..> _FadingNoticeState : createState
+    _FadingNoticeState ..> ScaffoldMessenger : lo muestra y cierra

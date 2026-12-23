@@ -22,6 +22,7 @@ classDiagram
         +_whenLabel(a)
         +_createTask()
         +_openDiningRoom(activity)
+        +_openMenuDelivery(activity)
         +build()
         +_buildBubble()
         +_buildBubbleContent()
@@ -32,6 +33,9 @@ classDiagram
         +activity
         +when
         +onAnnotate
+        +onPlanB
+        +onDone
+        +dense
         +build()
     }
 
@@ -45,6 +49,7 @@ classDiagram
         +start
         +done
         +isCenterTask
+        +planId
         +isDiningRoomTask
         +fromJson()
     }
@@ -98,6 +103,21 @@ classDiagram
         +build()
     }
 
+    class MenuDeliveryClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    class FadedText {
+        +text
+        +style
+        +textAlign
+        +maxLines
+        +build()
+    }
+
+
     class DiningRoomClassesScreen {
         +studentId
         +activity
@@ -112,12 +132,14 @@ classDiagram
     _StudentHomeScreenState ..> TaskPictoImage : estados vacío / error
     _StudentHomeScreenState ..> UiPictos : iconos
     _StudentHomeScreenState ..> Session : user / isCapable / showPictograms
-    _StudentHomeScreenState ..> ApiClient : getActivities / formatDate
+    _StudentHomeScreenState ..> ApiClient : getActivities / setActivityCompletion / getUser / formatDate
     _StudentHomeScreenState ..> DiningRoomClassesScreen : _openDiningRoom
+    _StudentHomeScreenState ..> MenuDeliveryClassesScreen : _openMenuDelivery
+    _UpcomingItem ..> FadedText : título largo
     _UpcomingItem --> Activity : activity
     _UpcomingItem ..> TaskPicto : urlFor
     _UpcomingItem ..> TaskPictoImage : reloj
-    _UpcomingItem ..> PictoLabel : Anotar
+    _UpcomingItem ..> PictoLabel : Anotar / Plan B
     _UpcomingItem ..> UiPictos : clock / edit / activity
     PictoLabel ..> TaskPicto : picto
     TaskPictoImage ..> TaskPicto : picto

@@ -43,6 +43,7 @@ classDiagram
     }
 
     class ApiClient {
+        +getStudentTutors(studentId)
         +getUsers(username?, role?)
         +assignStudent(studentId, tutorId)
     }
@@ -57,5 +58,5 @@ classDiagram
     _StudentTutorsScreenState o-- AppUser : _tutors
     _StudentTutorsScreenState *-- _TutorCard : tarjetas
     _StudentTutorsScreenState ..> _AddTutorSheet : showModalBottomSheet
-    _StudentTutorsScreenState ..> ApiClient : getUsers / assignStudent
+    _StudentTutorsScreenState ..> ApiClient : getStudentTutors / getUsers / assignStudent
     _StudentTutorsScreenState ..> Session : api / logout

@@ -1,0 +1,41 @@
+sequenceDiagram
+    title "Flujo 14: Ajustes de personalización del alumno (StudentSettingsScreen)"
+    actor A as Alumno con independencia "Avanzado"
+    participant SH as StudentShell
+    participant R as GoRouter
+    participant SS as StudentSettingsScreen
+    participant SP as StudentPersonalizationScreen
+    participant API as ApiClient
+    participant S as Session
+
+    A->>SH: pulsa pestaña "Ajustes" (/settings)
+    SH->>R: context.go('/settings')
+    R->>R: redirect: alumno no staff con isCapable == false -> /home o /agenda
+    R-->>SS: StudentSettingsScreen (si isCapable)
+    SS->>SS: initState() -> _load()
+    SS->>S: user.id / api
+    alt Sin usuario
+        SS-->>A: error "No se ha podido saber quién eres."
+    else Con usuario
+        SS->>API: getUser(id)
+        API-->>SS: datos con opciones_accesibilidad y opciones_personalizacion
+        SS->>SS: personalizationFromApi -> _initial
+        alt Error 401
+            API-->>SS: ApiException(401)
+            SS->>S: logout() (router -> /login)
+        else Otro error
+            API-->>SS: ApiException
+            SS-->>A: _error y "Reintentar"
+        else Carga correcta
+            SS->>SP: StudentPersonalizationScreen(embedded: true, args: PersonalizationArgs(...))
+            SP-->>A: opciones de personalización (confeti, letra grande, tema, recordatorios)
+            A->>SP: cambia opciones y pulsa "Guardar cambios"
+            SP->>SP: _confirm()
+            SP->>SS: onConfirm(options)
+            SS->>API: updateUser(id, accessibilityOptions: options)
+            API-->>SS: 2xx
+            SS->>S: updatePersonalization(options)
+            S->>S: notifyListeners() (tema, letra, recordatorios al momento)
+            S-->>R: refreshListenable reevalúa redirecciones
+        end
+    end

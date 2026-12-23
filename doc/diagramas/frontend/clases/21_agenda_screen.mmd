@@ -56,6 +56,7 @@ classDiagram
         +_page(direction)
         +_addAt(slot)
         +_openDiningRoom(activity)
+        +_openMenuDelivery(activity)
         +_markDone(activity)
         +_confettiEnabled(session, studentId)
         +_editActivity(activity)
@@ -87,6 +88,7 @@ classDiagram
         +showText
         +showPictograms
         +onAnnotate
+        +onPlanB
         +onDone
         +onEdit
         +onDiscard
@@ -117,6 +119,7 @@ classDiagram
         +done
         +classId
         +isCenterTask
+        +planId
         +isClassTask
         +isDiningRoomTask
         +displayTitle
@@ -142,6 +145,7 @@ classDiagram
         +getClasses()
         +getClassActivities()
         +setActivityCompletion()
+        +deleteClassActivity()
         +deleteActivity()
         +getMenuTypes()
         +formatDate()
@@ -165,6 +169,19 @@ classDiagram
         +tutor
         +createState()
     }
+
+    class MenuDeliveryClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    class PlanBViewScreen {
+        +planId
+        +createState()
+    }
+
+
 
     class DiningRoomClassesScreen {
         +studentId
@@ -205,6 +222,8 @@ classDiagram
     _AgendaScreenState ..> ActivityFormArgs : _editActivity / _addAt
     _AgendaScreenState ..> ActivityFormScreen : /activities/form
     _AgendaScreenState ..> DiningRoomClassesScreen : _openDiningRoom
+    _AgendaScreenState ..> MenuDeliveryClassesScreen : _openMenuDelivery
+    _AgendaScreenState ..> PlanBViewScreen : /activities/planb/{id}
     _AgendaScreenState ..> complete_activity_dialogs : _markDone
     _AgendaScreenState ..> discard_activity_dialogs : _discard
     _AgendaScreenState ..> accessibility_personalization_options : _confettiEnabled

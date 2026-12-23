@@ -52,12 +52,6 @@ classDiagram
         +getUsers(role?)
     }
 
-    class MenuTypesScreen {
-        +task
-        +student
-        +createState()
-    }
-
     class AssignCenterTaskScheduleScreen {
         +task
         +student
@@ -75,5 +69,4 @@ classDiagram
     _AssignCenterTaskStudentsScreenState ..> Session : api / logout
     _AssignCenterTaskStudentsScreenState ..> ApiClient : getUsers
     _AssignCenterTaskStudentsScreenState *-- AppBackButton
-    _AssignCenterTaskStudentsScreenState ..> MenuTypesScreen : comedor
-    _AssignCenterTaskStudentsScreenState ..> AssignCenterTaskScheduleScreen : resto de tareas
+    _AssignCenterTaskStudentsScreenState ..> AssignCenterTaskScheduleScreen : _openSchedule

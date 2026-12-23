@@ -1,0 +1,24 @@
+sequenceDiagram
+    title "HU-34: Profesor supervisa ocasionalmente la agenda de un alumno"
+    actor P as Profesor
+    participant SH as StudentHomeScreen
+    participant RS as GoRouter
+    participant AS as AgendaScreen
+    participant AC as ApiClient
+    participant S as Session
+
+    P->>SH: selecciona un alumno de su lista
+    SH->>RS: context.push('/student/:id/agenda', extra: {tutorView: true})
+    RS-->>AS: AgendaScreen(tutorView=true)
+    AS->>AC: getUser(studentId)
+    activate AC
+    AC-->>SH: usuario con datos básicos
+    deactivate AC
+    AS->>AC: getActivities(studentId, {tutor: true})
+    activate AC
+    AC-->>AS: actividades del día sin modificar
+    deactivate AC
+    P->>AS: visualiza actividades y estados<br/>(pendiente, completado, etc.)
+    P->>AS: sale sin haber interactuado con los campos
+    AS->>RS: context.pop(true)
+    RS-->>SH: vuelve a home screen

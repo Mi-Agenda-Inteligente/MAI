@@ -46,6 +46,7 @@ classDiagram
         +displayName
         +user
         +login()
+        +updatePersonalization()
         +logout()
     }
 
@@ -72,6 +73,7 @@ classDiagram
     class ApiClient {
         +baseUrl
         -_token
+        -_client
         +hasToken
         -_headers
         +login()
@@ -93,6 +95,7 @@ classDiagram
         +removeUserFromClass()
         +getStudents()
         +assignStudent()
+        +getStudentTutors()
         +getActivities()
         +getActivity()
         +createActivity()
@@ -103,10 +106,19 @@ classDiagram
         +createClassActivity()
         +updateClassActivity()
         +deleteClassActivity()
+        +getPlansB()
+        +getPlanB()
+        +createPlanB()
+        +updatePlanB()
+        +deletePlanB()
+        +getComedorMenus()
+        +assignComedorMenu()
         +getMenuTypes()
         +createMenuType()
         +renameMenuType()
         +deleteMenuType()
+        +getDeliveredMenus()
+        +setDeliveredMenu()
         +formatApiDateTime()
         +formatDate()
         +formatTime()
@@ -156,6 +168,7 @@ classDiagram
         +done
         +classId
         +isCenterTask
+        +planId
         +isClassTask
         +isDiningRoomTask
         +displayTitle
@@ -168,6 +181,14 @@ classDiagram
         +encodePictos()
         +compareTo()
         +copyWith()
+    }
+
+    class PlanB {
+        +id
+        +nombre
+        +descripcion
+        +pictogramas
+        +fromJson()
     }
 
     class SchoolClass {
@@ -210,4 +231,5 @@ classDiagram
     AppUser --> UserRole : role
     ApiClient ..> ApiException : lanza
     Activity ..> ApiClient : formatDate
+    ApiClient ..> PlanB : getPlansB / getPlanB
     SchoolClass o-- AppUser : students/teachers

@@ -1,0 +1,19 @@
+sequenceDiagram
+    title "HU-42: Administradora asigna profesores a una clase"
+    actor D as Administradora
+    participant UL as UsersListScreen
+    participant R as GoRouter
+    participant CS as ClassesScreen
+    participant AC as ApiClient
+
+    D->>UL: pulsa "Asignar profesor" en la lista de clases
+    UL->>R: context.push('/class/:id/teachers', extra: {teacherId})
+    R-->>CS: ClassesScreen(teacherId)
+    CS->>AC: getUser(teacherId), getClasses(id)
+    activate AC
+    AC-->>CS: datos del profesor y las clases existentes
+    deactivate AC
+    CS->>CS: actualiza lista de profesores por clase
+    CS-->>D: confirma asignación y muestra updated list
+    D->>R: context.pop(true)
+    R-->>UL: listado actualizado

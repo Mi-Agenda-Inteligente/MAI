@@ -27,6 +27,7 @@ classDiagram
             <<module>>
             +get_alum() Result
             +assign_alum(AssignStudentRequest) Result
+            +get_tutores(String) Result
         }
     }
 
@@ -39,6 +40,7 @@ classDiagram
             +update_activity(String, i64, ActivityRequest) Result
             +set_activity_completion(String, i64, ActivityCompletionRequest) Result
             +delete_activity(String, i64) Result
+            -ensure_can_assign_plan(&AppState, String, Option~i64~, Option~i64~) Result
             -ensure_independence(&AppState, String, String) Result
         }
     }
@@ -234,7 +236,7 @@ classDiagram
     Handlers --> AppState
     Handlers --> AuthAccess
     Handlers ..> AssignStudentRequest
-    Handlers ..> GetUsersResponse
+    Handlers ..> GetUsersResponse : get_alum / get_tutores
     Handlers --> AlumDbModule
     Handlers --> Access
 
@@ -246,6 +248,7 @@ classDiagram
     ActivityHandlers ..> ActivityResponse
     ActivityHandlers --> AlumDbModule
     ActivityHandlers --> ActivityDbModule
+    ActivityHandlers --> PlanBDbModule
     ActivityHandlers --> Access
     ActivityHandlers --> Support
     ActivityHandlers ..> ActivityDbError

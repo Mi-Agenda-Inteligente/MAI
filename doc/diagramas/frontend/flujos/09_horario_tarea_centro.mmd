@@ -2,14 +2,13 @@ sequenceDiagram
     title "Flujo 09: Horario de una tarea del centro (AssignCenterTaskScheduleScreen)"
     actor Adm as Administradora
     participant SC as AssignCenterTaskScheduleScreen
-    participant MT as MenuTypesScreen
     participant AS as AssignCenterTaskStudentsScreen
     participant CT as CenterTasksScreen
     participant AC as ApiClient
     participant S as Session
 
-    Adm->>SC: pantalla desde AssignCenterTaskStudentsScreen<br/>(o desde MenuTypesScreen si es Comedor)
-    SC->>SC: initState(): _singleDate = hoy, _selectedDays = {hoy},<br/>_start = siguiente hora, _end = _start + 1h
+    Adm->>SC: pantalla desde AssignCenterTaskStudentsScreen
+    SC->>SC: initState(): _singleDate = hoy, _selectedDays = {hoy},<br/>_displayedMonth = mes actual, _start = siguiente hora,<br/>_end = _start + 1h
 
     opt Elegir modo y días
         Adm->>SC: SegmentedButton "Un día" / "Varios días"
@@ -35,8 +34,9 @@ sequenceDiagram
         SC->>AC: TaskArasaacIds.of(task.pictoKeyword)
         AC-->>SC: pictoId o null -> pictogramas
         SC->>SC: Activity.encodeText(task.title, task.description, isCenterTask: true)
+        SC->>SC: tipo = comedor (diningRoom) / menu (monthlyMenu) / personal (resto)
         loop cada día de days
-            SC->>AC: createActivity(student.id, pictogramas, description,<br/>start: formatApiDateTime(day, _start),<br/>end: formatApiDateTime(day, _end))
+            SC->>AC: createActivity(student.id, pictogramas, description,<br/>start: formatApiDateTime(day, _start),<br/>end: formatApiDateTime(day, _end), tipo: taskTipo)
             AC-->>SC: 201 creada / error
         end
         alt 401
@@ -49,21 +49,13 @@ sequenceDiagram
             SC-->>Adm: _error = "No se ha podido asignar la tarea."
         else Correcto
             SC-->>Adm: SnackBar verde<br/>'Tarea "<título>" asignada a <alumno>.'
-            SC->>SC: popUntil: 3 pantallas si diningRoom (horario,<br/>tipos de menú y alumno), 2 si no (horario y alumno)
-            alt diningRoom
-                SC->>CT: vuelve a CenterTasksScreen (tras cerrar MT y AS)
-            else Otras tareas
-                SC->>CT: vuelve a CenterTasksScreen (tras cerrar AS)
-            end
+            SC->>SC: popUntil: cierra horario y alumno y vuelve a CenterTasksScreen
+            SC->>CT: vuelve a CenterTasksScreen
             Note over CT: Si la tarjeta seguía expandida, CenterTasksScreen<br/>recarga asignaciones (_loadAssignments).
         end
     end
 
     opt Volver
-        Adm->>SC: AppBackButton o "Cancelar" (deshabilitados si _saving)
-        alt Venía de MenuTypesScreen
-            SC->>MT: Navigator.maybePop()
-        else Venía de AssignCenterTaskStudentsScreen
-            SC->>AS: Navigator.maybePop()
-        end
+        Adm->>SC: AppBackButton (deshabilitado si _saving) o "Cancelar"
+        SC->>AS: Navigator.maybePop()
     end

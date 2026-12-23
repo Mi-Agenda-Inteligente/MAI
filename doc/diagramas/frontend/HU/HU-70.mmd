@@ -1,0 +1,30 @@
+sequenceDiagram
+    title "HU-70: Interfaz amigable y fácil de usar"
+    actor U as Usuario
+    participant US as UserHomeScreen
+    participant RS as GoRouter
+    participant AS as AgendaScreen
+    participant PS as PlanBScreen
+    participant AC as ApiClient
+    participant S as Session
+
+    U->>US: abre la app
+    US->>RS: muestra pantalla de bienvenida
+    RS-->>US: context.push('/home')
+    RS-->>US: context.pop()
+    US->>US: _build() muestra UI responsive (LayoutBuilder)
+    U->>US: navega a agenda
+    US->>RS: context.push('/agenda')
+    RS-->>AS: AgendaScreen
+    AS->>AC: getActivities()
+    AC-->>AS: lista de actividades
+    AS->>AS: muestra tarjetas con diseño adaptativo
+    U->>US: pulsa "Plan B" en una actividad
+    US->>RS: context.push('/agenda/planb')
+    RS-->>PS: PlanBScreen
+    PS->>PS: muestra plan B visual
+    PS->>AC: updatePlanB()
+    AC-->>PS: 2xx
+    PS->>RS: context.pop()
+    RS-->>US: vuelve a agenda
+    RS-->>US: contexto actualizado

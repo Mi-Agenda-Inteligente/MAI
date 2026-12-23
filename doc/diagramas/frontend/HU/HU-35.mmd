@@ -1,0 +1,18 @@
+sequenceDiagram
+    title "HU-35: Profesor usa la aplicación desde móvil para gestionar perfiles y supervisar"
+    actor P as Profesor
+    participant UL as UsersListScreen
+    participant UE as UserEditScreen
+    participant TS as TutorHomeScreen
+    participant AS as AgendaScreen
+    participant R as GoRouter
+
+    P->>UL: en dispositivo móvil abre la lista de usuarios
+    UL->>UL: adaptación móvil (LayoutBuilder/MediaQuery)
+    P->>UL: pulsa editar un alumno o profesor
+    UL->>UE: context.push('/admin/users/:id/edit')
+    UE->>UE: adaptación móvil y formulario responsivo
+    P->>TS: desde el móvil supervisa la agenda de un alumno
+    TS->>AS: context.push('/student/:id/agenda')
+    AS->>AS: vista adaptada al tamaño del dispositivo
+    Note over UL,UE,TS,AS: La interfaz se adapta al tamaño del<br/>dispositivo (móvil o tablet).

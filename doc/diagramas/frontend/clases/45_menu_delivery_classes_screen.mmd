@@ -1,0 +1,89 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class MenuDeliveryClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    class _MenuDeliveryClassesScreenState {
+        -_classes
+        -_selectionsByClass
+        -_visitedClasses
+        -_loading
+        -_saving
+        -_error
+        -_page
+        +initState()
+        +_load()
+        +_openClass(classItem)
+        +_finishAndSave()
+        +build()
+        +_buildPagedClasses(showText, showPictos)
+    }
+
+    class Activity {
+        +id
+        +title
+        +done
+        +isDiningRoomTask
+    }
+
+    class MenuDeliveryStudentsScreen {
+        +classId
+        +className
+        +initialSelections
+        +createState()
+    }
+
+    class Session {
+        +api
+        +showText
+        +showPictograms
+        +logout()
+    }
+
+    class ApiClient {
+        +getClasses()
+        +setDeliveredMenu(studentId, delivered)
+        +setActivityCompletion(studentId, activityId, done)
+        +getUser(id)
+    }
+
+    class complete_activity_dialogs <<module>> {
+        +askStudentToComplete(context)
+        +showCelebration(context, confetti?)
+    }
+
+    class accessibility_personalization_options <<module>> {
+        +personalizationFromApi(userJson)
+        +confettiKey
+    }
+
+    class PictoLabel {
+        +picto
+        +text
+        +showText
+        +showPictos
+        +build()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    MenuDeliveryClassesScreen --> Activity : activity
+    MenuDeliveryClassesScreen ..> _MenuDeliveryClassesScreenState : createState
+    _MenuDeliveryClassesScreenState *-- AppBackButton
+    _MenuDeliveryClassesScreenState *-- PictoLabel : cabecera
+    _MenuDeliveryClassesScreenState ..> MenuDeliveryStudentsScreen : _openClass
+    _MenuDeliveryClassesScreenState ..> Session : api / opciones / logout
+    _MenuDeliveryClassesScreenState ..> ApiClient : getClasses / setDeliveredMenu / completar / getUser
+    _MenuDeliveryClassesScreenState ..> complete_activity_dialogs : _finishAndSave
+    _MenuDeliveryClassesScreenState ..> accessibility_personalization_options : confeti

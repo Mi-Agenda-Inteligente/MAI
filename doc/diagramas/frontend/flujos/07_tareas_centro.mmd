@@ -6,6 +6,8 @@ sequenceDiagram
     participant AC as ApiClient
     participant S as Session
     participant AS as AssignCenterTaskStudentsScreen
+    participant DA as AdminDiningAnnotationsScreen
+    participant MD as AdminMenuDeliveryScreen
 
     Adm->>UL: pulsa "Tareas del centro"
     UL->>CT: Navigator.push(CenterTasksScreen)
@@ -78,10 +80,12 @@ sequenceDiagram
     opt Botones inferiores
         alt "Anotaciones comedor"
             Adm->>CT: _onOpenDiningAnnotations()
-            Note over CT: TODO: conectará la vista de anotaciones de comedor.<br/>Flujo real documentado en comedor/ y flujos 10.
+            CT->>DA: Navigator.push(AdminDiningAnnotationsScreen)
+            DA-->>Adm: menús y tipos de menú de todos los alumnos<br/>con cambios pendientes y Guardar
         else "Reparto menús"
             Adm->>CT: _onOpenMenuDelivery()
-            Note over CT: TODO: sin pantalla Flutter todavía.<br/>API documentada en menu/entregados.mmd y flujo 11.
+            CT->>MD: Navigator.push(AdminMenuDeliveryScreen)
+            MD-->>Adm: entregas de menú, contadores, buscador y<br/>última tarea de reparto completada (solo consulta)
         end
     end
 

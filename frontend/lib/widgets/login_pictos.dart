@@ -695,15 +695,15 @@ class PictoSequencePicker extends StatefulWidget {
   /// enseña directamente su categoría y su página, y no se puede cambiar.
   final int? onlyIndex;
 
-  // true = solo se dibuja el teclado (categorías y pictogramas), sin la
-  // casilla ni el botón de borrar. Lo usa el teclado de las actividades
-  // (TaskPictoKeyboard) para verse igual que el del login.
+  /// true = solo se dibuja el teclado (categorías y pictogramas), sin la
+  /// casilla ni el botón de borrar. Lo usa el teclado de las actividades
+  /// (TaskPictoKeyboard) para verse igual que el del login.
   final bool keyboardOnly;
 
-  // Si no es null, el selector funciona como teclado suelto: cada pictograma
-  // pulsado se entrega aquí y NO se guarda nada en `value` (ni hay límite de
-  // pictogramas ni reglas de usuario/contraseña). `value` y `onChanged` se
-  // ignoran.
+  /// Si no es null, el selector funciona como teclado suelto: cada pictograma
+  /// pulsado se entrega aquí y NO se guarda nada en `value` (ni hay límite de
+  /// pictogramas ni reglas de usuario/contraseña). `value` y `onChanged` se
+  /// ignoran.
   final ValueChanged<LoginPicto>? onPicked;
 
   /// Crea el selector de secuencia de pictogramas.

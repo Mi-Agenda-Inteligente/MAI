@@ -1,0 +1,76 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class PlanBFormArgs {
+        +plan
+    }
+
+    class PlanBFormScreen {
+        +plan
+        +createState()
+    }
+
+    class _PlanBFormScreenState {
+        -_name
+        -_description
+        -_pictos
+        -_saving
+        -_error
+        +_editing
+        +initState()
+        +dispose()
+        +_save()
+        +build()
+    }
+
+    class PlanB {
+        +id
+        +nombre
+        +descripcion
+        +pictogramas
+        +fromJson(json)
+    }
+
+    class Picto {
+        +id
+        +label
+        +fromId(id)
+    }
+
+    class PictoField {
+        +label
+        +pictos
+        +onPictosChanged
+        +maxPictos
+        +simple
+        +build()
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +createPlanB(nombre, descripcion, pictogramas)
+        +updatePlanB(id, nombre, descripcion, pictogramas)
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    PlanBFormScreen ..> _PlanBFormScreenState : createState
+    PlanBFormScreen --> PlanBFormArgs : recibe por extra
+    PlanBFormArgs --> PlanB : plan
+    _PlanBFormScreenState o-- Picto : _pictos
+    _PlanBFormScreenState *-- PictoField : selector de pictogramas
+    _PlanBFormScreenState *-- AppBackButton
+    _PlanBFormScreenState ..> Session : api / logout
+    _PlanBFormScreenState ..> ApiClient : createPlanB / updatePlanB
+    _PlanBFormScreenState ..> PlanB : edición

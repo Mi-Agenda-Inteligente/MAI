@@ -33,6 +33,10 @@ classDiagram
         -_endDate
         -_start
         -_end
+        -_planId
+        -_plans
+        -_plansLoading
+        -_plansError
         -_saving
         -_error
         +_editing
@@ -40,8 +44,13 @@ classDiagram
         +_tutor
         +_fixedSchedule
         +_whenSummary
+        +_showPlanB
         +initState()
         +dispose()
+        +_loadPlans()
+        +_reloadPlans()
+        +_createPlanB()
+        +_pickDate(initial, first, help)
         +_pickStartDate()
         +_pickEndDate()
         +_toTimeOfDay(time)
@@ -50,11 +59,19 @@ classDiagram
         +build()
     }
 
+    class _SaveCancelButtons {
+        +saving
+        +onSave
+        +onCancel
+        +build()
+    }
+
     class _BigButton {
         +picto
         +text
         +primary
         +loading
+        +size
         +onPressed
         +build()
     }
@@ -92,6 +109,23 @@ classDiagram
     class _MaxValueFormatter {
         +max
         +formatEditUpdate(oldValue, newValue)
+    }
+
+    class PlanB {
+        +id
+        +nombre
+        +descripcion
+        +pictogramas
+        +fromJson()
+    }
+
+    class PlanBFormArgs {
+        +plan
+    }
+
+    class PlanBFormScreen {
+        +plan
+        +createState()
     }
 
     class Picto {
@@ -140,6 +174,18 @@ classDiagram
         +build()
     }
 
+    class _PlanBPicker {
+        +plans
+        +selectedId
+        +loading
+        +error
+        +enabled
+        +onChanged
+        +onCreate
+        +onRetry
+        +build()
+    }
+
     class Activity {
         +id
         +title
@@ -165,11 +211,13 @@ classDiagram
         +updateActivity()
         +createClassActivity()
         +updateClassActivity()
+        +getPlansB()
     }
 
     class Session {
         +api
         +user
+        +isTutor
     }
 
     class complete_activity_dialogs <<module>> {
@@ -179,15 +227,20 @@ classDiagram
 
     ActivityFormScreen ..> _ActivityFormScreenState : createState
     ActivityFormScreen --> ActivityFormArgs : recibe
+    _ActivityFormScreenState ..> _PlanBPicker : selector de plan B
+    _PlanBPicker ..> PlanB : opciones
+    _ActivityFormScreenState ..> PlanBFormScreen : /tutor/planb/form
+    PlanBFormScreen ..> PlanBFormArgs : extra
     ActivityFormArgs --> Activity : activity
     _ActivityFormScreenState o-- Picto : _titlePictos / _descriptionPictos
     _ActivityFormScreenState *-- _BigButton : botones
+    _ActivityFormScreenState *-- _SaveCancelButtons : guardar / cancelar
     _ActivityFormScreenState *-- _PickerButton : selectores
     _ActivityFormScreenState *-- _DigitalTimeField : hora
     _ActivityFormScreenState *-- _PictoField : pictogramas
     _ActivityFormScreenState ..> _MaxValueFormatter : campos de hora
-    _ActivityFormScreenState ..> ApiClient : guarda actividad
-    _ActivityFormScreenState ..> Session : api
+    _ActivityFormScreenState ..> ApiClient : guarda actividad / getPlansB
+    _ActivityFormScreenState ..> Session : api / isTutor
     _ActivityFormScreenState ..> complete_activity_dialogs : avisos
     _PictoField o-- Picto : pictos
     _PictoField *-- _SelectedPicto : seleccionados

@@ -1,0 +1,65 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class AdminMenuDeliveryScreen {
+        +createState()
+    }
+
+    class _AdminMenuDeliveryScreenState {
+        -_search
+        -_deliveries
+        -_lastDeliveryText
+        -_loading
+        -_error
+        +initState()
+        +dispose()
+        +_load()
+        +_filtered
+        +build()
+        +_buildBody(scheme, text)
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+        +classes
+    }
+
+    class Activity {
+        +id
+        +title
+        +done
+        +isCenterTask
+        +dateLabel
+        +timeRange
+        +compareTo()
+        +fromJson(json)
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +getDeliveredMenus()
+        +getUsers(role?)
+        +getActivities(studentId)
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    AdminMenuDeliveryScreen ..> _AdminMenuDeliveryScreenState : createState
+    _AdminMenuDeliveryScreenState *-- AppBackButton
+    _AdminMenuDeliveryScreenState ..> Session : api / logout
+    _AdminMenuDeliveryScreenState ..> ApiClient : getDeliveredMenus / getUsers / getActivities
+    _AdminMenuDeliveryScreenState ..> AppUser : alumnos
+    _AdminMenuDeliveryScreenState ..> Activity : última tarea de menú completada

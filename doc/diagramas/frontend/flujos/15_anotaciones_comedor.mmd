@@ -1,0 +1,49 @@
+sequenceDiagram
+    title "Flujo 15: Anotaciones de comedor de administración (AdminDiningAnnotationsScreen)"
+    actor Adm as Administradora
+    participant CT as CenterTasksScreen
+    participant DA as AdminDiningAnnotationsScreen
+    participant API as ApiClient
+
+    Adm->>CT: pulsa "Anotaciones comedor"
+    CT->>DA: Navigator.push(AdminDiningAnnotationsScreen)
+    DA->>DA: initState() -> _load()
+    DA->>API: getComedorMenus()
+    API-->>DA: [{id_alum, id_menu, alias}] de todos los alumnos
+    DA->>API: getMenuTypes()
+    API-->>DA: tipos de menú disponibles
+    opt Buscar última tarea de comedor completada
+        DA->>API: getUsers(role: 'Alumno')
+        API-->>DA: alumnos
+        loop Cada alumno
+            DA->>API: getActivities(student.id)
+            API-->>DA: actividades (se buscan completadas de comedor)
+        end
+        DA->>DA: calcula _lastAnnotationText
+    end
+    DA->>DA: ordena menús por alias y calcula contadores _countsByMenu()
+    DA-->>Adm: resumen, contadores por menú, buscador y filas editables
+    alt Error de carga
+        API-->>DA: ApiException / excepción
+        DA-->>Adm: _error y "Reintentar" (401 -> logout)
+    end
+
+    opt Editar asignaciones
+        Adm->>DA: abre desplegable de un alumno y elige menú o "Sin menú"
+        DA->>DA: guarda cambio pendiente en _pendingChanges[id_alum]
+        Adm->>DA: pulsa "Guardar" en la barra superior
+        DA->>DA: _saveChanges()
+        loop Cada alumno con cambio pendiente
+            DA->>API: assignComedorMenu(studentId, menuId)
+            alt Error
+                API-->>DA: ApiException
+                DA-->>Adm: SnackBar con el mensaje (401 -> logout)
+            else 2xx
+                API-->>DA: menú asignado
+            end
+        end
+        opt Todo correcto
+            DA->>DA: limpia _pendingChanges, _editingStudentId y recarga (_load)
+            DA-->>Adm: SnackBar "Asignaciones de comedor guardadas."
+        end
+    end

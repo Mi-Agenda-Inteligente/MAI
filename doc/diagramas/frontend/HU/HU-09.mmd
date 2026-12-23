@@ -1,0 +1,22 @@
+sequenceDiagram
+    title "HU-09: Familiar hace seguimiento de tareas realizadas de forma independiente"
+    actor F as Familiar
+    participant TH as TutorHomeScreen
+    participant RS as GoRouter
+    participant CS as CompletedActivitiesScreen
+    participant AC as ApiClient
+    participant S as Session
+
+    F->>TH: accede a la pantalla de alumno tutorizado
+    TH->>TH: detecta rol tutor (isTutor)
+    TH->>RS: context.push('/tutor/students/:id/completed')
+    RS-->>CS: CompletedActivitiesScreen(studentId)
+    CS->>AC: getActivities(studentId)
+    activate AC
+    AC-->>CS: lista de actividades
+    deactivate AC
+    CS->>CS: filtra activities.done == true
+    CS->>CS: ordena por fecha descendente
+    CS-->>F: muestra tarjetas de actividades completadas<br/>con indicador de independencia (si procede)
+    F->>CS: pulsa una actividad para ver detalle
+    CS-->>F: muestra información completa y<br/>marca de "realizada de forma independiente"

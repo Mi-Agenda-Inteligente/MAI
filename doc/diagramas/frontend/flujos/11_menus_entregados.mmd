@@ -1,45 +1,81 @@
 sequenceDiagram
-    title "Flujo 11: Menús entregados (API sin pantalla Flutter)"
-    actor U as Administradora o Alumno con acceso a menú
-    participant UI as CenterTasksScreen
-    participant API as API menu::handlers
-    participant Auth as ensure_menu_access
-    participant DB as Menu_entregado
-
-    Note over UI: En Flutter todavía no hay pantalla de reparto de menús:<br/>CenterTasksScreen._onOpenMenuDelivery es un TODO.<br/>Este flujo documenta el backend real ya disponible.
-
-    U->>UI: pulsa "Reparto menús"
-    UI-->>U: no ocurre nada (TODO)
+    title "Flujo 11: Reparto de menús entregados (MenuDeliveryClassesScreen, MenuDeliveryStudentsScreen y AdminMenuDeliveryScreen)"
+    actor U as Alumno o Staff
+    actor Adm as Administradora
+    participant AC0 as StudentHomeScreen / AgendaScreen
+    participant CT as CenterTasksScreen
+    participant MC as MenuDeliveryClassesScreen
+    participant MS as MenuDeliveryStudentsScreen
+    participant AM as AdminMenuDeliveryScreen
+    participant API as ApiClient
 
     rect rgb(240, 248, 255)
-        Note over U,DB: GET /act/menu?clase={id}
-        U->>API: GET /act/menu (opcional ?clase=)
-        API->>Auth: ensure_menu_access(usuario)
-        alt Alumno sin actividad de tipo menu o rol no autorizado
-            Auth-->>API: 403 Forbidden
-            API-->>U: 403 Forbidden
-        else Administradora o alumno con actividad menu
-            Auth-->>API: Ok
-            API->>DB: listar por clase si viene id
-            DB-->>API: [{id_alum, entregado?, alias}]
-            API-->>U: 200 OK
+        Note over U,MS: Alumno o staff con actividad de reparto de menú
+        U->>AC0: pulsa "Anotar" en actividad de reparto (isCenterTask)
+        AC0->>MC: Navigator.push(MenuDeliveryClassesScreen(studentId, activity))
+        MC->>MC: initState() -> _load()
+        MC->>API: getClasses()
+        API-->>MC: clases del centro
+        MC->>MC: ordena por nombre -> _classes
+        MC-->>U: lista paginada de clases con botón "Anotar"
+        alt Error al cargar
+            API-->>MC: ApiException / excepción
+            MC-->>U: _error y "Reintentar"
+        end
+
+        opt Anotar una clase
+            U->>MC: pulsa "Anotar" en una clase
+            MC->>MS: Navigator.push(MenuDeliveryStudentsScreen(classId, className,<br/>initialSelections))
+            MS->>API: getDeliveredMenus(classId)
+            API-->>MS: [{id_alum, alias, entregado}]
+            MS->>MS: ordena por alias y conserva selecciones previas -> _selections
+            MS-->>U: filas de alumnos con desplegable Entregado / No entregado y paginación
+            U->>MS: cambia la entrega de un alumno
+            MS->>MS: actualiza _selections[id_alum]
+            U->>MS: pulsa "Guardar"
+            MS->>MS: _saveAndReturn() -> Navigator.pop(_selections)
+            MS-->>MC: guarda _selectionsByClass[classId] y marca clase visitada
+        end
+
+        opt Guardar el reparto
+            U->>MC: pulsa "Guardar"
+            MC->>MC: _finishAndSave()
+            MC-->>U: askStudentToComplete (confirmación)
+            alt Cancela
+                MC-->>U: no cambia nada
+            else Confirma
+                loop Cada alumno anotado
+                    MC->>API: setDeliveredMenu(studentId, delivered)
+                end
+                MC->>API: setActivityCompletion(studentId, activity.id, done: true)
+                MC->>API: getUser(studentId) (para confeti)
+                MC->>MC: showCelebration(confetti: personalizacion)
+                MC->>MC: Navigator.pop(true)
+                MC-->>AC0: completed == true -> recarga actividades
+            end
         end
     end
 
     rect rgb(240, 255, 240)
-        Note over U,DB: POST /act/menu/{id_alum} con {"entregado": bool}
-        U->>API: POST /act/menu/{id_alum} {entregado}
-        API->>Auth: ensure_menu_access(usuario)
-        alt Sin permiso
-            Auth-->>API: 403 Forbidden
-            API-->>U: 403 Forbidden
-        else Cuerpo sin entregado o JSON inválido
-            API-->>U: 422 Unprocessable Entity
-        else Alumno inexistente
-            API-->>U: 404 Not Found
-        else Válido
-            API->>DB: crear o actualizar Menus_entregados(id_alum, entregado)
-            DB-->>API: Ok
-            API-->>U: 204 No Content
+        Note over Adm,AM: Administración consulta el reparto
+        Adm->>CT: pulsa "Reparto menús"
+        CT->>AM: Navigator.push(AdminMenuDeliveryScreen)
+        AM->>AM: initState() -> _load()
+        AM->>API: getDeliveredMenus()
+        API-->>AM: [{id_alum, alias, entregado}] de todos los alumnos
+        AM->>AM: ordena por alias -> _deliveries
+        opt Buscar última tarea de reparto completada
+            AM->>API: getUsers(role: 'Alumno')
+            API-->>AM: alumnos
+            loop Cada alumno
+                AM->>API: getActivities(student.id)
+                API-->>AM: actividades (se buscan completadas de tipo menu)
+            end
+            AM->>AM: calcula _lastDeliveryText con la más reciente
+        end
+        AM-->>Adm: resumen, contadores Repartido / No repartido,<br/>buscador y lista de alumnos (solo consulta)
+        opt Actualizar o buscar
+            Adm->>AM: icono "Actualizar" -> _load()
+            Adm->>AM: escribe en buscador -> _filtered
         end
     end

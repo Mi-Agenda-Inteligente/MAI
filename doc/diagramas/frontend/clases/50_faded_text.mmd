@@ -1,0 +1,19 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class FadedText {
+        +text
+        +style
+        +textAlign
+        +maxLines
+        +build()
+    }
+
+    FadedText ..> LayoutBuilder : mide con el ancho disponible
+    FadedText ..> TextPainter : mide si supera maxLines
+    FadedText ..> ShaderMask : fundido de las últimas líneas
+    FadedText ..> Semantics : texto completo accesible

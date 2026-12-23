@@ -14,7 +14,9 @@
   `POST/DELETE /users/{id}/classes` y
   `POST/DELETE /users/{id}/classes/{class_id}`.
 - [`alum.mmd`](alum.mmd): gestión de alumnos tutorizados (`GET /alum` y
-  `POST /alum`).
+  `POST /alum`). La consulta de tutores de un alumno
+  (`GET /alum/{id}/tutores`) se documenta en
+  [`../alum/consultar_tutores.mmd`](../alum/consultar_tutores.mmd).
 
 Todos los endpoints responden `401` si falta un token válido. El detalle de
 permisos, DTOs y errores está en [`clases.md`](clases.md).

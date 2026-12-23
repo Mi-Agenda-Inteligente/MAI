@@ -8,6 +8,7 @@ sequenceDiagram
     participant AuthAccess as "auth::access"
     participant DbAlum as "db::alum"
     participant DbActivity as "db::activity"
+    participant DbPlanB as "db::planb"
 
     Client->>Handler: update_activity(id, idAct, ActivityRequest)
     Note over Client,Handler: POST /alum/{id}/act/{idAct}<br/>{tipo?, fecha_inicio, fecha_fin, descripcion?, planb_id?, pictogramas}
@@ -50,33 +51,64 @@ sequenceDiagram
                 alt Tipo inválido
                     Handler-->>Client: 400 Bad Request
                 else Tipo resuelto
-                    Handler->>DbActivity: update(pool, id, id_act, &request)
+                    Handler->>DbActivity: get(pool, id, idAct)
                     activate DbActivity
-                    DbActivity->>DbActivity: get(pool, id, id_act) verifica asociación
-                    alt Actividad no asociada al alumno
-                        DbActivity-->>Handler: Err(ActivityNotFound)
-                        Handler-->>Client: 404 Not Found
-                    else
-                        DbActivity->>DbActivity: Inicia transacción
-                        DbActivity->>DbActivity: Valida tipo si viene y Plan B si viene
-                        DbActivity->>DbActivity: UPDATE Actividad (idTipo = COALESCE, FechaInicio, FechaFin, Descripcion, idPlan)
-                        DbActivity->>DbActivity: DELETE pictogramas y los reinserta con Orden
-                        DbActivity->>DbActivity: Confirma transacción
-                        alt Tipo inexistente
-                            DbActivity-->>Handler: Err(ActivityTypeNotFound)
-                            Handler-->>Client: 422 Unprocessable Entity
-                        else Plan B inexistente
-                            DbActivity-->>Handler: Err(PlanBNotFound)
-                            Handler-->>Client: 422 Unprocessable Entity
-                        else Error de base de datos
-                            DbActivity-->>Handler: Err(Database)
-                            Handler-->>Client: 500 Internal Server Error
-                        else Actividad actualizada
-                            DbActivity-->>Handler: Ok(ActivityResponse conservando completa actual)
-                            Handler-->>Client: 200 Json<ActivityResponse>
-                        end
-                    end
+                    DbActivity-->>Handler: Ok(ActivityResponse) / Err(ActivityNotFound / Database)
                     deactivate DbActivity
+                    alt Actividad no asociada al alumno
+                        Handler-->>Client: 404 Not Found
+                    else Error de base de datos
+                        Handler-->>Client: 500 Internal Server Error
+                    else Actividad actual
+                        Handler->>Handler: current_plan = actividad.planb_id
+                        Handler->>AuthAccess: require_tutor(actor_id).is_ok()
+                        activate AuthAccess
+                        AuthAccess-->>Handler: true / false
+                        deactivate AuthAccess
+                        alt Actor es tutor
+                            opt request.planb_id == Some(planId) y Some(planId) != current_plan
+                                Note over Handler: ensure_can_assign_plan(actor_id, planb_id, current_plan)<br/>solo puede asignar un Plan B propio
+                                Handler->>DbPlanB: get(pool, actor_id, plan_id)
+                                activate DbPlanB
+                                DbPlanB-->>Handler: Ok(PlanBResponse) / Err
+                                deactivate DbPlanB
+                                alt Plan B no existe o no es del tutor
+                                    Handler-->>Client: 422 Unprocessable Entity
+                                else Error de base de datos
+                                    Handler-->>Client: 500 Internal Server Error
+                                end
+                            end
+                        else Alumno o administrador
+                            Handler->>Handler: request.planb_id = current_plan<br/>Se ignora el Plan B enviado y se conserva el actual
+                        end
+                        Handler->>DbActivity: update(pool, id, id_act, &request)
+                        activate DbActivity
+                        DbActivity->>DbActivity: get(pool, id, id_act) verifica asociación
+                        alt Actividad no asociada al alumno
+                            DbActivity-->>Handler: Err(ActivityNotFound)
+                            Handler-->>Client: 404 Not Found
+                        else
+                            DbActivity->>DbActivity: Inicia transacción
+                            DbActivity->>DbActivity: Valida tipo si viene y Plan B si viene
+                            DbActivity->>DbActivity: UPDATE Actividad (idTipo = COALESCE(?, idTipo), FechaInicio, FechaFin, Descripcion, idPlan = ?)
+                            DbActivity->>DbActivity: DELETE pictogramas y los reinserta con Orden
+                            DbActivity->>DbActivity: Confirma transacción
+                            alt Tipo inexistente
+                                DbActivity-->>Handler: Err(ActivityTypeNotFound)
+                                Handler-->>Client: 422 Unprocessable Entity
+                            else Plan B inexistente
+                                DbActivity-->>Handler: Err(PlanBNotFound)
+                                Handler-->>Client: 422 Unprocessable Entity
+                            else Error de base de datos
+                                DbActivity-->>Handler: Err(Database)
+                                Handler-->>Client: 500 Internal Server Error
+                            else Actividad actualizada
+                                DbActivity-->>Handler: Ok(ActivityResponse conservando completa actual)
+                                Handler-->>Client: 200 Json<ActivityResponse>
+                            end
+                        end
+                        deactivate DbActivity
+                    end
                 end
             end
         end

@@ -490,10 +490,14 @@ void main() {
       session: session,
     );
 
-    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(bar.selectedIndex, 3);
-    // La barra inferior siempre enseña las etiquetas.
-    expect(bar.labelBehavior, NavigationDestinationLabelBehavior.alwaysShow);
+    final selectedTab = tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics && widget.properties.label == 'Completadas',
+      ),
+    );
+    expect(selectedTab.properties.selected, isTrue);
+    expect(find.text('Completadas'), findsOneWidget);
     expect(
       Provider.of<Session>(tester.element(find.byType(StudentShell)),
           listen: false),

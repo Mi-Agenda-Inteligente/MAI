@@ -34,7 +34,7 @@ void main() {
 
     await pumpRouterWithProviders(tester, router);
 
-    expect(find.text('Bienvenido a tu agenda'), findsOneWidget);
+    expect(find.text('¡Bienvenido a tu agenda!'), findsOneWidget);
     expect(find.text('Continuar a tus tareas'), findsOneWidget);
 
     await tester.tap(find.text('Continuar a tus tareas'));

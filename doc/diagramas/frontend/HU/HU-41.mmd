@@ -1,0 +1,19 @@
+sequenceDiagram
+    title "HU-41: Administradora asigna alumnos a una clase"
+    actor D as Administradora
+    participant UL as UsersListScreen
+    participant R as GoRouter
+    participant CS as ClassesScreen
+    participant AC as ApiClient
+
+    D->>UL: pulsa "Asignar al alumno" en la lista de clases
+    UL->>R: context.push('/class/:id/students', extra: {studentId})
+    R-->>CS: ClassesScreen(studentId)
+    CS->>AC: getUser(studentId), getClasses(id)
+    activate AC
+    AC-->>CS: datos del estudiante y las clases existentes
+    deactivate AC
+    CS->>CS: actualiza lista de alumnos por clase
+    CS-->>D: confirma asignación y muestra updated list
+    D->>R: context.pop(true)
+    R-->>UL: listado actualizado

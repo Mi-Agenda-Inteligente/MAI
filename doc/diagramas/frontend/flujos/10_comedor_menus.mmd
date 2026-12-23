@@ -30,7 +30,7 @@ sequenceDiagram
         DC->>DC: _openClass(classItem): recupera _selectionsByClass[classId]
         DC->>DS: Navigator.push(DiningRoomStudentsScreen(classId, className,<br/>menuTypes, initialSelections))
         DS->>DS: initState() -> _load()
-        DS->>API: getClassStudents(classId)
+        DS->>API: getComedorMenus(classId)
         alt 401
             API-->>DS: ApiException(401)
             DS->>S: logout()
@@ -38,8 +38,8 @@ sequenceDiagram
             API-->>DS: ApiException / excepción
             DS-->>U: error y "Reintentar"
         else Correcto
-            API-->>DS: alumnos de la clase
-            DS->>DS: ordena por username -> _students y pagina (_page)
+            API-->>DS: alumnos y menú asignado de la clase
+            DS->>DS: ordena por alias -> _students y pagina (_page)
             DS-->>U: filas de alumnos con desplegable de menú
         end
 
@@ -68,15 +68,21 @@ sequenceDiagram
         DC-->>U: no cambia nada
     else Confirma
         DC->>DC: _saving = true
-        DC->>API: setActivityCompletion(studentId, activity.id, done: true)
-        alt 401
-            API-->>DC: ApiException(401)
-            DC->>S: logout()
-            DC-->>U: SnackBar con el mensaje
-        else Otro error
-            API-->>DC: ApiException(message)
-            DC-->>U: SnackBar con el mensaje
-        else 2xx
+        loop Cada alumno con menú seleccionado en cada clase
+            DC->>API: assignComedorMenu(studentId, menuId)
+            alt 401
+                API-->>DC: ApiException(401)
+                DC->>S: logout()
+                DC-->>U: SnackBar con el mensaje
+            else Error
+                API-->>DC: ApiException(message)
+                DC-->>U: SnackBar con el mensaje
+            else 2xx
+                API-->>DC: menú asignado
+            end
+        end
+        opt Sin errores
+            DC->>API: setActivityCompletion(studentId, activity.id, done: true)
             API-->>DC: actividad completada
             DC->>API: getUser(studentId) (para leer confeti, error ignorado)
             API-->>DC: opciones_personalizacion

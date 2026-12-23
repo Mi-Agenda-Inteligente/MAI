@@ -14,6 +14,7 @@ classDiagram
     class Session {
         +loggedIn
         +reminders
+        +isCapable
         +isAdmin
         +isTutor
         +isTeacher
@@ -148,6 +149,33 @@ classDiagram
         +createState()
     }
 
+    class StudentSettingsScreen {
+        +createState()
+    }
+
+    class PlanBScreen {
+        +createState()
+    }
+
+    class PlanBFormArgs {
+        +plan
+    }
+
+    class PlanBFormScreen {
+        +plan
+        +createState()
+    }
+
+    class PlanBViewScreen {
+        +planId
+        +createState()
+    }
+
+
+
+
+
+
     class SchoolClass {
         +id
         +name
@@ -175,14 +203,20 @@ classDiagram
     router ..> UserEditScreen : /admin/users/{id}/edit
     router ..> StudentAccessibilityScreen : /tutor/students/{id}/accessibility, /admin/users/new/accessibility, /admin/users/{id}/edit/accessibility
     router ..> StudentPersonalizationScreen : .../personalization
+    router ..> StudentSettingsScreen : /settings (ShellRoute)
+    router ..> PlanBScreen : /tutor/planb
+    router ..> PlanBFormScreen : /tutor/planb/form
+    router ..> PlanBViewScreen : /activities/planb/{id}
 
     Session ..> router : refreshListenable
     StudentShell o-- AgendaScreen : child
     StudentShell o-- StudentHomeScreen : child
     StudentShell o-- CompletedActivitiesScreen : child
+    StudentShell o-- StudentSettingsScreen : child (solo isCapable)
     ActivityFormScreen --> ActivityFormArgs : extra
     StudentAccessibilityScreen --> AccessibilityArgs : extra
     StudentPersonalizationScreen --> PersonalizationArgs : extra
+    PlanBFormScreen --> PlanBFormArgs : extra
     TeacherClassScreen --> SchoolClass : extra
 
     StudentHomeScreen ..> AgendaScreen : /agenda?mode=add
@@ -201,3 +235,9 @@ classDiagram
     UserFormScreen ..> StudentAccessibilityScreen : accessibility
     UserEditScreen ..> StudentAccessibilityScreen : accessibility
     StudentTutorsScreen ..> StudentAccessibilityScreen : accessibility
+    TutorHomeScreen ..> PlanBScreen : /tutor/planb
+    TutorHomeScreen ..> PlanBFormScreen : /tutor/planb/form
+    PlanBScreen ..> PlanBFormScreen : /tutor/planb/form
+    ActivityFormScreen ..> PlanBFormScreen : /tutor/planb/form
+    ActivitiesScreen ..> PlanBViewScreen : /activities/planb/{id}
+    AgendaScreen ..> PlanBViewScreen : /activities/planb/{id}

@@ -5,7 +5,6 @@ sequenceDiagram
     participant AS as AssignCenterTaskStudentsScreen
     participant AC as ApiClient
     participant S as Session
-    participant MT as MenuTypesScreen
     participant SC as AssignCenterTaskScheduleScreen
 
     Adm->>CT: pulsa "Asignar" en una CenterTaskType
@@ -36,13 +35,8 @@ sequenceDiagram
 
     opt Pulsar "Asignar" en un alumno
         Adm->>AS: _openSchedule(student)
-        alt task == CenterTaskType.diningRoom
-            AS->>MT: Navigator.push(MenuTypesScreen(task, student))
-            MT-->>Adm: elegir/editar tipos de menú y "Continuar al horario"
-            MT->>SC: Navigator.push(AssignCenterTaskScheduleScreen(task, student))
-        else Reprografía, Repartir menú mensual o Guía de visita
-            AS->>SC: Navigator.push(AssignCenterTaskScheduleScreen(task, student))
-        end
+        AS->>SC: Navigator.push(AssignCenterTaskScheduleScreen(task, student))
+        SC-->>AS: al volver por Cancelar o atrás, se ve de nuevo la lista
     end
 
     opt Volver

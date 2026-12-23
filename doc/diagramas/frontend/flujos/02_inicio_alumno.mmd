@@ -7,11 +7,13 @@ sequenceDiagram
     participant R as GoRouter
     participant AG as AgendaScreen
     participant DR as DiningRoomClassesScreen
+    participant MD as MenuDeliveryClassesScreen
+    participant PB as PlanBViewScreen
 
     SH->>SH: initState() -> _load()
     SH->>S: _studentId = session.user.id
     alt Sin usuario
-        SH-->>A: _error = \"No se ha podido saber de quién son las actividades.\"
+        SH-->>A: _error = "No se ha podido saber de quién son las actividades."
     else Con usuario
         SH->>AC: getActivities(id)
         AC-->>SH: actividades del alumno
@@ -22,23 +24,39 @@ sequenceDiagram
             SH->>S: logout() (router -> /login)
         else Error de API / formato
             AC-->>SH: ApiException / excepción
-            SH-->>A: _error y botón \"Reintentar\" (_load)
+            SH-->>A: _error y botón "Reintentar" (_load)
         else Vacío
-            SH-->>A: \"No tienes actividades próximas.\" (con pictograma si procede)
+            SH-->>A: "No tienes actividades próximas." (con pictograma si procede)
         else Con próximas
-            SH-->>A: hasta 2 _UpcomingItem con _whenLabel (hoy/mañana/fecha)
+            SH-->>A: hasta 2 _UpcomingItem con _whenLabel (hoy/mañana/fecha)<br/>título con FadedText y botones según la actividad
+
             opt La actividad es de comedor (isDiningRoomTask)
-                A->>SH: pulsa \"Anotar\"
+                A->>SH: pulsa "Anotar"
                 SH->>SH: _openDiningRoom(activity)
                 SH->>DR: Navigator.push(DiningRoomClassesScreen(studentId, activity))
                 DR-->>SH: pop(true) si se completó/anotó
                 SH->>SH: si true -> await _load()
             end
+
+            opt La actividad es de centro de reparto de menú mensual
+                A->>SH: pulsa "Anotar"
+                SH->>SH: _openMenuDelivery(activity)
+                SH->>MD: Navigator.push(MenuDeliveryClassesScreen(studentId, activity))
+                MD-->>SH: pop(true) si se completó
+                SH->>SH: si true -> await _load()
+            end
+
+            opt La actividad tiene plan B (planId != null)
+                A->>SH: pulsa el botón de Plan B
+                SH->>R: context.push('/activities/planb/:id')
+                R-->>PB: PlanBViewScreen(planId)
+                PB-->>A: pictogramas, título y descripción del Plan B
+            end
         end
     end
 
     opt session.isCapable (independencia activada)
-        A->>SH: pulsa \"Añadir actividad\"
+        A->>SH: pulsa "Añadir actividad"
         SH->>SH: _createTask() -> context.go('/agenda?mode=add')
         SH->>R: navega a /agenda con mode=add
         R-->>AG: AgendaScreen(week:false, adding:true)

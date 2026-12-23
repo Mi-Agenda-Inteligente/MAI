@@ -1,0 +1,56 @@
+sequenceDiagram
+    title "Consultar tutores de un alumno"
+    autonumber
+    actor Client as Cliente
+    participant Handler as "alum::handlers"
+    participant AuthAccess as "auth::access"
+    participant UsersDb as "db::users"
+    participant DbAlum as "db::alum"
+
+    Client->>Handler: get_tutores(id)
+    Note over Client,Handler: GET /alum/{id}/tutores
+    activate Client
+    activate Handler
+    alt Sesión sin usuario
+        Handler-->>Client: 401 Unauthorized
+    else Usuario autenticado
+        Handler->>AuthAccess: require_admin(actor_id)
+        activate AuthAccess
+        AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+        deactivate AuthAccess
+        alt Actor no administrador
+            Handler-->>Client: 403 Forbidden
+        else Error de consulta
+            Handler-->>Client: 500 Internal Server Error
+        else Administrador
+            Handler->>Handler: SELECT EXISTS(SELECT 1 FROM Alumno WHERE idAlum = ?)
+            alt Error de base de datos
+                Handler-->>Client: 500 Internal Server Error
+            else Alumno inexistente
+                Handler-->>Client: 404 Not Found
+            else Alumno existente
+                Handler->>UsersDb: get_users(pool, None, None)
+                activate UsersDb
+                UsersDb-->>Handler: Ok(Vec<UserRecord con classes>) / Err
+                deactivate UsersDb
+                alt Error de consulta
+                    Handler-->>Client: 500 Internal Server Error
+                else Usuarios consultados
+                    loop Cada usuario
+                        Handler->>DbAlum: is_tutor_of(pool, user.id, id)
+                        activate DbAlum
+                        DbAlum-->>Handler: Ok(true / false) / Err
+                        deactivate DbAlum
+                        alt Error de base de datos
+                            Handler-->>Client: 500 Internal Server Error
+                        else Es tutor del alumno
+                            Handler->>Handler: Añade GetUsersResponse a tutores
+                        end
+                    end
+                    Handler-->>Client: 200 Json<Vec<GetUsersResponse>><br/>{id, username, role, classes}
+                end
+            end
+        end
+    end
+    deactivate Handler
+    deactivate Client

@@ -18,6 +18,7 @@ classDiagram
         +initState()
         +_load()
         +_addStudent()
+        +_addPlanB()
         +_editOptions(student)
         +_showMessage(message, error?)
         +build()
@@ -74,6 +75,22 @@ classDiagram
         +teachers
     }
 
+    class PlanBScreen {
+        +createState()
+    }
+
+    class PlanBFormScreen {
+        +plan
+        +createState()
+    }
+
+    class PlanBFormArgs {
+        +plan
+    }
+
+
+
+
     class TeacherClassScreen {
         +schoolClass
         +createState()
@@ -93,6 +110,8 @@ classDiagram
         +getStudents()
         +getClasses()
         +getClassStudents(classId)
+        +getUser(id)
+        +updateUser(id, accessibilityOptions?)
     }
 
     class accessibility_personalization_options <<module>> {
@@ -111,6 +130,8 @@ classDiagram
     _TutorHomeScreenState *-- _TeacherClassCard : clases
     _TutorHomeScreenState ..> ApiClient : getStudents / getClasses / getClassStudents
     _TutorHomeScreenState ..> UserFormScreen : /tutor/users/new
+    _TutorHomeScreenState ..> PlanBScreen : /tutor/planb
+    _TutorHomeScreenState ..> PlanBFormScreen : /tutor/planb/form
     _TutorHomeScreenState ..> StudentAccessibilityScreen : /tutor/students/{id}/accessibility
     _TutorHomeScreenState ..> accessibility_personalization_options : lee opciones
     _TeacherClassCard ..> TeacherClassScreen : /tutor/classes/detail

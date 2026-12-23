@@ -1,0 +1,33 @@
+sequenceDiagram
+    title "HU-48: Administradora asigna tareas de la escuela a uno o varios estudiantes"
+    actor D as Administradora
+    participant UL as UsersListScreen
+    participant CT as CenterTasksScreen
+    participant AS as AssignCenterTasksScreen
+    participant SC as CenterTaskScheduleScreen
+    participant AC as ApiClient
+
+    D->>UL: pulsa "Tareas del centro"
+    UL->>CT: Navigator.push(CenterTasksScreen)
+    CT-->>D: tarjetas CenterTaskType<br/>(Reprografía, Comedor, Repartir menú mensual, Guía de visita)
+    D->>CT: pulsa "Asignar" en una tarjeta
+    CT->>AS: Navigator.push(AssignCenterTasksScreen(task))
+    AS-->>D: lista de alumnos del centro
+    D->>AS: marca uno o varios alumnos
+    AS->>SC: Navigator.push(CenterTaskScheduleScreen(task, student))
+    SC-->>D: calendario y horario
+    D->>SC: elige día/hora y confirma
+    SC->>AC: assignCenterTask(task, student, schedule)
+    activate AC
+    alt 2xx
+        AC-->>SC: asignación creada
+        SC->>SC: popUntil(navega hacia atrás dos pantallas)
+        SC-->>D: vuelve a CenterTasksScreen
+    else 401
+        AC-->>SC: ApiException(401)
+        SC->>S: session.logout()
+    else Error
+        AC-->>SC: ApiException
+        SC-->>D: muestra el error en pantalla
+    end
+    deactivate AC

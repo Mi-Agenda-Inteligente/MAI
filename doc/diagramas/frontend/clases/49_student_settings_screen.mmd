@@ -1,0 +1,56 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class StudentSettingsScreen {
+        +createState()
+    }
+
+    class _StudentSettingsScreenState {
+        -_initial
+        -_loading
+        -_error
+        +initState()
+        +_load()
+        +build()
+    }
+
+    class PersonalizationArgs {
+        +username
+        +confirmLabel
+        +onConfirm(options)
+        +initialPersonalization
+    }
+
+    class StudentPersonalizationScreen {
+        +embedded
+        +args
+        +createState()
+    }
+
+    class Session {
+        +user
+        +displayName
+        +api
+        +updatePersonalization(values)
+        +logout()
+    }
+
+    class ApiClient {
+        +getUser(id)
+        +updateUser(id, accessibilityOptions?)
+    }
+
+    class accessibility_personalization_options <<module>> {
+        +personalizationFromApi(userJson)
+    }
+
+    StudentSettingsScreen ..> _StudentSettingsScreenState : createState
+    _StudentSettingsScreenState ..> Session : user / displayName / api / updatePersonalization / logout
+    _StudentSettingsScreenState ..> ApiClient : getUser / updateUser
+    _StudentSettingsScreenState ..> accessibility_personalization_options : personalizationFromApi
+    _StudentSettingsScreenState ..> StudentPersonalizationScreen : modo embedded
+    _StudentSettingsScreenState ..> PersonalizationArgs : onConfirm guarda y aplica

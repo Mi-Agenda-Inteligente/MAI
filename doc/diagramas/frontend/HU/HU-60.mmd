@@ -1,0 +1,32 @@
+sequenceDiagram
+    title "HU-60: Familiar enlaza su cuenta con la del niño para ver y modificar agenda"
+    actor F as Familiar
+    participant AL as AgendaScreen
+    participant RS as GoRouter
+    participant US as UserScreen
+    participant AC as ApiClient
+    participant S as Session
+
+    F->>AL: accede a la pantalla de vinculación (onPlanB)
+    AL->>RS: context.push('/agenda/link', extra: familiarId)
+    RS-->>US: UsuarioLinkScreen(familiarId)
+    US->>US: muestra formulario introducir ID alumno
+    F->>US: introduce identificador válido del alumno
+    US->>AC: getUser(alumnoId)
+    activate AC
+    AC-->>US: datos del alumno y cuenta existente
+    deactivate AC
+    US->>AC: linkAccounts(familiarId, alumnoId)
+    activate AC
+    alt 2xx
+        AC-->>US: cuentas vinculadas correctamente
+        US-->>AL: agenda ahora muestra actividades del alumno
+        AL-->>F: vista agenda del niño con actividades
+    else 401
+        AC-->>US: ApiException(401)
+        US->>S: logout()
+    else Error
+        AC-->>US: ApiException
+        US-->>F: muestra error y volver a intentar
+    end
+    deactivate AC

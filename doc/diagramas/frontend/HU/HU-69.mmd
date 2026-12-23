@@ -1,0 +1,15 @@
+sequenceDiagram
+    title "HU-69: Escuchar los nombres de los pictogramas"
+    actor A as Alumno
+    participant LS as LoginStudentScreen
+    participant LPS as LoginPictosScreen
+    participant TS as PictoSpeech
+    participant PS as PictoSequencePicker
+
+    A->>LS: selecciona pictograma o categoría
+    LS->>LPS: abre teclado de pictogramas
+    LPS->>PS: muestra pictogramas disponibles
+    A->>PS: selecciona un pictograma
+    PS->>TS: speak(nombre del pictograma)
+    TS-->>A: suena el nombre del pictograma
+    A->>PS: puede volver a tocarlo para escuchar otra vez

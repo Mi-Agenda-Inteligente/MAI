@@ -418,6 +418,7 @@ void main() {
       await choose(1, 'Sí');
       await choose(2, 'No');
       await choose(3, 'No');
+      await tester.ensureVisible(find.text('Siguiente'));
       await tester.tap(find.text('Siguiente'));
       await tester.pumpAndSettle();
 

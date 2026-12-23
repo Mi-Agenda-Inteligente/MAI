@@ -53,6 +53,7 @@ classDiagram
         +onDone
         +onEdit
         +onDelete
+        +onPlanB
         -_gap
         -_actionsWidth
         +_hasVisibleTitleText
@@ -90,6 +91,13 @@ classDiagram
         +build()
     }
 
+    class FadedText {
+        +text
+        +style
+        +maxLines
+        +build()
+    }
+
     class Activity {
         +id
         +title
@@ -103,6 +111,7 @@ classDiagram
         +done
         +classId
         +isCenterTask
+        +planId
         +isClassTask
         +isDiningRoomTask
         +displayTitle
@@ -120,6 +129,18 @@ classDiagram
         +tutor
     }
 
+    class MenuDeliveryClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    class PlanBViewScreen {
+        +planId
+        +createState()
+    }
+
+
     class DiningRoomClassesScreen {
         +studentId
         +activity
@@ -129,6 +150,8 @@ classDiagram
     ActivitiesScreen ..> _ActivitiesScreenState : createState
     _ActivitiesScreenState o-- Activity : _activities
     _ActivitiesScreenState *-- ActivityCard : tarjetas
+    _ActivitiesScreenState ..> PlanBViewScreen : /activities/planb/{id}
+    _ActivitiesScreenState ..> complete_activity_dialogs : _markDone
     _ActivitiesScreenState o-- ActivityFormArgs : _addActivity / _editActivity
     _ActivitiesScreenState ..> DiningRoomClassesScreen : _openDiningRoom
     _ActivitiesScreenState ..> ApiClient : getActivities / setActivityCompletion / deleteActivity / deleteClassActivity / getUser
@@ -136,6 +159,7 @@ classDiagram
     _ActivitiesScreenState ..> discard_activity_dialogs : askStudentToDiscard
     _ActivitiesScreenState ..> accessibility_personalization_options : personalizationFromApi
     ActivityCard ..> Activity : activity
+    ActivityCard ..> FadedText : título largo
     ActivityCard *-- _TextBox : texto
     ActivityCard *-- _IconBox : iconos
     ActivityCard *-- _PictoWrap : pictogramas

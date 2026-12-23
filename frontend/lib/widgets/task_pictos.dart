@@ -599,7 +599,10 @@ class _TaskPictoImageState extends State<TaskPictoImage> {
 //
 // Tamaño: con altura limitada (por ejemplo dentro de un Expanded) ocupa
 // justo ese hueco, sin scroll.
+/// Teclado de pictogramas para actividades, con el mismo aspecto que el del
+/// login del alumno.
 class TaskPictoKeyboard extends StatelessWidget {
+  /// Callback que recibe cada pictograma pulsado.
   final ValueChanged<TaskPicto> onPicked;
 
   /// false = todo bloqueado (por ejemplo, mientras se guarda).

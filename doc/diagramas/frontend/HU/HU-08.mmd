@@ -1,0 +1,21 @@
+sequenceDiagram
+    title "HU-08: Familiar asocia un plan B a actividades"
+    actor F as Familiar
+    participant AS as AgendaScreen
+    participant RS as GoRouter
+    participant PS as PlanBScreen
+    participant AC as ApiClient
+    participant S as Session
+
+    F->>AS: abre agenda y selecciona una actividad editable
+    AS->>RS: context.push('/agenda/:id/planb', extra: activityId)
+    RS-->>PS: PlanBScreen(activityId)
+    Note over PS: El familiar ve la actividad y puede<br/>asociar un plan B visual
+    F->>PS: elige "Añadir plan B" y completa campos
+    PS->>AC: createPlanB(activityId, planBData)
+    activate AC
+    AC-->>PS: 2xx planB creado
+    deactivate AC
+    PS->>RS: context.pop(true)
+    RS-->>AS: actualiza vista de agenda
+    AS->>F: muestra indicador de plan B asociado<br/>en la actividad

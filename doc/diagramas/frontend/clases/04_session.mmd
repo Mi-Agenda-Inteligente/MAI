@@ -30,6 +30,7 @@ classDiagram
         +displayName
         +user
         +login(username, password)
+        +updatePersonalization(values)
         +logout()
     }
 
@@ -42,6 +43,7 @@ classDiagram
         +logout()
         +clearToken()
         +getUser(id)
+        +updateUser(id, username?, foto?, accessibilityOptions?)
     }
 
     class AppUser {

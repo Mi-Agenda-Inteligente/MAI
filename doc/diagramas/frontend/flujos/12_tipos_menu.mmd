@@ -1,14 +1,13 @@
 sequenceDiagram
-    title "Flujo 12: Tipos de menú antes de asignar (MenuTypesScreen)"
+    title "Flujo 12: Gestión de tipos de menú (MenuTypesScreen)"
     actor Adm as Administradora
-    participant AS as AssignCenterTaskStudentsScreen
+    participant UL as UsersListScreen
     participant MT as MenuTypesScreen
     participant AC as ApiClient
     participant S as Session
-    participant SC as AssignCenterTaskScheduleScreen
 
-    Adm->>AS: pulsa "Asignar" en un alumno para CenterTaskType.diningRoom
-    AS->>MT: Navigator.push(MenuTypesScreen(task: diningRoom, student))
+    Adm->>UL: pulsa "Gestión de menús" (o icono de restaurante en móvil)
+    UL->>MT: Navigator.push(MaterialPageRoute -> MenuTypesScreen())
     MT->>MT: initState() -> _load()
     MT->>AC: getMenuTypes()
     alt 401
@@ -20,7 +19,7 @@ sequenceDiagram
     else Correcto
         AC-->>MT: tipos de menú (List)
         MT->>MT: _menuTypes = List<String>.from(types)
-        MT-->>Adm: "Tipos de menú disponibles" y lista con papelera
+        MT-->>Adm: "Tipos de menú disponibles" y lista con editar y papelera
     end
 
     alt Lista vacía
@@ -39,7 +38,30 @@ sequenceDiagram
                 AC-->>MT: creado
                 MT->>MT: _newController.clear(), await _load()
                 MT-->>Adm: SnackBar 'Tipo de menú "<name>" añadido.'
-            else 400 / 409 / 401 / otro error
+            else 400 / 409 (duplicado) / 401 / otro error
+                AC-->>MT: ApiException(message)
+                MT->>MT: _showSnackError(e, session): SnackBar rojo
+                opt 401
+                    MT->>S: logout()
+                end
+            end
+        end
+    end
+
+    opt Editar tipo de menú
+        Adm->>MT: pulsa lápiz de un tipo
+        MT->>MT: _editMenuType(oldId)
+        MT-->>Adm: AlertDialog "Editar tipo de menú"<br/>TextField con el nombre y Cancelar / Guardar
+        alt Cancela, vacío o igual al nombre actual
+            MT-->>Adm: no hace nada
+        else Confirma un nombre nuevo
+            MT->>MT: _submitting = true
+            MT->>AC: renameMenuType(oldId, newName)
+            alt 2xx
+                AC-->>MT: actualizado
+                MT->>MT: await _load()
+                MT-->>Adm: SnackBar 'Tipo de menú actualizado a "<newName>".'
+            else 400 / 404 / 409 (duplicado) / 401 / otro error
                 AC-->>MT: ApiException(message)
                 MT->>MT: _showSnackError(e, session): SnackBar rojo
                 opt 401
@@ -72,13 +94,7 @@ sequenceDiagram
         end
     end
 
-    opt Continuar al horario
-        Adm->>MT: pulsa "Continuar al horario"
-        MT->>MT: _continueToSchedule()
-        MT->>SC: Navigator.push(AssignCenterTaskScheduleScreen(task, student))
-    end
-
-    opt Cancelar o volver
+    opt Volver
         Adm->>MT: "Cancelar", AppBackButton o atrás
-        MT->>AS: Navigator.maybePop()
+        MT->>UL: Navigator.maybePop()
     end

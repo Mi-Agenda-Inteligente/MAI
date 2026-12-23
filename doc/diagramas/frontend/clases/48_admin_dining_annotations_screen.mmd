@@ -1,0 +1,73 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class AdminDiningAnnotationsScreen {
+        +createState()
+    }
+
+    class _AdminDiningAnnotationsScreenState {
+        -_search
+        -_menus
+        -_menuTypes
+        -_lastAnnotationText
+        -_pendingChanges
+        -_editingStudentId
+        -_loading
+        -_saving
+        -_error
+        +initState()
+        +dispose()
+        +_load()
+        +_saveChanges()
+        +_effectiveMenuFor(item)
+        +_filtered
+        +_countsByMenu()
+        +build()
+        +_buildBody(scheme, text)
+    }
+
+    class AppUser {
+        +id
+        +username
+        +role
+    }
+
+    class Activity {
+        +id
+        +title
+        +done
+        +isCenterTask
+        +dateLabel
+        +timeRange
+        +compareTo()
+        +fromJson(json)
+    }
+
+    class Session {
+        +api
+        +logout()
+    }
+
+    class ApiClient {
+        +getComedorMenus(classId?)
+        +getMenuTypes()
+        +assignComedorMenu(studentId, menuId)
+        +getUsers(role?)
+        +getActivities(studentId)
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    AdminDiningAnnotationsScreen ..> _AdminDiningAnnotationsScreenState : createState
+    _AdminDiningAnnotationsScreenState *-- AppBackButton
+    _AdminDiningAnnotationsScreenState ..> Session : api / logout
+    _AdminDiningAnnotationsScreenState ..> ApiClient : getComedorMenus / getMenuTypes / assignComedorMenu / getUsers / getActivities
+    _AdminDiningAnnotationsScreenState ..> AppUser : alumnos
+    _AdminDiningAnnotationsScreenState ..> Activity : última tarea de comedor completada

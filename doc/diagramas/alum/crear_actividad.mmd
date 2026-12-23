@@ -8,6 +8,7 @@ sequenceDiagram
     participant AuthAccess as "auth::access"
     participant DbAlum as "db::alum"
     participant DbActivity as "db::activity"
+    participant DbPlanB as "db::planb"
 
     Client->>Handler: create_activity(id, ActivityRequest)
     Note over Client,Handler: POST /alum/{id}/act<br/>{tipo?, fecha_inicio, fecha_fin, descripcion?, planb_id?, pictogramas}
@@ -34,6 +35,28 @@ sequenceDiagram
                     Handler-->>Client: 403 Forbidden
                 else Error de base de datos
                     Handler-->>Client: 500 Internal Server Error
+                end
+            end
+            opt request.planb_id == Some(planId)
+                Note over Handler: ensure_can_assign_plan(actor_id, planb_id, None)<br/>solo un tutor puede asignar Plan B
+                Handler->>AuthAccess: require_tutor(actor_id)
+                activate AuthAccess
+                AuthAccess-->>Handler: Ok(()) / Err(403) / Err(500)
+                deactivate AuthAccess
+                alt Actor no es tutor
+                    Handler-->>Client: 403 Forbidden
+                else Error de consulta
+                    Handler-->>Client: 500 Internal Server Error
+                else Es tutor
+                    Handler->>DbPlanB: get(pool, actor_id, plan_id)
+                    activate DbPlanB
+                    DbPlanB-->>Handler: Ok(PlanBResponse) / Err
+                    deactivate DbPlanB
+                    alt Plan B no existe o no es del tutor
+                        Handler-->>Client: 422 Unprocessable Entity
+                    else Error de base de datos
+                        Handler-->>Client: 500 Internal Server Error
+                    end
                 end
             end
             Handler->>AuthAccess: has_role(actor_id, Admin)

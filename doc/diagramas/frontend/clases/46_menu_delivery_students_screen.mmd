@@ -1,0 +1,62 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class MenuDeliveryStudentsScreen {
+        +classId
+        +className
+        +initialSelections
+        +createState()
+    }
+
+    class _MenuDeliveryStudentsScreenState {
+        -_students
+        -_selections
+        -_loading
+        -_error
+        -_page
+        +initState()
+        +_load()
+        +_saveAndReturn()
+        +build()
+        +_buildPagedStudents(showText, showPictos)
+        +_buildStudentRow(student, showText, showPictos)
+    }
+
+    class Session {
+        +api
+        +showText
+        +showPictograms
+        +logout()
+    }
+
+    class ApiClient {
+        +getDeliveredMenus(classId)
+    }
+
+    class TaskPictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    class MenuDeliveryClassesScreen {
+        +studentId
+        +activity
+        +createState()
+    }
+
+    MenuDeliveryStudentsScreen ..> _MenuDeliveryStudentsScreenState : createState
+    _MenuDeliveryStudentsScreenState *-- AppBackButton
+    _MenuDeliveryStudentsScreenState ..> TaskPictoImage : fila de alumno
+    _MenuDeliveryStudentsScreenState ..> Session : api / opciones / logout
+    _MenuDeliveryStudentsScreenState ..> ApiClient : getDeliveredMenus
+    MenuDeliveryStudentsScreen ..> MenuDeliveryClassesScreen : devuelve _selections con pop

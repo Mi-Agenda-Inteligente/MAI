@@ -1,0 +1,30 @@
+sequenceDiagram
+    title "HU-45: Administradora da de baja o elimina la cuenta de un usuario"
+    actor D as Administradora
+    participant UL as UsersListScreen
+    participant AC as ApiClient
+    participant S as Session
+
+    D->>UL: pulsa la X de eliminar en la tarjeta de un usuario
+    UL->>UL: _confirmDelete(user) pide confirmación
+    alt Confirma
+        UL->>S: lee Session
+        UL->>AC: deleteUser(user.id)
+        activate AC
+        alt 2xx
+            AC-->>UL: eliminado
+            UL->>UL: _users.removeWhere(id) + SnackBar "Usuario eliminado"
+        else 401
+            AC-->>UL: ApiException(401)
+            UL->>S: session.logout()
+        else 404
+            AC-->>UL: ApiException(404)
+            UL->>S: _load() para recargar el listado
+        else Otro error
+            AC-->>UL: ApiException
+            UL-->>D: SnackBar con el mensaje de error
+        end
+        deactivate AC
+    else Cancela
+        UL-->>D: no se borra nada
+    end

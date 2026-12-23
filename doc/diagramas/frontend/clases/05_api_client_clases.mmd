@@ -5,6 +5,14 @@ config:
 classDiagram
     direction LR
 
+    class PlanB {
+        +id
+        +nombre
+        +descripcion
+        +pictogramas
+        +fromJson(json)
+    }
+
     class ApiException {
         +message
         +statusCode
@@ -15,6 +23,7 @@ classDiagram
     class ApiClient {
         +baseUrl
         -_token
+        -_client
         +hasToken
         -_headers
         +login(username, password)
@@ -37,24 +46,36 @@ classDiagram
         -_checkClassMembership(res)
         +getStudents()
         +assignStudent(studentId, tutorId)
+        +getStudentTutors(studentId)
         +formatApiDateTime(date, hour, minute)
         +formatDate(date)
         +formatTime(hour, minute)
         +getActivities(studentId)
         +getActivity(studentId, activityId)
-        +createActivity(studentId, pictogramas, start, end, description?)
-        +updateActivity(studentId, activityId, pictogramas, start, end, description?)
+        +createActivity(studentId, pictogramas, start, end, description?, tipo?, planbId?)
+        +updateActivity(studentId, activityId, pictogramas, start, end, description?, tipo?, planbId?)
         +setActivityCompletion(studentId, activityId, done)
         +deleteActivity(studentId, activityId)
-        -_activityBody(pictogramas, start, end, description)
+        -_activityBody(pictogramas, start, end, description, tipo?, planbId?)
         +getClassActivities(classId)
         +createClassActivity(classId, pictogramas, start, end, description?)
         +updateClassActivity(classId, activityId, pictogramas, start, end, description?)
         +deleteClassActivity(classId, activityId)
+        +getPlansB()
+        +getPlanB(id)
+        +createPlanB(nombre, descripcion, pictogramas)
+        +updatePlanB(id, nombre, descripcion, pictogramas)
+        +deletePlanB(id)
+        -_planBBody(nombre, descripcion, pictogramas)
+        -_checkPlanB(res)
+        +getComedorMenus(classId?)
+        +assignComedorMenu(studentId, menuId)
         +getMenuTypes()
         +createMenuType(id)
         +renameMenuType(oldId, newId)
         +deleteMenuType(id)
+        +getDeliveredMenus(classId?)
+        +setDeliveredMenu(studentId, delivered)
         -_optionsFields(options)
         -_getJson(path)
         -_check(res)
@@ -68,3 +89,4 @@ classDiagram
 
     ApiClient ..> ApiException : lanza errores
     ApiClient ..> accessibility_personalization_options : splitOptionsForApi
+    ApiClient ..> PlanB : getPlansB / getPlanB / createPlanB / updatePlanB

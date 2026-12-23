@@ -1,0 +1,66 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction LR
+
+    class PlanBViewScreen {
+        +planId
+        +createState()
+    }
+
+    class _PlanBViewScreenState {
+        -_plan
+        -_loading
+        -_error
+        +initState()
+        +_load()
+        +_back()
+        +build()
+        +_buildContent()
+    }
+
+    class PlanB {
+        +id
+        +nombre
+        +descripcion
+        +pictogramas
+        +fromJson(json)
+    }
+
+    class Session {
+        +api
+        +reminders
+        +showPictograms
+        +showText
+        +logout()
+    }
+
+    class ApiClient {
+        +getPlanB(id)
+    }
+
+    class Picto {
+        +id
+        +fromId(id)
+    }
+
+    class PictoImage {
+        +picto
+        +size
+        +build()
+    }
+
+    class AppBackButton {
+        +onPressed
+        +build()
+    }
+
+    PlanBViewScreen ..> _PlanBViewScreenState : createState
+    _PlanBViewScreenState o-- PlanB : _plan
+    _PlanBViewScreenState *-- AppBackButton
+    _PlanBViewScreenState ..> Session : api / reminders / showText / showPictograms / logout
+    _PlanBViewScreenState ..> ApiClient : getPlanB
+    _PlanBViewScreenState ..> Picto : fromId
+    _PlanBViewScreenState ..> PictoImage : pictogramas
